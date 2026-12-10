@@ -1,0 +1,766 @@
+use std::{fs, path::Path, process::Command};
+use tempfile::{TempDir, tempdir};
+
+struct Project(TempDir);
+
+impl Project {
+    fn new() -> Self {
+        Self(tempdir().unwrap())
+    }
+
+    fn root(&self) -> &Path {
+        self.0.path()
+    }
+
+    fn put(&self, path: &str, data: impl AsRef<[u8]>) {
+        let path = self.root().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, data).unwrap();
+    }
+
+    fn run(&self, args: &[&str], code: i32) -> (String, String) {
+        let output = Command::new(env!("CARGO_BIN_EXE_pysculpt"))
+            .current_dir(self.root())
+            .args(args)
+            .env("NO_COLOR", "1")
+            .output()
+            .unwrap();
+        let out = String::from_utf8(output.stdout).unwrap();
+        let err = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(output.status.code(), Some(code), "{args:?}\n{out}\n{err}");
+        (out, err)
+    }
+}
+
+#[test]
+fn command_surface() {
+    let p = Project::new();
+    assert!(p.run(&["--help"], 0).0.contains("check"));
+    assert_eq!(
+        p.run(&["--version"], 0).0.trim(),
+        concat!("pysculpt ", env!("CARGO_PKG_VERSION"))
+    );
+    assert!(
+        p.run(&["check", "--help"], 0)
+            .0
+            .contains("current directory")
+    );
+    for args in [
+        &["unknown"][..],
+        &["check", "--select"],
+        &["check", "--color", "pink"],
+        &["check", "--color"],
+    ] {
+        assert!(!p.run(args, 2).1.is_empty());
+    }
+}
+
+#[test]
+fn empty_discovery_and_invalid_inputs_are_distinct() {
+    let p = Project::new();
+    p.put("stub.pyi", "bad syntax!");
+    assert_eq!(
+        p.run(&["check"], 0),
+        ("No Python files found.\n".into(), String::new())
+    );
+    let (out, err) = p.run(&["check", "stub.pyi", "missing.py"], 2);
+    assert_eq!(out, "Checked 0 Python files.\n2 processing errors.\n");
+    assert!(err.contains("missing.py: Discovery error:"));
+    assert!(err.contains("stub.pyi: Discovery error: Expected"));
+}
+
+#[test]
+fn recursive_discovery_and_explicit_overrides() {
+    let p = Project::new();
+    p.put(".gitignore", "excluded/\n*.local.py\n");
+    p.put("pkg/.gitignore", "nested.py\n!keep.local.py\n");
+    p.put("pkg/.ignore", "tool.py\n");
+    for name in [
+        "excluded/file.py",
+        "pkg/nested.py",
+        "pkg/tool.py",
+        "pkg/x.local.py",
+        ".hidden/x.py",
+        ".hidden.py",
+        ".git/x.py",
+        ".venv/x.py",
+        "venv/x.py",
+        "__pycache__/x.py",
+        ".ruff_cache/x.py",
+        ".mypy_cache/x.py",
+        ".pytest_cache/x.py",
+        "node_modules/x.py",
+        "custom-env/x.py",
+        "stub.pyi",
+    ] {
+        p.put(name, "bad syntax!");
+    }
+    p.put("custom-env/pyvenv.cfg", "");
+    for name in [
+        "pkg/deeper/valid.py",
+        "pkg/keep.local.py",
+        "migrations/001.py",
+        "generated/model.py",
+    ] {
+        p.put(name, "pass\n");
+    }
+    assert_eq!(
+        p.run(&["check"], 0).0,
+        "Checked 4 Python files.\nAll checks passed!\n"
+    );
+    let (out, err) = p.run(&["check", "excluded/file.py", "venv/x.py", ".hidden.py"], 2);
+    assert!(out.contains("Failed to process 3 files."));
+    assert_eq!(err.matches("Parse error").count(), 3);
+}
+
+const CLASS: &str = "class Service:\n    def _validate(self): pass\n    def pay(self): pass\n";
+const MODULE: &str = "from enum import Enum\nclass Order: pass\nclass Status(Enum): pass\n";
+
+#[test]
+fn paths_are_normalized_deduplicated_and_sorted() {
+    let p = Project::new();
+    let first = "a src/заказ.py";
+    p.put(first, CLASS);
+    p.put("z/sub/model.py", MODULE);
+    let absolute = p.root().join(first);
+    let a = p.run(
+        &["check", "z", absolute.to_str().unwrap(), "a src", "./a src"],
+        1,
+    );
+    let b = p.run(&["check", first, "z/sub/model.py"], 1);
+    assert_eq!(a, b);
+    let (out, err) = a;
+    assert!(err.is_empty());
+    let first_path = Path::new("a src").join("заказ.py");
+    assert!(out.starts_with(&format!("{}:3:5: PSC001", first_path.display())));
+    assert!(out.contains(
+        "'pay' (public methods) must precede '_validate' (protected methods, line 2) [Service]"
+    ));
+    assert!(out.contains("  |     def pay(self): pass\n  |     ^^^^^^^"));
+    assert!(out.contains("PSC002 'Status' (enums) must precede 'Order' (classes, line 2)"));
+    assert!(out.ends_with("Checked 2 Python files.\nFound 2 violations.\n"));
+}
+
+#[test]
+fn nested_decorated_multiline_declarations_use_keyword_locations() {
+    let p = Project::new();
+    p.put("nested.py", "\u{feff}class Outer:\r\n\tclass Config:\r\n\t\tdef _earlier(self): pass\r\n\t\tpass\r\n\t\t@wrapper\r\n\t\tasync def vérifier(\r\n\t\t\tself): pass\r\nclass Later: pass\r\nimport os\r\n");
+    let (out, _) = p.run(&["check", "nested.py"], 1);
+    assert!(out.starts_with("nested.py:6:3: PSC001 'vérifier'"));
+    assert!(out.contains("[Outer.Config]\n  | \t\tasync def vérifier(\n"));
+    assert!(out.contains("nested.py:9:1: PSC002"));
+    assert!(!out.contains('\r'));
+}
+
+#[test]
+fn first_line_unicode_column_excludes_bom_and_counts_scalars() {
+    let p = Project::new();
+    p.put("columns.py", "\u{feff}É = '雪'; import os\r\n");
+    let (out, _) = p.run(&["check", "columns.py"], 1);
+    assert!(out.starts_with("columns.py:1:10: PSC002 'os'"));
+    assert!(out.contains("  | É = '雪'; import os\n"));
+    assert!(!out.contains('^'));
+}
+
+#[test]
+fn errors_take_precedence_and_all_source_bytes_survive() {
+    let p = Project::new();
+    let files: &[(&str, &[u8])] = &[
+        ("a.py", b"pass\n"),
+        ("b.py", CLASS.as_bytes()),
+        ("c.py", b"def f(): pass\nclass Order: pass\nif !\n"),
+        ("d.py", b"# coding: latin-1\n"),
+        ("e.py", b"\xff"),
+        ("f.py", b"\xef\xbb\xbfpass\r\n"),
+    ];
+    for &(path, bytes) in files {
+        p.put(path, bytes);
+    }
+    let (out, err) = p.run(&["check", ".", "missing"], 2);
+    assert!(out.ends_with("Checked 3 Python files.\nFound 1 violation.\nFailed to process 3 files.\n4 processing errors.\n"));
+    assert_eq!(err.lines().count(), 4);
+    for (line, expected) in err.lines().zip([
+        "c.py:3:",
+        "d.py: Encoding error: Unsupported",
+        "e.py: Encoding error:",
+        "missing: Discovery error:",
+    ]) {
+        assert!(line.starts_with(expected), "{line}");
+    }
+    assert!(!err.contains("PSC"));
+    for &(path, bytes) in files {
+        assert_eq!(fs::read(p.root().join(path)).unwrap(), bytes);
+    }
+    assert_eq!(fs::read_dir(p.root()).unwrap().count(), files.len());
+}
+
+#[test]
+fn color_overrides_apply_to_both_streams() {
+    let p = Project::new();
+    p.put("bad.py", CLASS);
+    for mode in ["auto", "always", "never"] {
+        let (out, err) = p.run(&["check", ".", "missing", "--color", mode], 2);
+        for stream in [out, err] {
+            assert_eq!(stream.contains("\x1b["), mode == "always");
+        }
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn symlink_cycles_external_targets_and_hard_links() {
+    use std::os::unix::fs::symlink;
+    let p = Project::new();
+    let outside = Project::new();
+    outside.put("other.py", CLASS);
+    p.put("src/item.py", CLASS);
+    fs::hard_link(p.root().join("src/item.py"), p.root().join("a.py")).unwrap();
+    symlink("src/item.py", p.root().join("alias.py")).unwrap();
+    symlink("..", p.root().join("src/cycle")).unwrap();
+    symlink(outside.root(), p.root().join("external")).unwrap();
+    symlink(outside.root().join("other.py"), p.root().join("other.py")).unwrap();
+    let (out, _) = p.run(&["check", ".", "alias.py"], 1);
+    assert!(out.starts_with("a.py:3:5"));
+    assert!(out.contains("Checked 1 Python file."));
+    assert!(p.run(&["check", "other.py"], 1).0.contains("other.py:3:5"));
+    assert!(
+        p.run(&["check", "external/"], 2)
+            .1
+            .contains("directory symlinks")
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn unreadable_inputs_report_errors_when_permissions_are_enforced() {
+    use std::os::unix::fs::PermissionsExt;
+    let p = Project::new();
+    p.put("denied.py", CLASS);
+    p.put("closed/x.py", CLASS);
+    for (name, original) in [("denied.py", 0o600), ("closed", 0o700)] {
+        let path = p.root().join(name);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
+        let denied = if name == "closed" {
+            fs::read_dir(&path).is_err()
+        } else {
+            fs::File::open(&path).is_err()
+        };
+        if denied {
+            let (_, err) = p.run(&["check", name], 2);
+            assert!(err.contains(if name == "closed" {
+                "Discovery error"
+            } else {
+                "Read error"
+            }));
+        }
+        fs::set_permissions(&path, fs::Permissions::from_mode(original)).unwrap();
+    }
+}
+
+#[test]
+fn cr_diagnostics_show_one_physical_line_and_unicode_columns() {
+    let p = Project::new();
+    let source =
+        "\u{feff}# heading\rpass\r# coding: latin-1\r\nÉ = '雪'; from pkg import (\r    a, b\r)\n";
+    p.put("mixed.py", source);
+    let (out, err) = p.run(&["check"], 1);
+    assert!(err.is_empty());
+    assert!(out.starts_with(
+        "mixed.py:4:10: PSC002 'from pkg import (' (imports) must precede 'É' (constants, line 4)\n"
+    ));
+    assert!(out.contains("  | É = '雪'; from pkg import (\n"));
+    assert_eq!(
+        fs::read(p.root().join("mixed.py")).unwrap(),
+        source.as_bytes()
+    );
+
+    p.put("syntax.py", "pass\rif !\r");
+    assert!(
+        p.run(&["check", "syntax.py"], 2)
+            .1
+            .starts_with("syntax.py:2:4: Parse error")
+    );
+}
+
+const CONFIG_SOURCE: &str =
+    "def run(): pass\nclass Service:\n    def _helper(self): pass\n    def work(self): pass\n";
+
+const MODULE_DIAG: &str =
+    "case.py:2:1: PSC002 'Service' (classes) must precede 'run' (public functions, line 1)";
+const CLASS_DIAG: &str = "case.py:4:5: PSC001 'work' (public methods) must precede '_helper' (protected methods, line 3) [Service]";
+
+const MODULE_CONFIG: &str = r#"
+[module]
+order = [
+    ["imports"],
+    ["constants", "type-aliases", "exceptions"],
+    ["enums", "schemas"],
+    ["public-functions"],
+    ["classes"],
+    ["private-functions"],
+    ["protected-functions"],
+    ["main-guard"],
+]
+"#;
+
+const CLASS_CONFIG: &str = r#"
+[class]
+order = [
+    ["class-variables", "constants", "slots", "enum-members"],
+    ["nested-classes"],
+    ["initializers", "post-initializers"],
+    ["dunder-methods", "properties"],
+    ["protected-methods", "private-methods"],
+    ["public-methods"],
+    ["classmethods"],
+    ["staticmethods"],
+]
+"#;
+
+fn config_project() -> Project {
+    let p = Project::new();
+    p.put("case.py", CONFIG_SOURCE);
+    p
+}
+
+fn assert_diagnostics(p: &Project, args: &[&str], expected: &[&str]) {
+    let (out, err) = p.run(args, i32::from(!expected.is_empty()));
+    assert!(err.is_empty(), "{err}");
+    let lines: Vec<_> = out
+        .lines()
+        .filter(|line| line.contains(": PSC00"))
+        .collect();
+    assert_eq!(lines, expected);
+}
+
+fn assert_config_error(p: &Project, args: &[&str], fragments: &[&str]) {
+    let (out, err) = p.run(args, 2);
+    assert!(out.is_empty(), "{out}");
+    for fragment in fragments {
+        assert!(err.contains(fragment), "expected {fragment:?} in {err}");
+    }
+}
+
+#[test]
+fn config_formats_and_independent_orders() {
+    let p = config_project();
+    assert_diagnostics(&p, &["check"], &[MODULE_DIAG, CLASS_DIAG]);
+    p.put("pysculpt.toml", "");
+    assert_diagnostics(&p, &["check"], &[MODULE_DIAG, CLASS_DIAG]);
+    p.put("pysculpt.toml", MODULE_CONFIG);
+    assert_diagnostics(&p, &["check"], &[CLASS_DIAG]);
+    p.put("pysculpt.toml", CLASS_CONFIG);
+    assert_diagnostics(&p, &["check"], &[MODULE_DIAG]);
+
+    let both = format!("{MODULE_CONFIG}{CLASS_CONFIG}");
+    p.put("pysculpt.toml", &both);
+    p.put(
+        "pyproject.toml",
+        format!(
+            "[project]\nname = 'example'\n[tool.ruff]\nfuture-key = false\n{}",
+            both.replace("[module]", "[tool.pysculpt.module]")
+                .replace("[class]", "[tool.pysculpt.class]")
+        ),
+    );
+    let (standalone, _) = p.run(&["check"], 0);
+    let absolute = p.root().join("pyproject.toml");
+    let (pyproject, _) = p.run(&["check", "--config", absolute.to_str().unwrap()], 0);
+    assert_eq!(standalone, pyproject);
+    assert_eq!(
+        fs::read_to_string(p.root().join("case.py")).unwrap(),
+        CONFIG_SOURCE
+    );
+}
+
+#[test]
+fn config_discovery_selects_one_nearest_applicable_file() {
+    let p = config_project();
+    p.put("pysculpt.toml", "[lint]\nselect = ['PSC001']\n");
+    p.put("sub/case.py", CONFIG_SOURCE);
+    p.put("sub/pyproject.toml", "[tool.other]\nunknown = 3");
+    p.put("sub/target/pysculpt.toml", "invalid TOML");
+    p.put("sub/target/other.py", CONFIG_SOURCE);
+    let run = |expected: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_pysculpt"))
+            .current_dir(p.root().join("sub"))
+            .args([
+                "check",
+                "case.py",
+                "target",
+                "../case.py",
+                "--color",
+                "never",
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1), "{output:?}");
+        assert!(output.stderr.is_empty(), "{output:?}");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        let lines: Vec<_> = stdout
+            .lines()
+            .filter(|line| line.contains(": PSC00"))
+            .collect();
+        assert_eq!(lines.len(), 3 * expected.len(), "{stdout}");
+        for path in [
+            "case.py".to_owned(),
+            Path::new("target").join("other.py").display().to_string(),
+            p.root()
+                .canonicalize()
+                .unwrap()
+                .join("case.py")
+                .display()
+                .to_string(),
+        ] {
+            for diagnostic in expected {
+                let suffix = diagnostic.strip_prefix("case.py").unwrap();
+                assert!(
+                    lines.contains(&format!("{path}{suffix}").as_str()),
+                    "{stdout}"
+                );
+            }
+        }
+    };
+    run(&[CLASS_DIAG]);
+    p.put(
+        "sub/pyproject.toml",
+        "[tool.pysculpt.lint]\nselect = ['PSC002']",
+    );
+    run(&[MODULE_DIAG]);
+    p.put("sub/pysculpt.toml", "");
+    run(&[MODULE_DIAG, CLASS_DIAG]);
+    assert_diagnostics(
+        &p,
+        &["check", "case.py", "--config", "sub/pyproject.toml"],
+        &[MODULE_DIAG],
+    );
+}
+
+#[test]
+fn config_errors_stop_analysis_before_file_discovery() {
+    let p = config_project();
+    p.put("pysculpt.toml", "");
+    p.put("pyproject.toml", "[project]\nname = 'example'");
+    for (name, fragments) in [
+        ("missing.toml", &["reading", "missing.toml"][..]),
+        ("unsupported.json", &["format", "unsupported.json"]),
+        ("pyproject.toml", &["schema", "tool.pysculpt"]),
+    ] {
+        assert_config_error(&p, &["check", "missing.py", "--config", name], fragments);
+    }
+    fs::create_dir(p.root().join("directory.toml")).unwrap();
+    assert_config_error(
+        &p,
+        &["check", "--config", "directory.toml"],
+        &["reading", "regular file"],
+    );
+    p.put("pysculpt.toml", "bad TOML");
+    p.put("pyproject.toml", "[tool.pysculpt]");
+    assert_config_error(&p, &["check"], &["TOML parsing", "pysculpt.toml"]);
+    assert_diagnostics(
+        &p,
+        &["check", "case.py", "--config", "pyproject.toml"],
+        &[MODULE_DIAG, CLASS_DIAG],
+    );
+    fs::remove_file(p.root().join("pysculpt.toml")).unwrap();
+    p.put("pyproject.toml", "[tool.other");
+    assert_config_error(&p, &["check"], &["TOML parsing", "pyproject.toml"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn unreadable_config_is_a_reading_error() {
+    use std::os::unix::fs::PermissionsExt;
+    let p = config_project();
+    p.put("pysculpt.toml", "");
+    let config = p.root().join("pysculpt.toml");
+    fs::set_permissions(&config, fs::Permissions::from_mode(0o000)).unwrap();
+    if fs::read(&config).is_err() {
+        assert_config_error(&p, &["check"], &["reading", "pysculpt.toml"]);
+    }
+}
+
+#[test]
+fn invalid_config_values_name_the_setting() {
+    let p = config_project();
+    for (source, setting, reason) in [
+        ("typo = true", "typo", "unknown field"),
+        ("[lint]\nselcet = []", "selcet", "unknown field"),
+        ("[module]\nordinal = []", "ordinal", "unknown field"),
+        ("exclude = 'generated'", "exclude", "invalid type"),
+        ("class = false", "class", "invalid type"),
+        ("lint = []", "lint", "invalid type"),
+        ("module = [[]]", "module", "invalid type"),
+        ("[lint]\nselect = [1]", "select", "invalid type"),
+        ("[lint]\nignore = ['PSC']", "lint.ignore", "unknown rule"),
+        (
+            "[class]\norder = ['public-methods']",
+            "order",
+            "invalid type",
+        ),
+        ("[class]\norder = []", "class.order", "at least one group"),
+        (
+            "[class]\norder = [[]]",
+            "class.order",
+            "groups must not be empty",
+        ),
+        (
+            "[class]\norder = [['constants']]",
+            "class.order",
+            "missing category",
+        ),
+        (
+            "[class]\norder = [['slots'], ['slots']]",
+            "class.order",
+            "duplicate category",
+        ),
+        (
+            "[module]\norder = [['public-methods']]",
+            "module.order",
+            "other scope",
+        ),
+        (
+            "[class]\norder = [['imports']]",
+            "class.order",
+            "other scope",
+        ),
+        (
+            "[class]\norder = [['functions']]",
+            "class.order",
+            "unknown category",
+        ),
+        ("exclude = ['[broken']", "exclude[0]", "exclusion"),
+        ("exclude = ['!generated/']", "exclude[0]", "negation"),
+    ] {
+        p.put("pysculpt.toml", source);
+        assert_config_error(&p, &["check"], &["pysculpt.toml", setting, reason]);
+    }
+    p.put("pyproject.toml", "[tool]\npysculpt = true");
+    assert_config_error(
+        &p,
+        &["check", "--config", "pyproject.toml"],
+        &["pyproject.toml", "invalid type"],
+    );
+}
+
+#[test]
+fn rule_lists_replace_independently_and_ignore_wins() {
+    let p = config_project();
+    assert_diagnostics(&p, &["check", "--select", "PSC001"], &[CLASS_DIAG]);
+    assert_diagnostics(&p, &["check", "--select", "PSC002"], &[MODULE_DIAG]);
+    assert_diagnostics(
+        &p,
+        &["check", "--select", "PSC002,PSC001"],
+        &[MODULE_DIAG, CLASS_DIAG],
+    );
+    p.put(
+        "pysculpt.toml",
+        "[lint]\nselect = ['PSC001', 'PSC001']\nignore = ['PSC002']",
+    );
+    assert_diagnostics(&p, &["check"], &[CLASS_DIAG]);
+    assert_diagnostics(
+        &p,
+        &["check", "--select", "PSC001", "--select", "PSC002,PSC002"],
+        &[CLASS_DIAG],
+    );
+    assert_diagnostics(
+        &p,
+        &["check", "--select", "PSC002", "--ignore", "PSC001"],
+        &[MODULE_DIAG],
+    );
+    assert_diagnostics(
+        &p,
+        &["check", "--ignore", "PSC001", "--ignore", "PSC002"],
+        &[],
+    );
+    p.put("pysculpt.toml", "[lint]\nselect = []");
+    assert_diagnostics(&p, &["check"], &[]);
+    p.put("broken.py", "def (");
+    let (out, err) = p.run(&["check", "case.py", "broken.py", "absent.py"], 2);
+    assert!(!out.contains("PSC00"), "{out}");
+    assert!(
+        err.contains("broken.py") && err.contains("absent.py"),
+        "{err}"
+    );
+    for rule in ["PSC", "psc001", "PSC003", "PSC001,", ""] {
+        assert_config_error(&p, &["check", "--select", rule], &["--select"]);
+    }
+}
+
+#[test]
+fn config_exclusions_are_additive_and_config_relative() {
+    let p = Project::new();
+    p.put(
+        "config/pysculpt.toml",
+        "exclude = ['/src/exact.py', 'generated/', 'src/nested/**', '*.skip.py']",
+    );
+    p.put("config/.gitignore", "ignored.py\n!exact.py\n");
+    for path in [
+        "config/src/exact.py",
+        "config/src/deeper/exact.py",
+        "config/src/ignored.py",
+        "config/src/generated/generated.py",
+        "config/src/nested/sub/hidden.py",
+        "config/src/venv/hidden.py",
+        "config/src/skip.skip.py",
+        "outside/src/exact.py",
+        "outside/src/generated/sub/hidden.py",
+        "outside/foo.skip.py",
+    ] {
+        p.put(path, CONFIG_SOURCE);
+    }
+    let (out, err) = p.run(
+        &[
+            "check",
+            "--config",
+            "config/pysculpt.toml",
+            "config/src",
+            "config/src/nested/sub",
+            "outside",
+            "outside/src/generated/sub",
+            "config/src/exact.py",
+        ],
+        1,
+    );
+    assert!(err.is_empty(), "{err}");
+    let diagnostics: Vec<_> = out
+        .lines()
+        .filter(|line| line.contains(": PSC00"))
+        .collect();
+    let expected: Vec<_> = [
+        "config/src/deeper/exact.py",
+        "config/src/exact.py",
+        "outside/src/exact.py",
+    ]
+    .into_iter()
+    .flat_map(|path| {
+        let path: std::path::PathBuf = path.split('/').collect();
+        [MODULE_DIAG, CLASS_DIAG].map(|diag| diag.replace("case.py", &path.display().to_string()))
+    })
+    .collect();
+    assert_eq!(diagnostics, expected);
+}
+
+#[test]
+fn custom_class_order_reaches_nested_enum_and_merges_or_splits_ties() {
+    let p = Project::new();
+    p.put("case.py", "from enum import Enum\nclass Outer:\n    class Status(Enum):\n        def ready(self): pass\n        ON = 1\n    @staticmethod\n    def build(): pass\n    @classmethod\n    def make(cls): pass\n");
+    let member = "case.py:5:9: PSC001 'ON' (enum members) must precede 'ready' (public methods, line 4) [Outer.Status]";
+    let factory = "case.py:9:5: PSC001 'make' (classmethods) must precede 'build' (staticmethods, line 7) [Outer]";
+    assert_diagnostics(&p, &["check"], &[member]);
+    let custom = CLASS_CONFIG.replace(", \"enum-members\"", "").replace(
+        "[\"public-methods\"]",
+        "[\"public-methods\", \"enum-members\"]",
+    );
+    p.put("pysculpt.toml", &custom);
+    assert_diagnostics(&p, &["check"], &[factory]);
+    p.put(
+        "pysculpt.toml",
+        custom.replace(
+            "[\"classmethods\"],\n    [\"staticmethods\"]",
+            "[\"classmethods\", \"staticmethods\"]",
+        ),
+    );
+    assert_diagnostics(&p, &["check"], &[]);
+}
+
+#[test]
+fn every_category_changes_rank_in_independent_custom_orders() {
+    let p = Project::new();
+    let module = [
+        ("imports", "import math", "math"),
+        ("constants", "CAP = 4", "CAP"),
+        ("type-aliases", "type Key = int", "Key"),
+        ("exceptions", "class Error(Exception): pass", "Error"),
+        ("enums", "class Mode(Enum): pass", "Mode"),
+        ("schemas", "class Payload(TypedDict): pass", "Payload"),
+        ("classes", "class Service: pass", "Service"),
+        ("public-functions", "def run(): pass", "run"),
+        ("protected-functions", "def _task(): pass", "_task"),
+        ("private-functions", "def __task(): pass", "__task"),
+        (
+            "main-guard",
+            "if __name__ == '__main__': pass",
+            "if __name__ == '__main__'",
+        ),
+    ];
+    let class = [
+        ("class-variables", "value: int", "value"),
+        ("constants", "LIMIT = 1", "LIMIT"),
+        ("slots", "__slots__ = ()", "__slots__"),
+        ("enum-members", "ON = 1", "ON"),
+        ("nested-classes", "class Inner: pass", "Inner"),
+        ("initializers", "def __init__(self): pass", "__init__"),
+        (
+            "post-initializers",
+            "def __post_init__(self): pass",
+            "__post_init__",
+        ),
+        ("dunder-methods", "def __repr__(self): pass", "__repr__"),
+        ("properties", "@property\ndef item(self): pass", "item"),
+        ("public-methods", "def show(self): pass", "show"),
+        ("protected-methods", "def _task(self): pass", "_task"),
+        ("private-methods", "def __task(self): pass", "__task"),
+        ("classmethods", "@classmethod\ndef make(cls): pass", "make"),
+        ("staticmethods", "@staticmethod\ndef build(): pass", "build"),
+    ];
+    for (scope, declarations) in [("module", &module[..]), ("class", &class[..])] {
+        for &(category, declaration, name) in declarations {
+            let other: Vec<_> = declarations
+                .iter()
+                .map(|(key, _, _)| *key)
+                .filter(|key| *key != category)
+                .collect();
+            let witness = if category.starts_with("public-") {
+                "_witness"
+            } else {
+                "witness"
+            };
+            let visibility = if witness.starts_with('_') {
+                "protected"
+            } else {
+                "public"
+            };
+            let (prefix, indent, args, rule, kind, suffix) = if scope == "module" {
+                let prefix = match category {
+                    "enums" => "from enum import Enum\n",
+                    "schemas" => "from typing import TypedDict\n",
+                    _ => "",
+                };
+                (prefix, "", "", "PSC002", "functions", "")
+            } else {
+                let prefix = if category == "enum-members" {
+                    "from enum import Enum\nclass Subject(Enum):\n"
+                } else {
+                    "class Subject:\n"
+                };
+                (prefix, "    ", "self", "PSC001", "methods", " [Subject]")
+            };
+            let mut source = prefix.to_owned();
+            for line in declaration.lines() {
+                source.push_str(&format!("{indent}{line}\n"));
+            }
+            let prior = source.lines().count();
+            source.push_str(&format!("{indent}def {witness}({args}): pass\n"));
+            p.put("case.py", source);
+            p.put(
+                "pysculpt.toml",
+                format!("[{scope}]\norder = [{other:?}, [{category:?}]]"),
+            );
+            let label = category.replace('-', " ");
+            let expected = format!(
+                "case.py:{}:{}: {rule} '{witness}' ({visibility} {kind}) must precede '{name}' ({label}, line {prior}){suffix}",
+                prior + 1,
+                indent.len() + 1
+            );
+            assert_diagnostics(&p, &["check", "case.py"], &[&expected]);
+
+            p.put(
+                "pysculpt.toml",
+                format!("[{scope}]\norder = [[{category:?}], {other:?}]"),
+            );
+            if !matches!(category, "enums" | "schemas") {
+                assert_diagnostics(&p, &["check", "case.py"], &[]);
+            }
+        }
+    }
+}

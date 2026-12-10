@@ -1,2 +1,158 @@
 # pysculpt
-A fast, configurable Python structural formatter written in Rust. Enforce canonical ordering of module definitions and class members.
+
+A Python structural linter written in Rust. pysculpt checks declaration order in
+modules and classes so that public interfaces, types and implementation details
+appear in predictable places. It reports conflicts without importing Python
+modules, executing application code or modifying source files.
+
+pysculpt complements Ruff, Black and other general-purpose tools. It uses pinned
+Ruff parser crates, but implements its own structural classification and two
+ordering rules. Formatting, automatic reordering and autofix are not supported.
+
+## Install
+
+Build from this checkout with Rust **1.98.0 or later**:
+
+```bash
+cargo build --locked --release
+./target/release/pysculpt --version
+cargo install --path . --locked
+```
+
+The executable does not need a Python installation. Once release binaries are
+published, download the archive for your platform, verify its SHA-256 checksum,
+and put the executable on PATH. No public release is asserted by this README.
+See [installation and platform status](docs/INSTALLATION.md).
+
+## Quick start
+
+```bash
+pysculpt check .
+pysculpt check src/ tests/
+pysculpt check src/service.py --color never
+pysculpt check . --output-format json
+pysculpt rules
+pysculpt explain PSC001
+pysculpt explain PSC002
+pysculpt init                       # exclusively creates pysculpt.toml
+pysculpt init --pyproject           # appends to existing ./pyproject.toml
+pysculpt init --stdout              # prints standalone defaults
+pysculpt init --pyproject --stdout  # prints namespaced defaults
+pysculpt --help
+pysculpt --version
+```
+
+`check` defaults to the current directory and text output. Multiple inputs are
+sorted and deduplicated. `rules`, `explain`, standalone `init` and both stdout
+modes work beside malformed project configuration. `init` never overwrites an
+existing standalone file. `init --pyproject` requires a valid, existing regular
+pyproject.toml in the current directory and refuses existing pysculpt settings,
+conflicting namespaces, symlinks or a local pysculpt.toml. It appends defaults
+without reformatting unrelated content, validates the result and atomically
+replaces the file while preserving supported permissions. Both stdout modes
+only print TOML. See [initialization safety and concurrency limits](docs/CONFIGURATION.md#initialization).
+
+## Rules
+
+| ID | Name | Checks |
+|---|---|---|
+| PSC001 | class-member-order | Direct members of each class, including nested classes and recognized Enums. |
+| PSC002 | module-member-order | Direct declarations of a module. |
+
+Invalid under the built-in order:
+
+```python
+def main(): pass
+class Service:
+    def _validate(self): pass
+    def run(self): pass
+```
+
+Valid under the built-in order:
+
+```python
+class Service:
+    def run(self): pass
+    def _validate(self): pass
+
+def main(): pass
+```
+
+These demonstrate ordering only: moving declarations can change Python execution
+and name binding. Each violation identifies the offending declaration and the
+preceding declaration that establishes the conflict. Equal-priority groups permit
+either order. Unknown statements do not reset the preceding rank.
+
+[The style guide](docs/references/STYLEGUIDE.md) is normative for all 11 module and
+14 class categories and built-in groups. See [recognition limits](docs/RULES.md)
+and [additional examples](docs/references/STYLEGUIDE_EXAMPLES.md).
+
+## Configuration
+
+Create a complete standalone configuration with `pysculpt init`. A minimal
+`pysculpt.toml` can be:
+
+```toml
+exclude = ["migrations/**", "generated/"]
+
+[lint]
+select = ["PSC001", "PSC002"]
+ignore = []
+```
+
+Use `[tool.pysculpt]` and `[tool.pysculpt.lint]` in pyproject.toml. Each explicitly
+configured `module.order` or `class.order` must list every category for that scope
+exactly once in nonempty groups. Omitted orders use built-in defaults.
+
+Configuration discovery starts at the working directory and walks to the root,
+using the nearest applicable file. Within a directory, pysculpt.toml wins over
+pyproject.toml. Valid pyprojects without `tool.pysculpt` are skipped; malformed
+candidates stop the check. One configuration applies to every input. An explicit
+`--config FILE` bypasses discovery; files are never merged.
+
+```bash
+pysculpt check . --config pysculpt.toml
+pysculpt check . --select PSC001
+pysculpt check . --ignore PSC002
+```
+
+CLI selection and ignoring each replace their corresponding configured list;
+ignoring wins. Disabling both rules still checks file readability and syntax.
+Exclusions add configuration-relative gitignore-style patterns to built-in and
+ignore-file exclusions. Explicit `.py` files bypass recursive exclusions.
+See [configuration, precedence and discovery details](docs/CONFIGURATION.md).
+
+## Output
+
+Text mode writes violations and counts to stdout, processing errors to stderr.
+`--color auto|always|never` controls text colors. JSON mode emits one document on
+stdout, including configuration and processing failures, with no text summary or
+terminal colors. It contains `schema_version: 1`, `summary`, `violations` and
+`errors`. [JSON contract and schema](docs/JSON_OUTPUT.md).
+
+| Exit | Meaning |
+|---|---|
+| 0 | No enabled violations or processing errors, including empty discovery. |
+| 1 | Enabled structural violations. |
+| 2 | Argument, configuration or processing errors; takes priority over violations. |
+
+## Scope and compatibility
+
+The pinned Ruff parser targets Python 3.15 syntax, including PEP 695 aliases,
+async declarations and pattern matching. Parsing is not Python bytecode
+compilation, type checking or semantic validation. Only UTF-8 input is accepted,
+with an optional BOM and LF, CRLF or CR line endings; unsupported encoding cookies
+and invalid UTF-8 are errors. `.pyi` files are outside discovery.
+
+Only direct module/class declarations are ranked. Direct nested classes are
+checked recursively; function and conditional bodies are opaque. Dynamic
+factories and unresolved inheritance are not inferred from names.
+
+macOS ARM64 is locally verified. Linux and Windows workflows are prepared;
+remote runtime results remain pending. A generated artifact alone does not prove
+platform compatibility. See [release preparation](docs/RELEASING.md).
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md), [architecture](docs/ARCHITECTURE.md) and
+[roadmap](docs/ROADMAP.md). Licensed under the [MIT License](LICENSE).

@@ -1,0 +1,123 @@
+use clap::{Parser, Subcommand, ValueEnum};
+use std::path::PathBuf;
+
+#[derive(Parser)]
+#[command(version, about, disable_help_subcommand = true)]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Subcommand)]
+pub enum Command {
+    /// Check Python declaration order in files and directories.
+    Check {
+        /// Files or directories to check (default: current directory).
+        #[arg(value_name = "PATH", default_value = ".")]
+        paths: Vec<PathBuf>,
+
+        /// Control terminal colors.
+        #[arg(long, value_enum, default_value_t = Color::Auto)]
+        color: Color,
+
+        /// Select text diagnostics or the versioned JSON report.
+        #[arg(long, value_enum, default_value_t = OutputFormat::Text)]
+        output_format: OutputFormat,
+
+        /// Use this TOML configuration instead of searching from the working directory.
+        #[arg(long, value_name = "FILE")]
+        config: Option<PathBuf>,
+
+        /// Replace selected rules with these IDs (comma-separated, repeatable).
+        #[arg(long, value_delimiter = ',', value_enum)]
+        select: Option<Vec<Rule>>,
+
+        /// Replace ignored rules with these IDs (comma-separated, repeatable).
+        #[arg(long, value_delimiter = ',', value_enum)]
+        ignore: Option<Vec<Rule>>,
+    },
+    /// List supported lint rules without loading project configuration.
+    Rules,
+    /// Explain a lint rule, including examples and limitations.
+    Explain {
+        #[arg(value_enum)]
+        rule: Rule,
+    },
+    /// Initialize built-in defaults in a new pysculpt.toml or an existing pyproject.toml.
+    Init {
+        /// Append to the existing pyproject.toml in this directory (never merge).
+        #[arg(long)]
+        pyproject: bool,
+        /// Print TOML without creating or changing any file.
+        #[arg(long)]
+        stdout: bool,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum OutputFormat {
+    Text,
+    Json,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum Color {
+    Auto,
+    Always,
+    Never,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Rule {
+    Psc001,
+    Psc002,
+}
+
+pub struct RuleMetadata {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub description: &'static str,
+    pub explanation: &'static str,
+}
+
+const RULES: [RuleMetadata; 2] = [
+    RuleMetadata {
+        id: "PSC001",
+        name: "class-member-order",
+        description: "Check declaration order within each class, including nested classes and Enums.",
+        explanation: include_str!("../docs/explanations/PSC001.md"),
+    },
+    RuleMetadata {
+        id: "PSC002",
+        name: "module-member-order",
+        description: "Check declaration order among direct module statements.",
+        explanation: include_str!("../docs/explanations/PSC002.md"),
+    },
+];
+
+impl Rule {
+    pub const ALL: [Self; 2] = [Self::Psc001, Self::Psc002];
+
+    pub fn metadata(self) -> &'static RuleMetadata {
+        &RULES[match self {
+            Self::Psc001 => 0,
+            Self::Psc002 => 1,
+        }]
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|rule| rule.metadata().id == value)
+    }
+}
+
+impl ValueEnum for Rule {
+    fn value_variants<'a>() -> &'a [Self] {
+        &Self::ALL
+    }
+
+    fn to_possible_value(&self) -> Option<clap::builder::PossibleValue> {
+        Some(clap::builder::PossibleValue::new(self.metadata().id))
+    }
+}

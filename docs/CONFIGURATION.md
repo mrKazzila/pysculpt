@@ -1,0 +1,131 @@
+# Configuration and file discovery
+
+## Initialization
+
+Select the format explicitly; existing files never select a mode automatically.
+Both formats are generated from the same typed built-in canonical order, including
+all 25 categories, equal-priority groups, both rules, select/ignore and exclusions.
+
+| Command | Behavior |
+|---|---|
+| `pysculpt init` | Exclusively create ./pysculpt.toml; never overwrite. |
+| `pysculpt init --pyproject` | Append defaults to the existing ./pyproject.toml. |
+| `pysculpt init --stdout` | Print standalone TOML only; no file changes. |
+| `pysculpt init --pyproject --stdout` | Print namespaced TOML only; no file changes. |
+
+Standalone tables are `[lint]`, `[module]`, `[class]`, with root-level `exclude`.
+Namespaced output uses `[tool.pysculpt]` and `[tool.pysculpt.lint]`,
+`[tool.pysculpt.module]`, `[tool.pysculpt.class]`.
+Both stdout modes work without any configuration files, with malformed TOML,
+and when pysculpt settings already exist. They do not inspect project files.
+
+### Updating pyproject.toml
+
+The file must already exist in the current working directory. No ancestor file
+is searched or modified, and no new pyproject is created. The command refuses:
+
+- Invalid TOML, invalid UTF-8, a non-regular file or symbolic link.
+- Any existing tool.pysculpt value, including empty tables, nested tables,
+  dotted keys, inline tables and non-table values.
+- Namespace conflicts, such as a scalar/array `tool` or a closed inline `tool`
+  table that cannot be extended by appended TOML table declarations.
+- Any local pysculpt.toml entry, including directories and broken symlinks.
+- Read-only files, unavailable write access/locks, or permissions that cannot be
+  preserved safely.
+
+Errors return exit 2 with an explanation on stderr. There is no force, merge,
+migration or interactive mode. To resolve a conflict, choose the intended
+configuration manually or use --stdout to review defaults in your editor.
+
+All original bytes remain an unchanged prefix: comments, whitespace, unrelated
+settings and table order are preserved. A separator newline is added when needed.
+The appended block uses CRLF for consistently CRLF input, otherwise LF. Mixed
+original line endings remain untouched. Existing content is never reserialized.
+The entire candidate document is validated by the same TOML/schema loader as
+`check` before any temporary file is written.
+
+A temporary file is created in the target directory, written and synchronized,
+then atomically replaces the target. Validation and pre-write failures leave the
+original byte-for-byte unchanged. Temporary files are cleaned up on ordinary
+errors. The original is never truncated. Unix mode bits, owner and group are
+preserved; files with extended ACLs or incompatible replacement ownership are
+refused rather than weakening permissions. On Windows, ReplaceFileW is used
+without flags that ignore ACL preservation errors. Read-only Windows files are
+refused. These guarantees do not include retaining inode identity, hard-link
+relationships, arbitrary Unix extended attributes or original modification times.
+
+### Concurrent writers and failures
+
+The command holds a nonblocking file lock and rechecks file identity, bytes,
+size, modification time and supported permissions immediately before replacement.
+It also rechecks absence of a local standalone file. Detected changes or lock
+conflicts return exit 2 and ask the user to retry.
+
+There is no portable compare-and-swap rename across unrelated editors. On Unix,
+locks are advisory; a writer that ignores the lock, replaces the pathname, changes
+permissions, or creates pysculpt.toml in the final check-to-replacement interval
+can still race. Avoid editing project configuration concurrently. Atomic
+visibility is not a power-loss recovery guarantee; the containing directory is
+not fsynced, and abrupt termination can leave a temporary file. Extended ACL
+handling and Windows replacement must be confirmed by their native CI jobs.
+
+## Discovery and precedence
+
+
+Each invocation uses one file for all input paths. Starting at the working directory, pysculpt checks each directory up to the filesystem root. In each directory it prefers `pysculpt.toml`, then looks for `[tool.pysculpt]` in `pyproject.toml`. A valid `pyproject.toml` without that namespace is skipped. A malformed or unreadable candidate stops the check, including a malformed `pyproject.toml` with unrelated content. Other namespaces in a valid `pyproject.toml` are ignored. If no file applies, both orders and rules use their built-in defaults.
+
+Use `--config FILE` to bypass discovery. Relative paths start at the working directory. A file named `pyproject.toml` must contain `tool.pysculpt`. Other `.toml` files use the standalone layout. A missing, unreadable, unsupported or invalid explicit file ends the check with exit 2. Invalid settings in a discovered file also end the check with exit 2. In text mode errors go to stderr and identify the file; JSON mode includes them in the errors array.
+
+The following `pyproject.toml` moves public functions before regular classes and puts factory methods immediately after initializers.
+
+```toml
+[tool.pysculpt]
+exclude = ["migrations/**", "generated/"]
+
+[tool.pysculpt.lint]
+select = ["PSC001", "PSC002"]
+ignore = []
+
+[tool.pysculpt.module]
+order = [
+    ["imports"],
+    ["constants", "type-aliases", "exceptions"],
+    ["enums"],
+    ["schemas"],
+    ["public-functions"],
+    ["classes"],
+    ["protected-functions", "private-functions"],
+    ["main-guard"],
+]
+
+[tool.pysculpt.class]
+order = [
+    ["class-variables", "constants", "slots", "enum-members"],
+    ["nested-classes"],
+    ["initializers", "post-initializers"],
+    ["classmethods", "staticmethods"],
+    ["dunder-methods"],
+    ["properties"],
+    ["public-methods"],
+    ["protected-methods", "private-methods"],
+]
+```
+
+In `pysculpt.toml`, place `exclude` at the root and use `[lint]`, `[module]` and `[class]` for the tables. Each explicit order must list every category for its scope exactly once, in nonempty groups. Categories in the same group have equal priority. An omitted order uses the built-in groups for that scope. The class order applies to nested classes and recognized Enums. Unknown settings, invalid types, and unknown, wrong-scope, repeated or missing categories are configuration errors.
+
+The only rule IDs are `PSC001` and `PSC002`, both selected by default. Configuration `select` replaces that default. Configuration `ignore` defaults to an empty list. CLI `--select` and `--ignore` each replace their corresponding configured list. Comma-separated IDs and repeated instances of the same CLI option accumulate within that option. Duplicate IDs count once. Ignore takes precedence over selection. Use `select = []` or ignore both rules to suppress all lint diagnostics. Input discovery, file reads and parse errors still occur.
+
+### Exclusion patterns
+
+`exclude` adds case-sensitive gitignore-style globs to recursive discovery. An unanchored basename such as `generated/` matches at any depth. A leading slash anchors a pattern to the configuration file's directory. A slash inside a pattern also makes the pattern relative to that directory. A trailing slash matches directories only. Use `*` for any characters within a path component, `?` for one character, brackets for character classes, and `**` to span directories. For example, `migrations/**` excludes the contents below the root-level `migrations` directory. Outside the configuration directory's tree, only unanchored basename patterns apply.
+
+Matching directories are pruned, including when a directory is passed below a matching ancestor. Configuration exclusions apply alongside built-in exclusions and ignore files. Invalid globs, blank entries, negations and comment entries are configuration errors. An explicitly supplied Python file still bypasses recursive exclusions.
+
+## Files and discovery
+
+- Pass any number of files and directories. Relative paths start at the working directory. Directories are searched recursively for regular files with the case-sensitive extension `.py`. An explicit unsupported file, including a `.pyi` stub, is an input error.
+- Directory walks apply hierarchical `.gitignore` and `.ignore` rules, including in trees without a Git repository. Global Git excludes and `.git/info/exclude` are disabled. Hidden entries are skipped by default. An explicit directory starts a new walk.
+- Walks prune directories named `.git`, `.venv`, `venv`, `__pycache__`, `.ruff_cache`, `.mypy_cache`, `.pytest_cache`, and `node_modules`, and directories containing a regular `pyvenv.cfg`. An explicitly supplied regular `.py` file bypasses these filters and ignore rules.
+- Recursive walks skip symbolic links. An explicit file link is accepted when both the link and its resolved regular target have a `.py` extension. Diagnostics use the resolved target. An explicit directory link or broken link is an input error.
+- Overlapping inputs are deduplicated by canonical path. On Unix and Windows, physical file identity also merges hard links. The first path in sorted display-path order represents each file. Paths beneath the working directory are displayed relative to it, others as absolute paths.
+

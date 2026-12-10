@@ -1,0 +1,849 @@
+use ClassCategory as C;
+use ModuleCategory as M;
+use pysculpt::*;
+
+fn structure(source: &str) -> Scope<M> {
+    analyze("test.py", source.as_bytes()).unwrap()
+}
+fn categories<C: Copy>(s: &Scope<C>) -> Vec<Option<C>> {
+    s.elements.iter().map(|e| e.category).collect()
+}
+
+#[test]
+fn empty_and_modern_python() {
+    assert!(structure("").elements.is_empty());
+    let scope = structure(
+        "#!/usr/bin/python
+# coding: UTF-8
+from __future__ import annotations
+type Pair[T] = tuple[T, T]
+async def đọc[T](x: T):
+    match x:
+        case _: return x
+",
+    );
+    assert_eq!(
+        categories(&scope),
+        [None, Some(M::TypeAliases), Some(M::PublicFunctions)]
+    );
+    assert_eq!(scope.elements[2].name.as_deref(), Some("đọc"));
+}
+#[test]
+fn syntax_errors_prevent_partial_analysis() {
+    let source = "\u{feff}def f(): pass\n€\n";
+    let Err(ProcessingError::Syntax { range, .. }) = analyze("bad", source.as_bytes()) else {
+        panic!("expected parse error")
+    };
+    assert_eq!(&source[range], "€");
+    assert!(matches!(
+        analyze("bad", b"class A:\n"),
+        Err(ProcessingError::Syntax { .. })
+    ));
+}
+#[test]
+fn unsupported_encodings_are_file_errors() {
+    for s in [
+        &b"\xff"[..],
+        b"# coding: latin-1\na = 1",
+        b"#!/usr/bin/python\n# coding=ascii",
+        b"\xef\xbb\xbf# coding: koi8-r",
+    ] {
+        assert!(matches!(analyze("bad", s), Err(ProcessingError::File(_))));
+    }
+    for s in [
+        "# coding: utf_8",
+        "\u{feff}# coding=UTF8",
+        "x = 0\n# coding=ascii",
+        "# one\n# two\n# coding=ascii",
+    ] {
+        structure(s);
+    }
+}
+#[test]
+fn decorated_and_nested_byte_ranges() {
+    for bom in ["", "\u{feff}"] {
+        for newline in ["\n", "\r\n"] {
+            let code = "@decorate(
+    'été'
+)
+class Café:
+    @classmethod
+    async def créer(
+        cls, x
+    ):
+        return x";
+            let source = format!("{bom}{}{}", code.replace('\n', newline), newline);
+            let root = structure(&source);
+            let c = &root.elements[0];
+            assert_eq!(root.range, 0..source.len());
+            assert_eq!(&source[c.range.clone()], code.replace('\n', newline));
+            assert_eq!(&source[c.diagnostic.clone()], "class Café");
+            assert_eq!(root.classes[0].range, c.range);
+            let f = &root.classes[0].elements[0];
+            assert_eq!(
+                &source[f.range.clone()],
+                code.split_once("    @")
+                    .map(|(_, s)| format!("@{s}"))
+                    .unwrap()
+                    .replace('\n', newline)
+            );
+            assert_eq!(&source[f.diagnostic.clone()], "async def créer");
+        }
+    }
+}
+#[test]
+fn constants_type_aliases_and_ambiguous_assignments() {
+    let s = structure(
+        "import typing as t
+from typing_extensions import Final as F, TypeAlias as TA
+A = (-1,+2.0,b'x',...,True,None,{'key':[1,{2}]})
+B: int = 2
+small: F = factory()
+other: t.Final[int] = call()
+Alias: TA = list[str]
+EMPTY: t.Final
+TOTAL = 1 + 2
+D = {**other}
+E = [*other]
+FSTRING = f'{other}'
+A = B = 3
+a,b = (1,2)
+__all__: t.Final = []
+R = build()
+",
+    );
+    use M::*;
+    assert_eq!(
+        categories(&s),
+        [
+            Some(Imports),
+            Some(Imports),
+            Some(Constants),
+            Some(Constants),
+            Some(Constants),
+            Some(Constants),
+            Some(TypeAliases),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None
+        ]
+    );
+}
+#[test]
+fn supported_schema_bases_and_dataclasses() {
+    let s = structure(
+        "import typing as t
+from typing_extensions import TypedDict as TD
+import pydantic as p
+from pydantic import RootModel as R
+from dataclasses import dataclass as dc
+class A(t.TypedDict): pass
+class B(TD, total=False): pass
+class C(p.BaseModel): pass
+class D(R[list[int]]): pass
+@dc(frozen=True)
+class Entity: pass
+@dc
+class Event(p.BaseModel): pass
+class RequestDTO: pass
+class UnknownResponse(Elsewhere): pass
+@unknown
+class NotSure: pass
+",
+    );
+    assert_eq!(
+        &categories(&s)[5..],
+        &[
+            Some(M::Schemas),
+            Some(M::Schemas),
+            Some(M::Schemas),
+            Some(M::Schemas),
+            Some(M::Classes),
+            Some(M::Schemas),
+            Some(M::Classes),
+            None,
+            None
+        ]
+    );
+}
+#[test]
+fn exceptions_main_guard_and_special_names() {
+    let s = structure(
+        "from builtins import ValueError as V
+class Failure(V): pass
+class ValueError: pass
+class Other(ValueError): pass
+async def __getattr__(): pass
+if '__main__' == __name__: pass
+if __name__ != '__main__': pass
+",
+    );
+    assert_eq!(
+        categories(&s),
+        [
+            Some(M::Imports),
+            Some(M::Exceptions),
+            Some(M::Classes),
+            None,
+            None,
+            Some(M::MainGuard),
+            None
+        ]
+    );
+}
+#[test]
+fn enum_base_spellings_and_functional_factory() {
+    for base in ["Enum", "IntEnum", "StrEnum", "Flag", "IntFlag"] {
+        for (import, expr) in [
+            ("import enum".to_owned(), format!("enum.{base}")),
+            ("import enum as e".into(), format!("e.{base}")),
+            (format!("from enum import {base}"), base.into()),
+            (format!("from enum import {base} as E"), "E".into()),
+        ] {
+            let s = structure(&format!(
+                "{import}
+class State({expr}):
+    X = 1
+    y = 2
+FACTORY = {expr}('State','A B')
+"
+            ));
+            assert_eq!(categories(&s), [Some(M::Imports), Some(M::Enums), None]);
+            assert_eq!(categories(&s.classes[0]), [Some(C::EnumMembers); 2]);
+        }
+    }
+}
+#[test]
+fn enum_exclusions_and_unknown_values() {
+    let s = structure(
+        "from enum import Enum, auto as a, nonmember as skip
+class E(str,Enum):
+    _ignore_ = 'temp, helper'
+    temp = 1
+    helper = 2
+    __private = 'hi'
+    _order_ = 'x'
+    __doc__ = 'example'
+    __slots__ = ()
+    desc = property(f)
+    ignore = skip(3)
+    uncertain = call()
+    missing: int
+    x = a()
+    _single = 1
+class F(Enum):
+    _ignore_ = ['temp']
+    temp = 2
+    yes = 3
+class G(Enum):
+    _ignore_ = compute()
+    uncertain = 2
+",
+    );
+    assert_eq!(
+        categories(&s.classes[0]),
+        [
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(C::Slots),
+            None,
+            None,
+            None,
+            None,
+            Some(C::EnumMembers),
+            Some(C::EnumMembers)
+        ]
+    );
+    assert_eq!(
+        categories(&s.classes[1]),
+        [None, None, Some(C::EnumMembers)]
+    );
+    assert_eq!(categories(&s.classes[2]), [None, None]);
+}
+#[test]
+fn shadowing_and_uncertain_imports() {
+    let s = structure(
+        "from enum import Enum as E
+if condition:
+    E = object
+class A(E): pass
+import enum as e
+class B(e.Enum): pass
+del e
+class C(e.Enum): pass
+from another import *
+class D(Exception): pass
+from enum import Enum as E
+class F(E): pass
+from .enum import Enum
+class G(Enum): pass
+",
+    );
+    assert_eq!(
+        categories(&s),
+        [
+            Some(M::Imports),
+            None,
+            None,
+            Some(M::Imports),
+            Some(M::Enums),
+            None,
+            None,
+            Some(M::Imports),
+            None,
+            Some(M::Imports),
+            Some(M::Enums),
+            Some(M::Imports),
+            None
+        ]
+    );
+}
+#[test]
+fn nested_lookup_and_traversal_boundaries() {
+    let s = structure(
+        "class Outer:
+    from enum import Enum as E
+    class Inner(E):
+        A = 1
+        class Deeper(E):
+            VALUE = 1
+    def run(self):
+        class Hidden: pass
+    if condition:
+        class Hidden: pass
+if condition:
+    class Hidden: pass
+",
+    );
+    let outer = &s.classes[0];
+    assert_eq!(s.classes.len(), 1);
+    assert_eq!(outer.classes.len(), 1);
+    let inner = &outer.classes[0];
+    assert_eq!(
+        categories(inner),
+        [Some(C::EnumMembers), Some(C::NestedClasses)]
+    );
+    assert_eq!(categories(&inner.classes[0]), [Some(C::Constants)]);
+    assert_eq!(inner.classes[0].qualified_name, "Outer.Inner.Deeper");
+}
+#[test]
+fn method_precedence_and_fields() {
+    let s = structure(
+        "from functools import cached_property as cached
+class A:
+    attr: str
+    LIMIT: int = 1
+    __slots__: tuple = ()
+    def __post_init__(self): pass
+    @property
+    def item(self): pass
+    @item.getter
+    def item(self): pass
+    @item.deleter
+    def item(self): pass
+    @cached
+    def _value(self): pass
+    @outer
+    @staticmethod
+    async def __init__(): pass
+    @staticmethod
+    @classmethod
+    def mixed(): pass
+    property = replacement
+    @property
+    def _shadow(self): pass
+",
+    );
+    use C::*;
+    assert_eq!(
+        categories(&s.classes[0]),
+        [
+            Some(ClassVariables),
+            Some(Constants),
+            Some(Slots),
+            Some(PostInitializers),
+            Some(Properties),
+            Some(Properties),
+            Some(Properties),
+            Some(Properties),
+            Some(StaticMethods),
+            None,
+            Some(ClassVariables),
+            Some(ProtectedMethods)
+        ]
+    );
+}
+#[test]
+fn overload_groups_anchor_at_first_signature() {
+    let source = "from typing import overload as ov
+class A:
+    @staticmethod
+    def late(): pass
+    @ov
+    def run(self,x:int): ...
+    @ov
+    def run(self,x:str): ...
+    def run(self,x): return x
+    @ov
+    @classmethod
+    def mixed(cls): ...
+    @ov
+    @staticmethod
+    def mixed(): ...
+    @ov
+    @classmethod
+    def group(cls): ...
+    @ov
+    @classmethod
+    def group(cls,x): ...
+";
+    let s = structure(source);
+    let scope = &s.classes[0];
+    assert_eq!(
+        categories(scope),
+        [
+            Some(C::StaticMethods),
+            Some(C::PublicMethods),
+            None,
+            Some(C::ClassMethods)
+        ]
+    );
+    let group = &scope.elements[1];
+    assert_eq!(&source[group.diagnostic.clone()], "def run");
+    assert_eq!(group.constituents.len(), 3);
+    assert_eq!(
+        group.range,
+        group.constituents[0].start..group.constituents[2].end
+    );
+    assert_eq!(validate(&s, &CanonicalOrder::default()).len(), 1);
+}
+#[test]
+fn maximum_rank_survives_ties_and_unknown_statements() {
+    let s = structure(
+        "import os
+def _first(): pass
+def __second(): pass
+log()
+class C: pass
+def run(): pass
+X = 1
+import sys
+",
+    );
+    let order = CanonicalOrder::default();
+    let result = validate(&s, &order);
+    assert_eq!(result, validate(&s, &order));
+    let pairs: Vec<_> = result
+        .into_iter()
+        .map(|v| {
+            let Violation::PSC002(c) = v else {
+                panic!("wrong rule")
+            };
+            (c.offending.name.as_deref(), c.preceding.name.as_deref())
+        })
+        .collect();
+    assert_eq!(
+        pairs,
+        ["C", "run", "X", "sys"].map(|n| (Some(n), Some("_first")))
+    );
+}
+#[test]
+fn custom_module_order_is_independent() {
+    let s = structure(
+        "def run(): pass
+class A:
+    def _last(self): pass
+    def first(self): pass
+",
+    );
+    let order = CanonicalOrder {
+        module: Order::<M>::from_groups(&[M::ALL]).unwrap(),
+        ..Default::default()
+    };
+    assert!(
+        matches!(&validate(&s,&order)[..],[Violation::PSC001(c)] if c.scope.qualified_name == "A")
+    );
+}
+#[test]
+fn invalid_orders_are_rejected() {
+    assert!(matches!(
+        Order::<M>::from_groups(&[&[]]),
+        Err(OrderError::EmptyGroup)
+    ));
+    assert!(matches!(
+        Order::<M>::from_groups(&[&[M::Imports], M::ALL]),
+        Err(OrderError::Duplicate(M::Imports))
+    ));
+    assert!(matches!(
+        Order::<C>::from_groups(&[&C::ALL[1..]]),
+        Err(OrderError::Missing(C::ClassVariables))
+    ));
+}
+
+#[test]
+fn generic_class_parameters_shadow_imports_in_bases_and_bodies() {
+    let scope = structure(
+        "from enum import Enum
+class Outer[Enum](Enum):
+    class Inner:
+        class Deep(Enum):
+            X = 1
+class After(Enum):
+    X = 2
+",
+    );
+    assert_eq!(categories(&scope), [Some(M::Imports), None, Some(M::Enums)]);
+    let deep = &scope.classes[0].classes[0].classes[0];
+    assert_eq!(categories(deep), [Some(C::Constants)]);
+    assert_eq!(categories(&scope.classes[1]), [Some(C::EnumMembers)]);
+}
+
+#[test]
+fn conditional_ignore_list_prevents_speculative_enum_members() {
+    let scope = structure(
+        "from enum import Enum
+class State(Enum):
+    if condition:
+        _ignore_ = 'temporary'
+    temporary = 1
+    _ignore_ = ['other']
+    ACTIVE = 2
+",
+    );
+    assert_eq!(
+        categories(&scope.classes[0]),
+        [None, None, None, Some(C::EnumMembers)]
+    );
+}
+
+#[test]
+fn each_scope_uses_custom_class_order() {
+    let scope = structure(
+        "class Outer:
+    class Inner:
+        field = 1
+        def run(self): pass
+    def run(self): pass
+",
+    );
+    assert!(validate(&scope, &CanonicalOrder::default()).is_empty());
+    let rest: Vec<_> = C::ALL
+        .iter()
+        .copied()
+        .filter(|c| *c != C::PublicMethods)
+        .collect();
+    let order = CanonicalOrder {
+        class: Order::<C>::from_groups(&[&[C::PublicMethods], &rest]).unwrap(),
+        ..Default::default()
+    };
+    let violations = validate(&scope, &order);
+    let [Violation::PSC001(outer), Violation::PSC001(inner)] = &violations[..] else {
+        panic!("expected two class violations")
+    };
+    assert_eq!(outer.scope.qualified_name, "Outer");
+    assert_eq!(outer.preceding.category, Some(C::NestedClasses));
+    assert_eq!(inner.scope.qualified_name, "Outer.Inner");
+    assert_eq!(inner.preceding.category, Some(C::ClassVariables));
+}
+
+#[test]
+fn parameter_defaults_invalidate_only_enclosing_bindings() {
+    for (definition, expected) in [
+        ("f = lambda x=(Base := object): x", None),
+        ("f = lambda *, x=(Base := object): x", None),
+        ("f = lambda x=(lambda y=(Base := object): y): x", None),
+        ("def f(x=(Base := object)): pass", None),
+        ("if flag:\n    f = lambda x=(Base := object): x", None),
+        ("f = lambda: (Base := object)", Some(M::Enums)),
+        ("f = lambda: (lambda x=(Base := object): x)", Some(M::Enums)),
+        (
+            "def f():\n    global Base\n    Base = object",
+            Some(M::Enums),
+        ),
+        ("f = lambda Base: Base", Some(M::Enums)),
+        (
+            "class Inner:\n    f = lambda x=(Base := object): x",
+            Some(M::Enums),
+        ),
+    ] {
+        let scope = structure(&format!(
+            "from enum import Enum as Base, IntEnum\n{definition}\nclass Other(Base): pass\nclass Ints(IntEnum): pass"
+        ));
+        assert_eq!(scope.elements[2].category, expected, "{definition}");
+        assert_eq!(scope.elements[3].category, Some(M::Enums), "{definition}");
+    }
+}
+
+#[test]
+fn enum_member_decorators_resolve_in_the_declaring_class() {
+    for (import, member, nonmember) in [
+        ("import enum", "enum.member", "enum.nonmember"),
+        ("import enum as e", "e.member", "e.nonmember"),
+        ("from enum import member, nonmember", "member", "nonmember"),
+        ("from enum import member as m, nonmember as n", "m", "n"),
+    ] {
+        let scope = structure(&format!(
+            "from enum import Enum\n{import}
+class Outer:
+    class E(Enum):
+        @{member}
+        async def f(): pass
+        A = 1
+        @{nonmember}
+        def _helper(self): pass
+        @{member}
+        def late(): pass
+    @{member}
+    def ordinary(self): pass"
+        ));
+        let nested = &scope.classes[0].classes[0];
+        assert_eq!(
+            categories(nested),
+            [
+                Some(C::EnumMembers),
+                Some(C::EnumMembers),
+                Some(C::ProtectedMethods),
+                Some(C::EnumMembers),
+            ]
+        );
+        assert_eq!(
+            scope.classes[0].elements[1].category,
+            Some(C::PublicMethods)
+        );
+        let hits = validate(&scope, &CanonicalOrder::default());
+        let [Violation::PSC001(hit)] = hits.as_slice() else {
+            panic!("expected one class conflict")
+        };
+        assert_eq!(hit.scope.qualified_name, "Outer.E");
+        assert_eq!(hit.offending.name.as_deref(), Some("late"));
+        assert_eq!(hit.preceding.name.as_deref(), Some("_helper"));
+    }
+}
+
+#[test]
+fn enum_member_decorator_precedence_and_exclusions() {
+    let scope = structure(
+        "from enum import Enum, member, nonmember
+class E(Enum):
+    _ignore_ = 'omit'
+    @member
+    def omit(): pass
+    @member
+    def __private(): pass
+    @member
+    def __repr__(): pass
+    @member
+    @staticmethod
+    def forced(): pass
+    @staticmethod
+    @member
+    def descriptor(): pass
+    @wrapper
+    @member
+    def uncertain(): pass
+    @nonmember
+    @property
+    def prop(self): pass
+    @nonmember
+    @member
+    def wrapped(): pass
+    @nonmember
+    @nonmember
+    def twice(): pass
+    @member
+    @nonmember
+    def explicit(): pass
+    member = replacement
+    @member
+    def ordinary(self): pass
+from unrelated import member
+class Other(Enum):
+    @member
+    def f(self): pass
+",
+    );
+    assert_eq!(
+        categories(&scope.classes[0]),
+        [
+            None,
+            None,
+            None,
+            None,
+            Some(C::EnumMembers),
+            Some(C::StaticMethods),
+            None,
+            Some(C::Properties),
+            None,
+            None,
+            Some(C::EnumMembers),
+            None,
+            Some(C::PublicMethods),
+        ]
+    );
+    assert_eq!(categories(&scope.classes[1]), [Some(C::PublicMethods)]);
+}
+
+#[test]
+fn encoding_cookies_follow_physical_lines_and_preserve_byte_ranges() {
+    for first in ["\r", "\n", "\r\n"] {
+        for second in ["\r", "\n", "\r\n"] {
+            for bom in ["", "\u{feff}"] {
+                for (line1, line2, valid) in [
+                    ("# coding: latin-1", "pass", false),
+                    ("# coding=UTF_8", "# coding: ascii", true),
+                    ("#!/usr/bin/python", "# coding: latin-1", false),
+                    (" \t", "# coding: utf8", true),
+                    ("pass", "# coding: ascii", true),
+                    ("# heading", "pass", true),
+                ] {
+                    let source = format!(
+                        "{bom}{line1}{first}{line2}{second}# coding: latin-1\r# coding: ascii\rclass Café: pass"
+                    );
+                    let result = analyze("input.py", source.as_bytes());
+                    if valid {
+                        let scope = result.unwrap();
+                        let header = "class Café";
+                        let start = source.find(header).unwrap();
+                        assert_eq!(
+                            scope.elements.last().unwrap().diagnostic,
+                            start..start + header.len()
+                        );
+                    } else {
+                        assert!(
+                            matches!(result, Err(ProcessingError::File(_))),
+                            "{source:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn eager_class_headers_resolve_each_binding_at_its_use() {
+    for (header, kind, method, field) in [
+        (
+            "class E(Enum, metaclass=(lambda _=(member := staticmethod): type(Enum))()):",
+            Some(M::Enums),
+            C::PublicMethods,
+            C::EnumMembers,
+        ),
+        (
+            "member = staticmethod\nclass E(Enum):",
+            Some(M::Enums),
+            C::PublicMethods,
+            C::EnumMembers,
+        ),
+        (
+            "class E(Enum, metaclass=type(Enum if (member := staticmethod) else Enum)):",
+            Some(M::Enums),
+            C::PublicMethods,
+            C::EnumMembers,
+        ),
+        (
+            "class E(Enum, metaclass=(Enum := type(Enum))):",
+            Some(M::Enums),
+            C::EnumMembers,
+            C::EnumMembers,
+        ),
+        (
+            "@dataclass(eq=bool(member := staticmethod))\nclass E(Enum):",
+            Some(M::Enums),
+            C::PublicMethods,
+            C::EnumMembers,
+        ),
+        (
+            "@dataclass(eq=bool(Enum := object))\nclass E(Enum):",
+            None,
+            C::PublicMethods,
+            C::Constants,
+        ),
+        (
+            "class E(Enum, metaclass=type(Enum) if (lambda: (member := staticmethod)) else type):",
+            Some(M::Enums),
+            C::EnumMembers,
+            C::EnumMembers,
+        ),
+        ("class E:", Some(M::Classes), C::PublicMethods, C::Constants),
+        (
+            "class E(Enum):",
+            Some(M::Enums),
+            C::EnumMembers,
+            C::EnumMembers,
+        ),
+    ] {
+        let scope = structure(&format!(
+            "from dataclasses import dataclass\nfrom enum import Enum, member, member as alias\n{header}\n    @member\n    def f(): pass\n    A = 1\n    @alias\n    def g(): pass"
+        ));
+        let alias = if kind == Some(M::Enums) {
+            C::EnumMembers
+        } else {
+            C::PublicMethods
+        };
+        assert_eq!(scope.elements.last().unwrap().category, kind, "{header}");
+        assert_eq!(
+            categories(&scope.classes[0]),
+            [Some(method), Some(field), Some(alias)],
+            "{header}"
+        );
+    }
+}
+
+#[test]
+fn base_expression_writes_affect_later_bases() {
+    let scope = structure(
+        "from pydantic import RootModel as R, BaseModel as B\nclass E(R[(B := object)], B): pass\nclass Later(B): pass",
+    );
+    assert_eq!(categories(&scope), [Some(M::Imports), None, None]);
+}
+
+#[test]
+fn nested_headers_write_into_the_enclosing_class_only() {
+    let scope = structure(
+        "from enum import Enum, member
+class Outer(Enum):
+    class Inner(Enum, metaclass=type(Enum) if (member := staticmethod) else type):
+        @member
+        def inside(): pass
+    @member
+    def outside(): pass
+class Later(Enum):
+    @member
+    def later(): pass",
+    );
+    let outer = &scope.classes[0];
+    assert_eq!(
+        categories(outer),
+        [Some(C::NestedClasses), Some(C::PublicMethods)]
+    );
+    assert_eq!(categories(&outer.classes[0]), [Some(C::EnumMembers)]);
+    assert_eq!(categories(&scope.classes[1]), [Some(C::EnumMembers)]);
+}
+
+#[test]
+fn class_name_shadows_import_after_its_own_body() {
+    let scope = structure(
+        "import enum
+from enum import Enum
+class enum(enum.Enum):
+    @enum.member
+    def inside(): pass
+class Later(Enum):
+    @enum.member
+    def later(): pass",
+    );
+    assert_eq!(scope.elements[2].category, Some(M::Enums));
+    assert_eq!(categories(&scope.classes[0]), [Some(C::EnumMembers)]);
+    assert_eq!(categories(&scope.classes[1]), [Some(C::PublicMethods)]);
+}

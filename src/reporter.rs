@@ -1,0 +1,128 @@
+use crate::{
+    cli::Color,
+    runner::{ErrorKind, Run},
+};
+use std::{
+    borrow::Cow,
+    env,
+    io::{self, IsTerminal, Write},
+};
+
+fn highlight(color: Color, terminal: bool) -> (&'static str, &'static str) {
+    let enabled = match color {
+        Color::Always => true,
+        Color::Never => false,
+        Color::Auto => {
+            terminal
+                && env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
+                && env::var_os("TERM").is_none_or(|value| value != "dumb")
+        }
+    };
+    if enabled {
+        ("\x1b[1;31m", "\x1b[0m")
+    } else {
+        ("", "")
+    }
+}
+
+// Paths, parser messages and unnamed declarations can contain terminal controls.
+fn printable(text: &str) -> Cow<'_, str> {
+    if !text.chars().any(char::is_control) {
+        return Cow::Borrowed(text);
+    }
+    let mut result = String::new();
+    for ch in text.chars() {
+        if ch.is_control() {
+            result.extend(ch.escape_default());
+        } else {
+            result.push(ch);
+        }
+    }
+    Cow::Owned(result)
+}
+
+fn plural(count: usize) -> &'static str {
+    if count == 1 { "" } else { "s" }
+}
+
+pub fn report(run: &Run, color: Color) -> io::Result<()> {
+    let mut out = io::stdout().lock();
+    let mut err = io::stderr().lock();
+    let (red, reset) = highlight(color, out.is_terminal());
+    for diagnostic in &run.diagnostics {
+        let decl = &diagnostic.offending;
+        let prior = &diagnostic.preceding;
+        write!(
+            out,
+            "{}:{}:{}: {red}{}{reset} '{}' ({}) must precede '{}' ({}, line {})",
+            printable(&diagnostic.path.to_string_lossy()),
+            decl.location.line,
+            decl.location.column,
+            diagnostic.rule,
+            printable(&decl.name),
+            decl.category.replace('-', " "),
+            printable(&prior.name),
+            prior.category.replace('-', " "),
+            prior.location.line
+        )?;
+        if let Some(scope) = &diagnostic.scope {
+            write!(out, " [{scope}]")?;
+        }
+        writeln!(out)?;
+        if let Some(line) = &diagnostic.excerpt {
+            writeln!(out, "  | {line}")?;
+            let indent = decl.location.column - 1;
+            let width = decl.range.len();
+            if line.is_ascii() && !line.contains('\t') && indent + width <= line.len() {
+                writeln!(out, "  | {}{}", " ".repeat(indent), "^".repeat(width))?;
+            }
+        }
+    }
+    let (red, reset) = highlight(color, err.is_terminal());
+    for error in &run.errors {
+        let kind = match error.kind {
+            ErrorKind::Discovery => "Discovery",
+            ErrorKind::Read => "Read",
+            ErrorKind::Parse => "Parse",
+            ErrorKind::Encoding => "Encoding",
+            ErrorKind::File => "File",
+        };
+        write!(err, "{}", printable(&error.path.to_string_lossy()))?;
+        if let Some((_, loc)) = &error.position {
+            write!(err, ":{}:{}", loc.line, loc.column)?;
+        }
+        writeln!(
+            err,
+            ": {red}{kind} error{reset}: {}",
+            printable(&error.message)
+        )?;
+    }
+    if run.discovered == 0 && run.errors.is_empty() {
+        return writeln!(out, "No Python files found.");
+    }
+    writeln!(
+        out,
+        "Checked {} Python file{}.",
+        run.checked,
+        plural(run.checked)
+    )?;
+    let violations = run.diagnostics.len();
+    if violations > 0 {
+        writeln!(out, "Found {violations} violation{}.", plural(violations))?;
+    }
+    let failed = run.discovered - run.checked;
+    if failed > 0 {
+        writeln!(out, "Failed to process {failed} file{}.", plural(failed))?;
+    }
+    if !run.errors.is_empty() {
+        writeln!(
+            out,
+            "{} processing error{}.",
+            run.errors.len(),
+            plural(run.errors.len())
+        )?;
+    } else if violations == 0 {
+        writeln!(out, "All checks passed!")?;
+    }
+    Ok(())
+}

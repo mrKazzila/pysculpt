@@ -1,0 +1,218 @@
+{
+  "type": "object",
+  "required": [
+    "schema_version",
+    "summary",
+    "violations",
+    "errors"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "discovered_files",
+        "checked_files",
+        "failed_files",
+        "violation_count",
+        "error_count"
+      ],
+      "properties": {
+        "discovered_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checked_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "violation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/violation"
+      }
+    },
+    "errors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/error"
+      }
+    }
+  },
+  "additionalProperties": true,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "pysculpt check JSON schema version 1",
+  "$defs": {
+    "range": {
+      "type": "object",
+      "required": [
+        "start",
+        "end"
+      ],
+      "properties": {
+        "start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "declaration": {
+      "type": "object",
+      "required": [
+        "name",
+        "category",
+        "range",
+        "line",
+        "column"
+      ],
+      "properties": {
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "category": {
+          "type": "string"
+        },
+        "range": {
+          "$ref": "#/$defs/range"
+        },
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "violation": {
+      "type": "object",
+      "required": [
+        "rule_id",
+        "rule_name",
+        "path",
+        "scope",
+        "message",
+        "element",
+        "preceding"
+      ],
+      "properties": {
+        "rule_id": {
+          "enum": [
+            "PSC001",
+            "PSC002"
+          ]
+        },
+        "rule_name": {
+          "enum": [
+            "class-member-order",
+            "module-member-order"
+          ]
+        },
+        "path": {
+          "type": "string"
+        },
+        "scope": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "element": {
+          "$ref": "#/$defs/declaration"
+        },
+        "preceding": {
+          "$ref": "#/$defs/declaration"
+        }
+      },
+      "additionalProperties": true
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "kind",
+        "path",
+        "message",
+        "range",
+        "line",
+        "column"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "discovery",
+            "read",
+            "encoding",
+            "parse",
+            "file",
+            "configuration",
+            "execution"
+          ]
+        },
+        "path": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "range": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/range"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "line": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "column": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

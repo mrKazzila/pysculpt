@@ -1,0 +1,55 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install stable Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - run: rustup default stable
+      - run: rustc --version --verbose
+      - run: cargo test --locked --all-features
+      - run: cargo build --locked --release
+      - name: Portable release contract
+        shell: bash
+        run: |
+          binary=target/release/pysculpt
+          if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
+          python -B demo/m4_regression.py "$binary" -v
+          python -B demo/m4_pyproject.py "$binary" -v
+      - name: Historical release acceptance
+        if: runner.os != 'Windows'
+        run: |
+          python -B demo/m2_edges.py -v
+          python -B demo/pysculpt_m2_acceptance.py ./target/release/pysculpt
+          python -B demo/m3_config.py ./target/release/pysculpt
+          python -B demo/m3_independent.py ./target/release/pysculpt
+          python -B demo/m3_completion.py ./target/release/pysculpt
+      - if: runner.os == 'Linux'
+        run: cargo fmt --all -- --check
+      - if: runner.os == 'Linux'
+        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+  msrv:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.98.0 --profile minimal
+      - run: rustc +1.98.0 --version --verbose
+      - run: cargo +1.98.0 test --locked --all-features
+      - run: cargo +1.98.0 build --locked --release
