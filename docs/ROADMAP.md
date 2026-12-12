@@ -1,5 +1,9 @@
 # Implementation roadmap
 
+## Current phase: CLI user testing
+
+The CLI is in user testing. Until the owner explicitly records that this phase has passed and that no known bugs remain, work is limited to fixing bugs and inaccuracies found during testing. Do not start product improvements or new functionality. After the owner records completion, resume product improvements and feature work.
+
 | Milestone | Status | Acceptance |
 |---|---|---|
 | M0 Discovery and design | Accepted | Parser selection, scope model, recognition limits, configuration and reporting contracts documented. |

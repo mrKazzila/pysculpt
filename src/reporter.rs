@@ -91,26 +91,38 @@ pub fn report(run: &Run, color: Color) -> io::Result<()> {
         if let Some((_, loc)) = &error.position {
             write!(err, ":{}:{}", loc.line, loc.column)?;
         }
-        writeln!(
+        write!(
             err,
             ": {red}{kind} error{reset}: {}",
             printable(&error.message)
         )?;
+        if error.kind == ErrorKind::Parse {
+            write!(err, "; structural checks skipped for this file")?;
+        }
+        writeln!(err)?;
     }
     if run.discovered == 0 && run.errors.is_empty() {
         return writeln!(out, "No Python files found.");
     }
-    writeln!(
-        out,
-        "Checked {} Python file{}.",
-        run.checked,
-        plural(run.checked)
-    )?;
+    let failed = run.discovered - run.checked;
+    if failed > 0 {
+        writeln!(
+            out,
+            "Checked {} of {} Python files.",
+            run.checked, run.discovered
+        )?;
+    } else {
+        writeln!(
+            out,
+            "Checked {} Python file{}.",
+            run.checked,
+            plural(run.checked)
+        )?;
+    }
     let violations = run.diagnostics.len();
     if violations > 0 {
         writeln!(out, "Found {violations} violation{}.", plural(violations))?;
     }
-    let failed = run.discovered - run.checked;
     if failed > 0 {
         writeln!(out, "Failed to process {failed} file{}.", plural(failed))?;
     }

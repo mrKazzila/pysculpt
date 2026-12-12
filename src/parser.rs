@@ -76,7 +76,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed<ModModule>, ProcessingError> 
     let parsed =
         ruff_python_parser::parse(source, options).map_err(|e| ProcessingError::Syntax {
             range: span(e.location),
-            message: e.to_string(),
+            message: e.error.to_string(),
         })?;
     if let Some(e) = parsed.unsupported_syntax_errors().first() {
         return Err(ProcessingError::Syntax {

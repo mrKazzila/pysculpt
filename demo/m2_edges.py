@@ -65,7 +65,7 @@ class Release(unittest.TestCase):
         self.put('parse.py', 'if !\n')
         self.put('order.py', 'def _p(): pass\ndef f(): pass\n')
         run = self.scan(2)
-        self.assertRegex(run.stdout, r'Checked 3 Python files\.\nFound 1 violation\.\nFailed to process 3 files\.\n3 processing errors\.')
+        self.assertRegex(run.stdout, r'Checked 3 of 6 Python files\.\nFound 1 violation\.\nFailed to process 3 files\.\n3 processing errors\.')
         self.assertEqual(re.findall(r'^(.*? error):', run.stderr, re.M),
                          ['bad.py: Encoding error', 'decl.py: Encoding error', 'parse.py:1:4: Parse error'])
 

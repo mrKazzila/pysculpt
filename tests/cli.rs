@@ -177,7 +177,7 @@ fn errors_take_precedence_and_all_source_bytes_survive() {
         p.put(path, bytes);
     }
     let (out, err) = p.run(&["check", ".", "missing"], 2);
-    assert!(out.ends_with("Checked 3 Python files.\nFound 1 violation.\nFailed to process 3 files.\n4 processing errors.\n"));
+    assert!(out.ends_with("Checked 3 of 6 Python files.\nFound 1 violation.\nFailed to process 3 files.\n4 processing errors.\n"));
     assert_eq!(err.lines().count(), 4);
     for (line, expected) in err.lines().zip([
         "c.py:3:",
@@ -275,11 +275,11 @@ fn cr_diagnostics_show_one_physical_line_and_unicode_columns() {
     );
 
     p.put("syntax.py", "pass\rif !\r");
-    assert!(
-        p.run(&["check", "syntax.py"], 2)
-            .1
-            .starts_with("syntax.py:2:4: Parse error")
-    );
+    let (out, err) = p.run(&["check", "syntax.py"], 2);
+    assert!(out.contains("Checked 0 of 1 Python files."));
+    assert!(err.starts_with("syntax.py:2:4: Parse error"));
+    assert!(err.contains("structural checks skipped for this file"));
+    assert!(!err.contains("byte range"));
 }
 
 const CONFIG_SOURCE: &str =
