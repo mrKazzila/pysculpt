@@ -10,11 +10,17 @@ The adapter parses a complete module with the pin's latest stable target (Python
 
 Serde and TOML handle binary configuration. TOML uses parsing and deserialization features. The Cargo lockfile keeps the existing Ruff and traversal dependencies pinned.
 
+After the 8 MiB source-size check and decoding, a streaming Ruff lexer enforces three inclusive limits before parsing. Combined indentation and open delimiter depth may reach 32. Expression cost may reach 256 across physical continuations. For ordinary comma-separated elements inside delimiters, the lexer carries the outer prefix and the most expensive sibling. This permits wide, shallow literals, calls and signatures. Constructs such as comprehensions, lambdas and interpolated strings, and suspicious delimiter sequences, use the full logical-line token count conservatively.
+
+The file-wide budget is 65,536 significant tokens. Every element, operator and delimiter counts, including commas and closing delimiters. EOF, comments, logical and nonlogical newlines, indentation and dedentation are exempt. The next significant token returns `ProcessingError::Limit`. These fixed limits can reject valid Python. Token count bounds lexical work units, while actual memory use also depends on the source and the platform. [Calibration and compatibility measurements](qa/RESOURCE_PROTECTION_FINAL_REPORT.md)
+
+Direct callers of `analyze` run Ruff in their own process. The CLI adds worker isolation with a 512 MiB OS memory budget, a 256 MiB response limit and the exchange deadline described below. Discovery and analysis share a 300-second deadline, with a 10,000-entry discovery budget and a 32 MiB accounting budget for retained diagnostics. A per-file limit produces a file processing error. The CLI preserves available diagnostics and returns exit code 2, including for partial reports.
+
 ## From a file to a violation
 
 The M1 entry point is `analyze(module_name, bytes)`. It returns either a module scope or a processing error. `validate(&scope, &order)` returns borrowed PSC001 and PSC002 conflicts with both elements and their owning scope. A caller can validate the same model against multiple orders.
 
-1. Discovery yields unique paths and processing errors. Read original UTF-8 bytes including original line endings. Ruff consumes the original text, including an optional UTF-8 BOM. UTF-8 encoding cookies accept utf-8, utf_8 and utf8, case-insensitively, in a first-line comment or a second-line comment after a blank or comment line. Report unsupported declared encodings, invalid UTF-8 and files beyond the parser's representable range as file errors.
+1. Discovery yields unique paths and processing errors. Read original UTF-8 bytes including original line endings. Ruff consumes the original text, including an optional UTF-8 BOM. UTF-8 encoding cookies accept utf-8, utf_8 and utf8, case-insensitively, in a first-line comment or a second-line comment after a blank or comment line. Report unsupported declared encodings, invalid UTF-8 and files exceeding the size or lexical complexity limits documented in the README as file errors.
 2. Parse once. For each direct module statement emit an element in source order. Each direct class owns a separate ordered vector for its body. Repeat for direct nested classes, including classes whose outer classification is unknown. A class header is classified in the enclosing execution context. Class-body lookup starts with module bindings and its own earlier bindings. Ordinary enclosing class locals are unavailable inside a nested class body.
 3. Represent each scope by its module or dotted class name and declaration span. Within a file, scope and source position identify an element even when names repeat. Use separate Rust enums `ModuleCategory` and `ClassCategory`, one variant per key in the corresponding style-guide table (e.g. `TypeAliases`, `EnumMembers`). Store `Element<C>` with optional category, optional name, full statement span including decorators, and diagnostic span beginning at the declaration keyword or assignment target. Keep overload constituent spans. For functions and classes the diagnostic ends at the end of the name. A single-name assignment points to its target, a type statement to its keyword through its name and a guard to its keyword through its condition. Imports use their statement span. An overload group retains the diagnostic of its first signature. Comments outside AST ranges have no assigned owner.
 4. Compile groups once to separate category-to-rank tables. Both scopes call the same typed validation function. Its sole running state is the first element at the greatest rank seen. For an unknown category continue. For a lower rank emit one violation pointing to that witness. For a greater rank replace the witness. Equal ranks preserve it. Thus ranks 1, 4, unknown, 2, 3 yield two violations against 4. Each scope takes linear time and constant auxiliary validator space.
@@ -30,9 +36,32 @@ Discovery uses the existing `ignore` crate for both its walker and gitignore-sty
 
 ## CLI orchestration
 
-The binary entry point initializes clap, runs discovery and analysis, reports the result and maps it to an exit status. Discovery sorts normalized path candidates before physical deduplication (device and inode on Unix, same-file handles on Windows, canonical path elsewhere). The sequential runner reads original bytes, calls analyze once per file and passes each complete scope to validate with the resolved `CanonicalOrder`. With all rules disabled it still analyzes each file and skips order validation. Otherwise it filters the borrowed conflicts and converts enabled ones to owned declaration records, preserving both diagnostic spans, categories, locations and the dotted class scope where applicable. A line-start index maps byte offsets into the original source. Diagnostics and typed processing failures remain separate from rendering.
+The binary entry point initializes clap, runs discovery and analysis, reports the
+result and maps it to an exit status. Discovery sorts normalized path candidates
+before physical deduplication (device and inode on Unix, volume and file index on
+Windows). The sequential runner opens each discovered source without following
+a symlink at the file name. Linux and macOS also reject symlinks in parent path
+components. Before reading, the runner verifies that the open handle refers to a
+regular file with the same identity recorded in discovery. Explicit file
+symlinks are resolved during discovery, so this check applies to their targets.
 
-The text reporter writes diagnostics and counts to stdout and errors to stderr. It shows short source lines and underlines single-line spans when printable ASCII and space indentation make alignment unambiguous. Syntax or encoding failures skip that file. Missing inputs and discovery failures contribute to the error count independently of the failed-file count.
+The runner sends the original bytes and module name to a reusable parser worker.
+The request reader caps the module-name field at 128 KiB and source bytes at 8 MiB.
+The worker installs its memory limit before reading requests and serializes each
+scope or processing error as a JSON object. The parent enforces a five-second
+deadline across request writes and response decoding. It kills and reaps a worker
+after a timeout, IPC failure or 128 processed requests. A subsequent file gets a
+new worker. At most one parser process is active per invocation.
+
+The runner passes each complete scope to validate with the resolved
+`CanonicalOrder`. With all rules disabled it still analyzes each file and skips
+order validation. Otherwise it filters the borrowed conflicts and converts enabled
+ones to owned declaration records, preserving both diagnostic spans, categories,
+locations and the dotted class scope where applicable. A line-start index maps
+byte offsets into the original source. Diagnostics and typed processing failures
+remain separate from rendering.
+
+The text reporter writes diagnostics and counts to stdout and errors to stderr. Diagnostic text uses a bounded 8 KiB buffer, explicitly flushed after every file, including on interactive terminals. Terminal detection and automatic color selection use the underlying stdout. Summary output and stderr remain separate. Any write or explicit flush failure, including a broken pipe, stops checking and returns exit 2 with an execution error on stderr when available. A closed stdout descriptor follows the runtime's descriptor handling; on platforms that reopen it to the null device, output is discarded with the normal check status. There is no guarantee of a complete diagnostic or summary after an output failure. Public JSON output is unchanged. It shows short source lines and underlines single-line spans when printable ASCII and space indentation make alignment unambiguous. Syntax or encoding failures skip that file. Missing inputs and discovery failures contribute to the error count independently of the failed-file count.
 
 ## Diagnostic contract
 
@@ -45,7 +74,8 @@ Offsets are zero-based UTF-8 bytes with exclusive ends in the original file. Lin
 ## M4 presentation and auxiliary commands
 
 `json_reporter` adapts the existing CLI Run and Diagnostic records using serde
-and serde_json. The core library source has no serialization or CLI dependencies.
+and serde_json. The worker protocol also serializes library scopes and processing
+errors.
 CLI declarations retain the optional original name alongside their display label,
 so unnamed syntax serializes as null without changing text output. JSON counters
 use the same Run values and exit-code calculation. Configuration failures use

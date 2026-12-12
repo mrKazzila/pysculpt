@@ -1,0 +1,626 @@
+{
+  "platform": "Darwin arm64",
+  "rustc": "1.100.1",
+  "units": {
+    "stage": "ns",
+    "rss": "bytes",
+    "wall": "ms"
+  },
+  "samples_per_cell": 1,
+  "series": [
+    {
+      "n": 256,
+      "shape": "list",
+      "bytes": 520,
+      "scope": 206,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 14292,
+        "parse": 45334,
+        "class": 9791,
+        "drop": 3917,
+        "rss": 2981888
+      },
+      "direct": {
+        "lex": 14209,
+        "parse": 45125,
+        "class": 8708,
+        "drop": 2625,
+        "validate": 291,
+        "rss": 2588672
+      },
+      "parent_rss": 3080192,
+      "worker_ms": 4.041416,
+      "cli_ms": 6.751583
+    },
+    {
+      "n": 256,
+      "shape": "dict",
+      "bytes": 1835,
+      "scope": 208,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 21167,
+        "parse": 50250,
+        "class": 8583,
+        "drop": 3417,
+        "rss": 2998272
+      },
+      "direct": {
+        "lex": 22208,
+        "parse": 51833,
+        "class": 9667,
+        "drop": 2709,
+        "validate": 209,
+        "rss": 2621440
+      },
+      "parent_rss": 3063808,
+      "worker_ms": 3.470834,
+      "cli_ms": 6.191666
+    },
+    {
+      "n": 256,
+      "shape": "call",
+      "bytes": 923,
+      "scope": 199,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 12958,
+        "parse": 37958,
+        "class": 4958,
+        "drop": 3541,
+        "rss": 2965504
+      },
+      "direct": {
+        "lex": 14042,
+        "parse": 43750,
+        "class": 5292,
+        "drop": 2417,
+        "validate": 292,
+        "rss": 2555904
+      },
+      "parent_rss": 3080192,
+      "worker_ms": 3.611,
+      "cli_ms": 7.011208
+    },
+    {
+      "n": 256,
+      "shape": "signature",
+      "bytes": 2207,
+      "scope": 211,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 15333,
+        "parse": 62250,
+        "class": 6917,
+        "drop": 7250,
+        "rss": 3047424
+      },
+      "direct": {
+        "lex": 16292,
+        "parse": 54334,
+        "class": 7542,
+        "drop": 6042,
+        "validate": 334,
+        "rss": 2670592
+      },
+      "parent_rss": 3096576,
+      "worker_ms": 4.210541,
+      "cli_ms": 6.193959
+    },
+    {
+      "n": 256,
+      "shape": "declarations",
+      "bytes": 3365,
+      "scope": 34153,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 19667,
+        "parse": 57833,
+        "class": 51084,
+        "drop": 10291,
+        "rss": 3162112
+      },
+      "direct": {
+        "lex": 19291,
+        "parse": 62958,
+        "class": 55333,
+        "drop": 9500,
+        "validate": 3083,
+        "rss": 2883584
+      },
+      "parent_rss": 3145728,
+      "worker_ms": 3.596791,
+      "cli_ms": 6.393958
+    },
+    {
+      "n": 256,
+      "shape": "mixed",
+      "bytes": 3080,
+      "scope": 201,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 36916,
+        "parse": 122084,
+        "class": 12709,
+        "drop": 22791,
+        "rss": 3260416
+      },
+      "direct": {
+        "lex": 38833,
+        "parse": 124917,
+        "class": 12291,
+        "drop": 21916,
+        "validate": 250,
+        "rss": 2883584
+      },
+      "parent_rss": 3080192,
+      "worker_ms": 4.30875,
+      "cli_ms": 6.235958
+    },
+    {
+      "n": 4096,
+      "shape": "list",
+      "bytes": 8200,
+      "scope": 208,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 89333,
+        "parse": 241000,
+        "class": 20667,
+        "drop": 10500,
+        "rss": 3866624
+      },
+      "direct": {
+        "lex": 91708,
+        "parse": 241042,
+        "class": 21084,
+        "drop": 10125,
+        "validate": 250,
+        "rss": 3473408
+      },
+      "parent_rss": 3080192,
+      "worker_ms": 3.811708,
+      "cli_ms": 8.973375
+    },
+    {
+      "n": 4096,
+      "shape": "dict",
+      "bytes": 38747,
+      "scope": 210,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 311958,
+        "parse": 482125,
+        "class": 34625,
+        "drop": 18041,
+        "rss": 4194304
+      },
+      "direct": {
+        "lex": 297625,
+        "parse": 489917,
+        "class": 36625,
+        "drop": 17333,
+        "validate": 292,
+        "rss": 3801088
+      },
+      "parent_rss": 3194880,
+      "worker_ms": 5.082,
+      "cli_ms": 7.808083
+    },
+    {
+      "n": 4096,
+      "shape": "call",
+      "bytes": 19379,
+      "scope": 205,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 128458,
+        "parse": 302917,
+        "class": 13042,
+        "drop": 11292,
+        "rss": 3866624
+      },
+      "direct": {
+        "lex": 126666,
+        "parse": 300084,
+        "class": 13417,
+        "drop": 10584,
+        "validate": 250,
+        "rss": 3457024
+      },
+      "parent_rss": 3112960,
+      "worker_ms": 4.105625,
+      "cli_ms": 6.735709
+    },
+    {
+      "n": 4096,
+      "shape": "signature",
+      "bytes": 39863,
+      "scope": 213,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 156417,
+        "parse": 419125,
+        "class": 20583,
+        "drop": 57625,
+        "rss": 4603904
+      },
+      "direct": {
+        "lex": 148250,
+        "parse": 425292,
+        "class": 21125,
+        "drop": 55750,
+        "validate": 333,
+        "rss": 4194304
+      },
+      "parent_rss": 3178496,
+      "worker_ms": 4.167375,
+      "cli_ms": 7.033542
+    },
+    {
+      "n": 4096,
+      "shape": "declarations",
+      "bytes": 63317,
+      "scope": 569114,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 264583,
+        "parse": 601000,
+        "class": 601208,
+        "drop": 107625,
+        "rss": 5652480
+      },
+      "direct": {
+        "lex": 251375,
+        "parse": 613500,
+        "class": 567666,
+        "drop": 101791,
+        "validate": 45834,
+        "rss": 5472256
+      },
+      "parent_rss": 3719168,
+      "worker_ms": 6.923417,
+      "cli_ms": 12.876917
+    },
+    {
+      "n": 4096,
+      "shape": "mixed",
+      "bytes": 49160,
+      "scope": 203,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 472375,
+        "parse": 1380292,
+        "class": 92041,
+        "drop": 296959,
+        "rss": 6078464
+      },
+      "direct": {
+        "lex": 481042,
+        "parse": 1405041,
+        "class": 90583,
+        "drop": 330583,
+        "validate": 375,
+        "rss": 5701632
+      },
+      "parent_rss": 3194880,
+      "worker_ms": 5.988584,
+      "cli_ms": 8.753583
+    },
+    {
+      "n": 32768,
+      "shape": "list",
+      "bytes": 65544,
+      "scope": 210,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 682583,
+        "parse": 1666041,
+        "class": 118917,
+        "drop": 66250,
+        "rss": 8962048
+      },
+      "direct": {
+        "lex": 681833,
+        "parse": 1651958,
+        "class": 110917,
+        "drop": 65375,
+        "validate": 375,
+        "rss": 8568832
+      },
+      "parent_rss": 3244032,
+      "worker_ms": 7.158583,
+      "cli_ms": 9.524042
+    },
+    {
+      "n": 32768,
+      "shape": "dict",
+      "bytes": 371003,
+      "scope": 212,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 2504542,
+        "parse": 3767583,
+        "class": 219708,
+        "drop": 118292,
+        "rss": 13402112
+      },
+      "direct": {
+        "lex": 2570375,
+        "parse": 3951250,
+        "class": 213541,
+        "drop": 127916,
+        "validate": 334,
+        "rss": 13008896
+      },
+      "parent_rss": 3506176,
+      "worker_ms": 12.328541,
+      "cli_ms": 14.585625
+    },
+    {
+      "n": 32768,
+      "shape": "call",
+      "bytes": 185507,
+      "scope": 208,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 1009792,
+        "parse": 2038583,
+        "class": 69834,
+        "drop": 66708,
+        "rss": 7815168
+      },
+      "direct": {
+        "lex": 1040458,
+        "parse": 2109875,
+        "class": 67875,
+        "drop": 65333,
+        "validate": 292,
+        "rss": 7405568
+      },
+      "parent_rss": 3325952,
+      "worker_ms": 7.899708,
+      "cli_ms": 11.232709
+    },
+    {
+      "n": 32768,
+      "shape": "signature",
+      "bytes": 349351,
+      "scope": 215,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 1166291,
+        "parse": 3115667,
+        "class": 134625,
+        "drop": 418792,
+        "rss": 17154048
+      },
+      "direct": {
+        "lex": 1150042,
+        "parse": 3111000,
+        "class": 127667,
+        "drop": 407042,
+        "validate": 209,
+        "rss": 16728064
+      },
+      "parent_rss": 3506176,
+      "worker_ms": 10.61925,
+      "cli_ms": 12.085041
+    },
+    {
+      "n": 32768,
+      "shape": "declarations",
+      "bytes": 567605,
+      "scope": 4711480,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 2025000,
+        "parse": 4442625,
+        "class": 4461125,
+        "drop": 787167,
+        "rss": 23920640
+      },
+      "direct": {
+        "lex": 1788083,
+        "parse": 4595875,
+        "class": 4579875,
+        "drop": 784875,
+        "validate": 356584,
+        "rss": 28311552
+      },
+      "parent_rss": 8683520,
+      "worker_ms": 25.157458,
+      "cli_ms": 52.940542
+    },
+    {
+      "n": 32768,
+      "shape": "mixed",
+      "bytes": 393224,
+      "scope": 205,
+      "diagnostics": 0,
+      "worker": {
+        "lex": 3626750,
+        "parse": 10342084,
+        "class": 827208,
+        "drop": 2254667,
+        "rss": 26820608
+      },
+      "direct": {
+        "lex": 3707916,
+        "parse": 10587333,
+        "class": 850209,
+        "drop": 2334458,
+        "validate": 291,
+        "rss": 28229632
+      },
+      "parent_rss": 3555328,
+      "worker_ms": 24.421583,
+      "cli_ms": 25.85775
+    }
+  ],
+  "source_boundary": [
+    {
+      "n": 524284,
+      "source": 1048576,
+      "shape": "numbers",
+      "worker": {
+        "lex": 10635084,
+        "parse": 25038458,
+        "class": 2056167,
+        "drop": 995875,
+        "rss": 73465856
+      },
+      "worker_ms": 49.209834,
+      "scope": 214,
+      "direct": {
+        "lex": 10767792,
+        "parse": 24860541,
+        "class": 2143708,
+        "drop": 992459,
+        "validate": 375,
+        "rss": 73072640
+      },
+      "parent": {
+        "rss": 4177920
+      },
+      "cli_ms": 49.376667
+    },
+    {
+      "n": 87380,
+      "source": 1048568,
+      "shape": "records",
+      "worker": {
+        "lex": 9644208,
+        "parse": 27339917,
+        "class": 2393709,
+        "drop": 7468750,
+        "rss": 60030976
+      },
+      "worker_ms": 57.369417,
+      "scope": 207,
+      "direct": {
+        "lex": 9856209,
+        "parse": 27454584,
+        "class": 2420541,
+        "drop": 7442458,
+        "validate": 292,
+        "rss": 59703296
+      },
+      "parent": {
+        "rss": 4194304
+      },
+      "cli_ms": 55.375916
+    },
+    {
+      "n": 1048572,
+      "source": 2097152,
+      "shape": "numbers",
+      "worker": {
+        "lex": 21481583,
+        "parse": 50526000,
+        "class": 4354167,
+        "drop": 1986292,
+        "rss": 137019392
+      },
+      "worker_ms": 94.773333,
+      "scope": 214,
+      "direct": {
+        "lex": 21542125,
+        "parse": 49788417,
+        "class": 4391625,
+        "drop": 1981750,
+        "validate": 334,
+        "rss": 136609792
+      },
+      "parent": {
+        "rss": 7340032
+      },
+      "cli_ms": 89.681583
+    },
+    {
+      "n": 174762,
+      "source": 2097152,
+      "shape": "records",
+      "worker": {
+        "lex": 19760500,
+        "parse": 53011834,
+        "class": 5337667,
+        "drop": 15429375,
+        "rss": 109461504
+      },
+      "worker_ms": 110.34475,
+      "scope": 207,
+      "direct": {
+        "lex": 19672458,
+        "parse": 53888000,
+        "class": 5103792,
+        "drop": 17426125,
+        "validate": 292,
+        "rss": 109166592
+      },
+      "parent": {
+        "rss": 7340032
+      },
+      "cli_ms": 103.535292
+    },
+    {
+      "n": 2097148,
+      "source": 4194304,
+      "shape": "numbers",
+      "worker": {
+        "lex": 42940500,
+        "parse": 98304125,
+        "class": 8884625,
+        "drop": 3954792,
+        "rss": 269156352
+      },
+      "worker_ms": 183.428041,
+      "scope": 214,
+      "direct": {
+        "lex": 43309958,
+        "parse": 100237625,
+        "class": 8845542,
+        "drop": 3964167,
+        "validate": 334,
+        "rss": 268746752
+      },
+      "parent": {
+        "rss": 9437184
+      },
+      "cli_ms": 167.294667
+    },
+    {
+      "n": 349524,
+      "source": 4194296,
+      "shape": "records",
+      "worker": {
+        "lex": 39254375,
+        "parse": 107418416,
+        "class": 12220083,
+        "drop": 33466291,
+        "rss": 214040576
+      },
+      "worker_ms": 221.11825,
+      "scope": 207,
+      "direct": {
+        "lex": 39609333,
+        "parse": 106375416,
+        "class": 11207792,
+        "drop": 34846167,
+        "validate": 125,
+        "rss": 213745664
+      },
+      "parent": {
+        "rss": 9437184
+      },
+      "cli_ms": 203.6695
+    },
+    {
+      "n": 4194300,
+      "source": 8388608,
+      "shape": "numbers",
+      "error": "Worker exited during Ruff parse after successful lexer pass: allocation of 234880800 bytes failed. No response."
+    }
+  ]
+}

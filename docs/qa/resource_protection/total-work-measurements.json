@@ -1,0 +1,6407 @@
+{
+  "system": "macOS 27.2.1 (26B131), Darwin 27.2.0 arm64",
+  "toolchain": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "lock_sha256": "f40ade2d6670b8b2dbcf119fa7af7df2ec35b44f10ef34158e3176997ef34954",
+  "base_source_sha256": {
+    "src/parser.rs": "8d2096a15a815aa3555597927fb605e95c0bed4171a9cd8515d8daf0d63401f4",
+    "tests/engine.rs": "5f78c0401efea1169da6e4adda563d5e303501001262bef9725b0dd640b77a33",
+    "tests/cli.rs": "04cf353e36b01c6ff4b93bb17de9d36bc8942ba4ab963a68867f19d97f4fe9ce",
+    "demo/m2_edges.py": "50437ed28e43009e9c589fdf48b95eff54d65bebb843c523e92e84dc6a518a80"
+  },
+  "candidate_source_sha256": {
+    "src/parser.rs": "292e751ef7e7f91731551051ea57202670a3cd6f6c7e722d870342c7a0788f6b",
+    "tests/engine.rs": "df583189a09e38df06e3340c39291832c148ec6b1771c593e5c6e5821dfa488b",
+    "tests/cli.rs": "26db6526d7973f058691557a97946f46cc5fd85f19e173e534d84bc906a66825",
+    "demo/m2_edges.py": "1b35773d88bcb75958413cbe4559617a991602699f27d6fefe381824283bcd1b"
+  },
+  "binary_sha256": {
+    "production": "10129dc7c1712267323294ddbd88f2d2d7f85b358723b25d203317806d1f145c",
+    "candidate": "644626ed5435588a42e1cd2e9c150ac1dc74daaaf34ae57b82bad375e973ab61",
+    "msrv_candidate": "5ced43ae8c71348b07df60f3a050c33fea36c65eb669a4da09e807094a09b875"
+  },
+  "corpora": {
+    "faststream": {
+      "n": 2049,
+      "revision": "7489680b7c048fb80cd393bc3cdee6add677f0f9",
+      "sha256": "bbee4f9d1ca3240545b1254095d2d81358bcda176193b0828d9ac012ae738c02",
+      "median_files": [
+        [
+          101,
+          580,
+          "tests/asyncapi/nats/v3_0_0/test_publisher.py"
+        ]
+      ],
+      "largest_bytes": [
+        4193,
+        60234,
+        "faststream/kafka/fastapi/fastapi.py"
+      ],
+      "above_32768": [],
+      "invalid": [],
+      "different": [],
+      "absent": 0,
+      "median": 101,
+      "quantiles": [
+        [
+          101,
+          580,
+          "tests/asyncapi/nats/v3_0_0/test_publisher.py"
+        ],
+        [
+          1266,
+          6963,
+          "tests/docs/getting_started/prometheus/test_middleware.py"
+        ],
+        [
+          3242,
+          21445,
+          "faststream/redis/testing.py"
+        ],
+        [
+          7133,
+          40328,
+          "tests/brokers/redis/test_consume.py"
+        ]
+      ],
+      "top": [
+        [
+          7133,
+          40328,
+          "tests/brokers/redis/test_consume.py"
+        ],
+        [
+          5297,
+          29935,
+          "tests/brokers/base/middlewares.py"
+        ],
+        [
+          5245,
+          31585,
+          "tests/brokers/nats/test_consume.py"
+        ]
+      ],
+      "above": {
+        "32768": 0,
+        "65536": 0,
+        "131072": 0,
+        "262144": 0
+      }
+    },
+    "payment-processing": {
+      "n": 141,
+      "revision": "a76e9d937c9ee62904fb4886ea6f026adee8a5ee",
+      "sha256": "b41991e623d064353b50228e8842925d666f4707b538a8a7ed1b9b01445643ae",
+      "median_files": [
+        [
+          75,
+          491,
+          "src/payment_processing/entrypoints/payment_worker/__main__.py"
+        ]
+      ],
+      "largest_bytes": [
+        693,
+        4481,
+        "src/payment_processing/infrastructure/observability/logger_setup.py"
+      ],
+      "above_32768": [],
+      "invalid": [],
+      "different": [],
+      "absent": 0,
+      "median": 75,
+      "quantiles": [
+        [
+          75,
+          491,
+          "src/payment_processing/entrypoints/payment_worker/__main__.py"
+        ],
+        [
+          498,
+          2851,
+          "tests/integration/entrypoints/test_api_bootstrap.py"
+        ],
+        [
+          693,
+          4481,
+          "src/payment_processing/infrastructure/observability/logger_setup.py"
+        ],
+        [
+          734,
+          4430,
+          "tests/unit/application/test_payments.py"
+        ]
+      ],
+      "top": [
+        [
+          734,
+          4430,
+          "tests/unit/application/test_payments.py"
+        ],
+        [
+          693,
+          4481,
+          "src/payment_processing/infrastructure/observability/logger_setup.py"
+        ],
+        [
+          600,
+          3345,
+          "src/payment_processing/entrypoints/webhook/__main__.py"
+        ]
+      ],
+      "above": {
+        "32768": 0,
+        "65536": 0,
+        "131072": 0,
+        "262144": 0
+      }
+    },
+    "shortener_url_api": {
+      "n": 145,
+      "revision": "c002129454affbd85e2fa0b77073f0572c7686ed",
+      "sha256": "24286d78616f532b9dd85dbcc18d1da9b8e679d6a3432f9ebd8fc8a333b7981b",
+      "median_files": [
+        [
+          94,
+          531,
+          "backend/tests/testkit/publish_queue.py"
+        ]
+      ],
+      "largest_bytes": [
+        1519,
+        10660,
+        "backend/src/shortener_app/infrastructures/broker/new_url_publish_queue.py"
+      ],
+      "above_32768": [],
+      "invalid": [],
+      "different": [],
+      "absent": 0,
+      "median": 94,
+      "quantiles": [
+        [
+          94,
+          531,
+          "backend/tests/testkit/publish_queue.py"
+        ],
+        [
+          693,
+          4389,
+          "backend/src/shortener_app/infrastructures/cache/redis_client.py"
+        ],
+        [
+          1003,
+          7421,
+          "backend/src/shortener_app/config/ioc/bundles/grpc.py"
+        ],
+        [
+          1519,
+          10660,
+          "backend/src/shortener_app/infrastructures/broker/new_url_publish_queue.py"
+        ]
+      ],
+      "top": [
+        [
+          1519,
+          10660,
+          "backend/src/shortener_app/infrastructures/broker/new_url_publish_queue.py"
+        ],
+        [
+          1003,
+          7421,
+          "backend/src/shortener_app/config/ioc/bundles/grpc.py"
+        ],
+        [
+          923,
+          5121,
+          "backend/src/shortener_app/infrastructures/db/repository.py"
+        ]
+      ],
+      "above": {
+        "32768": 0,
+        "65536": 0,
+        "131072": 0,
+        "262144": 0
+      }
+    },
+    "layer-arch": {
+      "n": 27,
+      "revision": "60dc07ca46c8b95dfbbdc4d98f62fd1c22d04bf4",
+      "sha256": "34e08baca98b1ba094a9c804c88c5d5d653ddfdd0e791fcc18f9d00a34efdf64",
+      "median_files": [
+        [
+          97,
+          662,
+          "src/layer_arch/presentation/schemas/payment.py"
+        ]
+      ],
+      "largest_bytes": [
+        750,
+        4568,
+        "tests/unit/test_payment_service.py"
+      ],
+      "above_32768": [],
+      "invalid": [],
+      "different": [],
+      "absent": 0,
+      "median": 97,
+      "quantiles": [
+        [
+          97,
+          662,
+          "src/layer_arch/presentation/schemas/payment.py"
+        ],
+        [
+          593,
+          4205,
+          "src/layer_arch/services/payment.py"
+        ],
+        [
+          750,
+          4568,
+          "tests/unit/test_payment_service.py"
+        ],
+        [
+          750,
+          4568,
+          "tests/unit/test_payment_service.py"
+        ]
+      ],
+      "top": [
+        [
+          750,
+          4568,
+          "tests/unit/test_payment_service.py"
+        ],
+        [
+          593,
+          4205,
+          "src/layer_arch/services/payment.py"
+        ],
+        [
+          395,
+          2580,
+          "tests/integration/test_payment_repository.py"
+        ]
+      ],
+      "above": {
+        "32768": 0,
+        "65536": 0,
+        "131072": 0,
+        "262144": 0
+      }
+    },
+    "django": {
+      "n": 2818,
+      "revision": "9e7cc2b628fe8fd3895986af9b7fc9525034c1b0",
+      "sha256": "a96e459e40ac02643c77a5beb7baec2b2a060693ca1a7b83218f5c4d70c0e886",
+      "median_files": [
+        [
+          152,
+          863,
+          "tests/save_delete_hooks/models.py"
+        ],
+        [
+          152,
+          1010,
+          "tests/template_tests/filter_tests/test_capfirst.py"
+        ]
+      ],
+      "largest_bytes": [
+        51304,
+        375256,
+        "tests/admin_views/tests.py"
+      ],
+      "above_32768": [
+        [
+          33468,
+          240732,
+          "tests/schema/tests.py"
+        ],
+        [
+          33991,
+          181289,
+          "tests/queries/tests.py"
+        ],
+        [
+          39019,
+          288094,
+          "tests/migrations/test_operations.py"
+        ],
+        [
+          51304,
+          375256,
+          "tests/admin_views/tests.py"
+        ]
+      ],
+      "invalid": [],
+      "different": [],
+      "absent": 0,
+      "median": 152.0,
+      "quantiles": [
+        [
+          152,
+          863,
+          "tests/save_delete_hooks/models.py"
+        ],
+        [
+          3518,
+          14997,
+          "tests/gis_tests/geos_tests/test_mutable_list.py"
+        ],
+        [
+          11399,
+          90995,
+          "tests/i18n/tests.py"
+        ],
+        [
+          51304,
+          375256,
+          "tests/admin_views/tests.py"
+        ]
+      ],
+      "top": [
+        [
+          51304,
+          375256,
+          "tests/admin_views/tests.py"
+        ],
+        [
+          39019,
+          288094,
+          "tests/migrations/test_operations.py"
+        ],
+        [
+          33991,
+          181289,
+          "tests/queries/tests.py"
+        ]
+      ],
+      "above": {
+        "32768": 4,
+        "65536": 0,
+        "131072": 0,
+        "262144": 0
+      }
+    },
+    "fastapi": {
+      "n": 1130,
+      "revision": "628c34e0cae200564d191c95d7edea78c88c4b5e",
+      "sha256": "da1aa1821f107274ff7255328316ff703b403a0ba5a7971b323a0511382c4053",
+      "median_files": [
+        [
+          107,
+          497,
+          "docs_src/query_param_models/tutorial002.py"
+        ],
+        [
+          107,
+          497,
+          "docs_src/query_param_models/tutorial002_pv1_an_py39.py"
+        ]
+      ],
+      "largest_bytes": [
+        23519,
+        367192,
+        "tests/test_include_router_defaults_overrides.py"
+      ],
+      "above_32768": [],
+      "invalid": [],
+      "different": [],
+      "absent": 0,
+      "median": 107.0,
+      "quantiles": [
+        [
+          107,
+          497,
+          "docs_src/query_param_models/tutorial002.py"
+        ],
+        [
+          997,
+          13606,
+          "fastapi/security/http.py"
+        ],
+        [
+          3369,
+          23953,
+          "fastapi/_compat.py"
+        ],
+        [
+          23519,
+          367192,
+          "tests/test_include_router_defaults_overrides.py"
+        ]
+      ],
+      "top": [
+        [
+          23519,
+          367192,
+          "tests/test_include_router_defaults_overrides.py"
+        ],
+        [
+          10110,
+          176216,
+          "fastapi/routing.py"
+        ],
+        [
+          7696,
+          176316,
+          "fastapi/applications.py"
+        ]
+      ],
+      "above": {
+        "32768": 0,
+        "65536": 0,
+        "131072": 0,
+        "262144": 0
+      }
+    },
+    "sqlalchemy": {
+      "n": 690,
+      "revision": "b4d7376b4c074121917ac9ea509ac60346328acc",
+      "sha256": "0d638981be588bcaa59de553734d9e8645cfb9a4cfec221a92f637abbee67450",
+      "median_files": [
+        [
+          1096,
+          9258,
+          "lib/sqlalchemy/dialects/mysql/reserved_words.py"
+        ],
+        [
+          1097,
+          7811,
+          "test/dialect/mssql/test_deprecations.py"
+        ]
+      ],
+      "largest_bytes": [
+        36414,
+        286322,
+        "test/sql/test_compiler.py"
+      ],
+      "above_32768": [
+        [
+          33682,
+          199512,
+          "test/sql/test_metadata.py"
+        ],
+        [
+          34124,
+          232337,
+          "test/orm/test_eager_relations.py"
+        ],
+        [
+          36414,
+          286322,
+          "test/sql/test_compiler.py"
+        ],
+        [
+          37766,
+          213641,
+          "test/dialect/postgresql/test_types.py"
+        ],
+        [
+          40713,
+          255150,
+          "test/orm/test_query.py"
+        ]
+      ],
+      "invalid": [],
+      "different": [],
+      "absent": 0,
+      "median": 1096.5,
+      "quantiles": [
+        [
+          1096,
+          9258,
+          "lib/sqlalchemy/dialects/mysql/reserved_words.py"
+        ],
+        [
+          16757,
+          110639,
+          "test/orm/declarative/test_basic.py"
+        ],
+        [
+          30674,
+          280383,
+          "lib/sqlalchemy/sql/compiler.py"
+        ],
+        [
+          40713,
+          255150,
+          "test/orm/test_query.py"
+        ]
+      ],
+      "top": [
+        [
+          40713,
+          255150,
+          "test/orm/test_query.py"
+        ],
+        [
+          37766,
+          213641,
+          "test/dialect/postgresql/test_types.py"
+        ],
+        [
+          36414,
+          286322,
+          "test/sql/test_compiler.py"
+        ]
+      ],
+      "above": {
+        "32768": 5,
+        "65536": 0,
+        "131072": 0,
+        "262144": 0
+      }
+    },
+    "pydantic": {
+      "n": 266,
+      "revision": "876bf76f34f9ab313923a3428a4d4aaf00144f43",
+      "sha256": "3f0d35cb4b4554bbb1c04a07eaacc8feb91487e0e1c395d25ec5087c2385b1b7",
+      "median_files": [
+        [
+          718,
+          8909,
+          "pydantic/_internal/_dataclasses.py"
+        ],
+        [
+          734,
+          4435,
+          "tests/benchmarks/test_fastapi_startup_generics.py"
+        ]
+      ],
+      "largest_bytes": [
+        40486,
+        227052,
+        "tests/test_types.py"
+      ],
+      "above_32768": [
+        [
+          35729,
+          217218,
+          "tests/test_json_schema.py"
+        ],
+        [
+          40486,
+          227052,
+          "tests/test_types.py"
+        ]
+      ],
+      "invalid": [],
+      "different": [],
+      "absent": 0,
+      "median": 726.0,
+      "quantiles": [
+        [
+          718,
+          8909,
+          "pydantic/_internal/_dataclasses.py"
+        ],
+        [
+          6939,
+          50649,
+          "pydantic/v1/fields.py"
+        ],
+        [
+          18946,
+          104346,
+          "tests/test_main.py"
+        ],
+        [
+          40486,
+          227052,
+          "tests/test_types.py"
+        ]
+      ],
+      "top": [
+        [
+          40486,
+          227052,
+          "tests/test_types.py"
+        ],
+        [
+          35729,
+          217218,
+          "tests/test_json_schema.py"
+        ],
+        [
+          18946,
+          104346,
+          "tests/test_main.py"
+        ]
+      ],
+      "above": {
+        "32768": 2,
+        "65536": 0,
+        "131072": 0,
+        "262144": 0
+      }
+    },
+    "alembic": {
+      "n": 102,
+      "revision": "3bd8d5190f7e02a73ff0d332356311b636f6b2a8",
+      "sha256": "4078c57268a46ae4b4d871fb12cfad82454043035f01b42d7d7edbc36f2a8296",
+      "median_files": [
+        [
+          1105,
+          7114,
+          "alembic/operations/toimpl.py"
+        ],
+        [
+          1178,
+          7731,
+          "tests/test_config.py"
+        ]
+      ],
+      "largest_bytes": [
+        8571,
+        94983,
+        "alembic/operations/ops.py"
+      ],
+      "above_32768": [],
+      "invalid": [],
+      "different": [],
+      "absent": 0,
+      "median": 1141.5,
+      "quantiles": [
+        [
+          1105,
+          7114,
+          "alembic/operations/toimpl.py"
+        ],
+        [
+          8571,
+          94983,
+          "alembic/operations/ops.py"
+        ],
+        [
+          11487,
+          63794,
+          "tests/test_autogen_indexes.py"
+        ],
+        [
+          14511,
+          86870,
+          "tests/test_batch.py"
+        ]
+      ],
+      "top": [
+        [
+          14511,
+          86870,
+          "tests/test_batch.py"
+        ],
+        [
+          11487,
+          63794,
+          "tests/test_autogen_indexes.py"
+        ],
+        [
+          11344,
+          93733,
+          "tests/test_autogen_render.py"
+        ]
+      ],
+      "above": {
+        "32768": 0,
+        "65536": 0,
+        "131072": 0,
+        "262144": 0
+      }
+    }
+  },
+  "units": {
+    "lex,parse,class,validate,drop": "ns",
+    "rss, vm_sample_delta, scope, diagnostic_estimate": "bytes",
+    "repeated.rows": [
+      "pid",
+      "phase",
+      "vm_bytes",
+      "resident_bytes",
+      "ru_maxrss_bytes"
+    ]
+  },
+  "calibration": [
+    {
+      "shape": "list",
+      "tokens": 32768,
+      "bytes": 32769,
+      "worker": {
+        "lex": 434750,
+        "parse": 1057209,
+        "class": 86292,
+        "drop": 60583,
+        "rss": 6012928
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 650792,
+        "parse": 1838208,
+        "class": 141875,
+        "drop": 57333,
+        "validate": 83,
+        "rss": 5586944
+      },
+      "scope": 200,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3244032
+      }
+    },
+    {
+      "shape": "tuple",
+      "tokens": 32768,
+      "bytes": 32769,
+      "worker": {
+        "lex": 451583,
+        "parse": 1080083,
+        "class": 49959,
+        "drop": 44791,
+        "rss": 6012928
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 407375,
+        "parse": 1004292,
+        "class": 46625,
+        "drop": 38291,
+        "validate": 166,
+        "rss": 5586944
+      },
+      "scope": 200,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3227648
+      }
+    },
+    {
+      "shape": "dict",
+      "tokens": 32768,
+      "bytes": 56232,
+      "worker": {
+        "lex": 466416,
+        "parse": 844166,
+        "class": 38583,
+        "drop": 32417,
+        "rss": 5095424
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 459375,
+        "parse": 848958,
+        "class": 41042,
+        "drop": 31291,
+        "validate": 458,
+        "rss": 4669440
+      },
+      "scope": 200,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3244032
+      }
+    },
+    {
+      "shape": "signature",
+      "tokens": 32768,
+      "bytes": 103571,
+      "worker": {
+        "lex": 354292,
+        "parse": 773833,
+        "class": 35042,
+        "drop": 35750,
+        "rss": 6750208
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 361417,
+        "parse": 765625,
+        "class": 37542,
+        "drop": 35834,
+        "validate": 292,
+        "rss": 6340608
+      },
+      "scope": 215,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3293184
+      }
+    },
+    {
+      "shape": "call",
+      "tokens": 32768,
+      "bytes": 32773,
+      "worker": {
+        "lex": 360542,
+        "parse": 909666,
+        "class": 40208,
+        "drop": 37041,
+        "rss": 5996544
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 355167,
+        "parse": 909000,
+        "class": 37333,
+        "drop": 34250,
+        "validate": 417,
+        "rss": 5570560
+      },
+      "scope": 314,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3227648
+      }
+    },
+    {
+      "shape": "declarations",
+      "tokens": 32768,
+      "bytes": 98121,
+      "worker": {
+        "lex": 562667,
+        "parse": 1472375,
+        "class": 1522875,
+        "drop": 274042,
+        "rss": 10502144
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 591083,
+        "parse": 1425625,
+        "class": 1426500,
+        "drop": 259000,
+        "validate": 118875,
+        "rss": 11173888
+      },
+      "scope": 1479968,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 4521984
+      }
+    },
+    {
+      "shape": "nested",
+      "tokens": 32768,
+      "bytes": 32785,
+      "worker": {
+        "lex": 311833,
+        "parse": 992041,
+        "class": 69167,
+        "drop": 229417,
+        "rss": 5160960
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 328125,
+        "parse": 1050917,
+        "class": 70125,
+        "drop": 233000,
+        "validate": 250,
+        "rss": 4734976
+      },
+      "scope": 647,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3227648
+      }
+    },
+    {
+      "shape": "mixed",
+      "tokens": 32768,
+      "bytes": 32785,
+      "worker": {
+        "lex": 374834,
+        "parse": 945041,
+        "class": 59375,
+        "drop": 171125,
+        "rss": 4866048
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 372958,
+        "parse": 998375,
+        "class": 61167,
+        "drop": 170042,
+        "validate": 292,
+        "rss": 4423680
+      },
+      "scope": 647,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3227648
+      }
+    },
+    {
+      "shape": "violations",
+      "tokens": 32768,
+      "bytes": 97196,
+      "worker": {
+        "lex": 454625,
+        "parse": 872667,
+        "class": 1128000,
+        "drop": 160125,
+        "rss": 7110656
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 454167,
+        "parse": 898042,
+        "class": 1169625,
+        "drop": 163083,
+        "validate": 90917,
+        "rss": 7520256
+      },
+      "scope": 766544,
+      "diagnostics": 5460,
+      "parent": {
+        "diagnostic_estimate": 1532040,
+        "rss": 6160384
+      }
+    },
+    {
+      "shape": "incomplete",
+      "tokens": 32768,
+      "bytes": 98114,
+      "worker": {
+        "lex": 564542,
+        "parse": 1763125,
+        "rss": 6733824
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {},
+      "scope": null,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 127,
+        "rss": 3457024
+      }
+    },
+    {
+      "shape": "list",
+      "tokens": 65536,
+      "bytes": 65537,
+      "worker": {
+        "lex": 690750,
+        "parse": 1691209,
+        "class": 71542,
+        "drop": 66792,
+        "rss": 8978432
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 693292,
+        "parse": 1691167,
+        "class": 73750,
+        "drop": 66208,
+        "validate": 167,
+        "rss": 8552448
+      },
+      "scope": 200,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3260416
+      }
+    },
+    {
+      "shape": "tuple",
+      "tokens": 65536,
+      "bytes": 65537,
+      "worker": {
+        "lex": 711125,
+        "parse": 1738791,
+        "class": 76291,
+        "drop": 82667,
+        "rss": 9011200
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 709125,
+        "parse": 1768125,
+        "class": 73500,
+        "drop": 66375,
+        "validate": 250,
+        "rss": 8552448
+      },
+      "scope": 200,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3260416
+      }
+    },
+    {
+      "shape": "dict",
+      "tokens": 65536,
+      "bytes": 119959,
+      "worker": {
+        "lex": 926958,
+        "parse": 1820375,
+        "class": 75417,
+        "drop": 60417,
+        "rss": 7176192
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 931250,
+        "parse": 1642333,
+        "class": 70167,
+        "drop": 57333,
+        "validate": 125,
+        "rss": 6782976
+      },
+      "scope": 202,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3309568
+      }
+    },
+    {
+      "shape": "signature",
+      "tokens": 65536,
+      "bytes": 218259,
+      "worker": {
+        "lex": 723875,
+        "parse": 1643500,
+        "class": 74042,
+        "drop": 69708,
+        "rss": 11108352
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 5292032,
+      "direct": {
+        "lex": 727792,
+        "parse": 1565625,
+        "class": 68584,
+        "drop": 67625,
+        "validate": 375,
+        "rss": 10633216
+      },
+      "scope": 215,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3424256
+      }
+    },
+    {
+      "shape": "call",
+      "tokens": 65536,
+      "bytes": 65541,
+      "worker": {
+        "lex": 691292,
+        "parse": 1800458,
+        "class": 84458,
+        "drop": 75166,
+        "rss": 8962048
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 706583,
+        "parse": 1804625,
+        "class": 71167,
+        "drop": 67667,
+        "validate": 166,
+        "rss": 8536064
+      },
+      "scope": 314,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3260416
+      }
+    },
+    {
+      "shape": "declarations",
+      "tokens": 65536,
+      "bytes": 207346,
+      "worker": {
+        "lex": 1202583,
+        "parse": 3065417,
+        "class": 2909875,
+        "drop": 515208,
+        "rss": 19972096
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 5832704,
+      "direct": {
+        "lex": 1221167,
+        "parse": 2999667,
+        "class": 2874334,
+        "drop": 527708,
+        "validate": 245000,
+        "rss": 18874368
+      },
+      "scope": 3019239,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 7258112
+      }
+    },
+    {
+      "shape": "nested",
+      "tokens": 65536,
+      "bytes": 65545,
+      "worker": {
+        "lex": 623875,
+        "parse": 2079584,
+        "class": 129792,
+        "drop": 453958,
+        "rss": 7192576
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 645250,
+        "parse": 2014291,
+        "class": 126542,
+        "drop": 450459,
+        "validate": 416,
+        "rss": 6701056
+      },
+      "scope": 421,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3260416
+      }
+    },
+    {
+      "shape": "mixed",
+      "tokens": 65536,
+      "bytes": 65585,
+      "worker": {
+        "lex": 733875,
+        "parse": 1889917,
+        "class": 108375,
+        "drop": 326667,
+        "rss": 6520832
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 710000,
+        "parse": 1848375,
+        "class": 108709,
+        "drop": 336458,
+        "validate": 209,
+        "rss": 6094848
+      },
+      "scope": 1551,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3260416
+      }
+    },
+    {
+      "shape": "violations",
+      "tokens": 65536,
+      "bytes": 196425,
+      "worker": {
+        "lex": 917375,
+        "parse": 1789834,
+        "class": 2515209,
+        "drop": 348125,
+        "rss": 11468800
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 0,
+      "direct": {
+        "lex": 869333,
+        "parse": 1718542,
+        "class": 2345625,
+        "drop": 311541,
+        "validate": 146750,
+        "rss": 12124160
+      },
+      "scope": 1558924,
+      "diagnostics": 10921,
+      "parent": {
+        "diagnostic_estimate": 3068423,
+        "rss": 11911168
+      }
+    },
+    {
+      "shape": "incomplete",
+      "tokens": 65536,
+      "bytes": 207344,
+      "worker": {
+        "lex": 1231208,
+        "parse": 3396792,
+        "rss": 10764288
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 2916352,
+      "direct": {},
+      "scope": null,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 127,
+        "rss": 3719168
+      }
+    },
+    {
+      "shape": "list",
+      "tokens": 131072,
+      "bytes": 131073,
+      "worker": {
+        "lex": 1413959,
+        "parse": 3576750,
+        "class": 142500,
+        "drop": 133792,
+        "rss": 17547264
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 10584064,
+      "direct": {
+        "lex": 1419708,
+        "parse": 3536958,
+        "class": 145375,
+        "drop": 133583,
+        "validate": 167,
+        "rss": 17121280
+      },
+      "scope": 202,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3342336
+      }
+    },
+    {
+      "shape": "tuple",
+      "tokens": 131072,
+      "bytes": 131073,
+      "worker": {
+        "lex": 1412459,
+        "parse": 3637250,
+        "class": 138042,
+        "drop": 134084,
+        "rss": 17547264
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 10584064,
+      "direct": {
+        "lex": 1409875,
+        "parse": 3687625,
+        "class": 139833,
+        "drop": 131291,
+        "validate": 292,
+        "rss": 17121280
+      },
+      "scope": 202,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3325952
+      }
+    },
+    {
+      "shape": "dict",
+      "tokens": 131072,
+      "bytes": 251031,
+      "worker": {
+        "lex": 1870000,
+        "parse": 3669708,
+        "class": 138458,
+        "drop": 122750,
+        "rss": 13959168
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 6864896,
+      "direct": {
+        "lex": 2036708,
+        "parse": 3706875,
+        "class": 145042,
+        "drop": 120375,
+        "validate": 250,
+        "rss": 13549568
+      },
+      "scope": 202,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3440640
+      }
+    },
+    {
+      "shape": "signature",
+      "tokens": 131072,
+      "bytes": 447635,
+      "worker": {
+        "lex": 1466166,
+        "parse": 2973958,
+        "class": 135875,
+        "drop": 135750,
+        "rss": 18857984
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 13729792,
+      "direct": {
+        "lex": 1483834,
+        "parse": 3010666,
+        "class": 141291,
+        "drop": 132375,
+        "validate": 417,
+        "rss": 18432000
+      },
+      "scope": 215,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3653632
+      }
+    },
+    {
+      "shape": "call",
+      "tokens": 131072,
+      "bytes": 131077,
+      "worker": {
+        "lex": 1416792,
+        "parse": 3748750,
+        "class": 135500,
+        "drop": 134458,
+        "rss": 17530880
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 10584064,
+      "direct": {
+        "lex": 1388083,
+        "parse": 3901584,
+        "class": 132125,
+        "drop": 125083,
+        "validate": 167,
+        "rss": 17104896
+      },
+      "scope": 317,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3325952
+      }
+    },
+    {
+      "shape": "declarations",
+      "tokens": 131072,
+      "bytes": 425801,
+      "worker": {
+        "lex": 2276167,
+        "parse": 5571625,
+        "class": 5758458,
+        "drop": 1041125,
+        "rss": 28639232
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 15122432,
+      "direct": {
+        "lex": 2360333,
+        "parse": 5607250,
+        "class": 5654875,
+        "drop": 1041417,
+        "validate": 607458,
+        "rss": 32423936
+      },
+      "scope": 6099505,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 9764864
+      }
+    },
+    {
+      "shape": "nested",
+      "tokens": 131072,
+      "bytes": 131105,
+      "worker": {
+        "lex": 1181000,
+        "parse": 4005584,
+        "class": 249042,
+        "drop": 880375,
+        "rss": 12795904
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 3162112,
+      "direct": {
+        "lex": 1263958,
+        "parse": 3839541,
+        "class": 301041,
+        "drop": 858333,
+        "validate": 250,
+        "rss": 12337152
+      },
+      "scope": 1101,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3325952
+      }
+    },
+    {
+      "shape": "mixed",
+      "tokens": 131072,
+      "bytes": 131113,
+      "worker": {
+        "lex": 1459916,
+        "parse": 3816208,
+        "class": 227125,
+        "drop": 683583,
+        "rss": 11190272
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 3162112,
+      "direct": {
+        "lex": 1455625,
+        "parse": 3865291,
+        "class": 225792,
+        "drop": 694500,
+        "validate": 292,
+        "rss": 10764288
+      },
+      "scope": 1327,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 3325952
+      }
+    },
+    {
+      "shape": "violations",
+      "tokens": 131072,
+      "bytes": 403952,
+      "worker": {
+        "lex": 1817000,
+        "parse": 3740666,
+        "class": 4976416,
+        "drop": 637583,
+        "rss": 21495808
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 9027584,
+      "direct": {
+        "lex": 1741417,
+        "parse": 3420167,
+        "class": 4820583,
+        "drop": 635667,
+        "validate": 288417,
+        "rss": 24231936
+      },
+      "scope": 3153446,
+      "diagnostics": 21844,
+      "parent": {
+        "diagnostic_estimate": 6159632,
+        "rss": 16728064
+      }
+    },
+    {
+      "shape": "incomplete",
+      "tokens": 131072,
+      "bytes": 425794,
+      "worker": {
+        "lex": 2276083,
+        "parse": 7493917,
+        "rss": 20004864
+      },
+      "worker_exit": 0,
+      "vm_sample_delta": 8978432,
+      "direct": {},
+      "scope": null,
+      "diagnostics": 0,
+      "parent": {
+        "diagnostic_estimate": 127,
+        "rss": 4046848
+      }
+    }
+  ],
+  "repeated": {
+    "32768": {
+      "summary": {
+        "discovered_files": 129,
+        "checked_files": 129,
+        "failed_files": 0,
+        "violation_count": 0,
+        "error_count": 0
+      },
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 6062080
+      },
+      "rows": [
+        [
+          "80130",
+          "initial",
+          "500517699584",
+          "2129920",
+          "2129920"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "10551296",
+          "10551296"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "12632064",
+          "12632064"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13516800",
+          "13516800"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13729792",
+          "13729792"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13746176",
+          "13746176"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13795328",
+          "13795328"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13811712",
+          "13811712"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13811712",
+          "13811712"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13811712",
+          "13811712"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13828096",
+          "13828096"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13828096",
+          "13828096"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13828096",
+          "13828096"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13844480",
+          "13844480"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13844480",
+          "13844480"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13860864",
+          "13860864"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "13926400",
+          "13926400"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17481728",
+          "17481728"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17481728",
+          "17481728"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17481728",
+          "17481728"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17498112",
+          "17498112"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17498112",
+          "17498112"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17498112",
+          "17498112"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17498112",
+          "17498112"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17498112",
+          "17498112"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17498112",
+          "17498112"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17498112",
+          "17498112"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17498112",
+          "17498112"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17514496",
+          "17514496"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17514496",
+          "17514496"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17530880",
+          "17530880"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17530880",
+          "17530880"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17530880",
+          "17530880"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17530880",
+          "17530880"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17530880",
+          "17530880"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17547264",
+          "17547264"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17547264",
+          "17547264"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17547264",
+          "17547264"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17563648",
+          "17563648"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17563648",
+          "17563648"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17580032",
+          "17580032"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17580032",
+          "17580032"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17580032",
+          "17580032"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17580032",
+          "17580032"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17580032",
+          "17580032"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17580032",
+          "17580032"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17580032",
+          "17580032"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17580032",
+          "17580032"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17580032",
+          "17580032"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17580032",
+          "17580032"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17580032",
+          "17580032"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "17580032",
+          "17580032"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18563072",
+          "18563072"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18563072",
+          "18563072"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18563072",
+          "18563072"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18563072",
+          "18563072"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18595840",
+          "18595840"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18595840",
+          "18595840"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18595840",
+          "18595840"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18595840",
+          "18595840"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18595840",
+          "18595840"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18595840",
+          "18595840"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18595840",
+          "18595840"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18612224",
+          "18612224"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18612224",
+          "18612224"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "18628608",
+          "18628608"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "21430272",
+          "21430272"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "21430272",
+          "21430272"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "21430272",
+          "21430272"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "21430272",
+          "21430272"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "21430272",
+          "21430272"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "21430272",
+          "21430272"
+        ],
+        [
+          "80130",
+          "idle",
+          "500517699584",
+          "21430272",
+          "21430272"
+        ],
+        [
+          "80131",
+          "initial",
+          "500517683200",
+          "2129920",
+          "2129920"
+        ],
+        [
+          "80131",
+          "idle",
+          "500517683200",
+          "4833280",
+          "4833280"
+        ]
+      ]
+    },
+    "65536": {
+      "summary": {
+        "discovered_files": 129,
+        "checked_files": 129,
+        "failed_files": 0,
+        "violation_count": 0,
+        "error_count": 0
+      },
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 8093696
+      },
+      "rows": [
+        [
+          "80133",
+          "initial",
+          "500517879808",
+          "2129920",
+          "2129920"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "16269312",
+          "16269312"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "17727488",
+          "17727488"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "19890176",
+          "19890176"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "19972096",
+          "19972096"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20004864",
+          "20004864"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20054016",
+          "20054016"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20086784",
+          "20086784"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20086784",
+          "20086784"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20103168",
+          "20103168"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20119552",
+          "20119552"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20119552",
+          "20119552"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20119552",
+          "20119552"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20135936",
+          "20135936"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20135936",
+          "20135936"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20168704",
+          "20168704"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20201472",
+          "20201472"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20201472",
+          "20201472"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20201472",
+          "20201472"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20201472",
+          "20201472"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20217856",
+          "20217856"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20217856",
+          "20217856"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20217856",
+          "20217856"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20217856",
+          "20217856"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20217856",
+          "20217856"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20217856",
+          "20217856"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20217856",
+          "20217856"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20447232",
+          "20447232"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "20463616",
+          "20463616"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "22806528",
+          "22806528"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "22806528",
+          "22806528"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "22806528",
+          "22806528"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "22806528",
+          "22806528"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "22806528",
+          "22806528"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "22806528",
+          "22806528"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "22806528",
+          "22806528"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "22806528",
+          "22806528"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "22806528",
+          "22806528"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "22839296",
+          "22839296"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "22839296",
+          "22839296"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25706496",
+          "25706496"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25706496",
+          "25706496"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25706496",
+          "25706496"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25706496",
+          "25706496"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25706496",
+          "25706496"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25706496",
+          "25706496"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25706496",
+          "25706496"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25706496",
+          "25706496"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25706496",
+          "25706496"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25706496",
+          "25706496"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25706496",
+          "25706496"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25706496",
+          "25706496"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25739264",
+          "25739264"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25739264",
+          "25739264"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25739264",
+          "25739264"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25739264",
+          "25739264"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25772032",
+          "25772032"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25772032",
+          "25772032"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "25952256",
+          "25952256"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "26886144",
+          "26886144"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "26886144",
+          "26886144"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "26886144",
+          "26886144"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "26886144",
+          "26886144"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "26886144",
+          "26886144"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "26886144",
+          "26886144"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "26886144",
+          "26886144"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "26886144",
+          "26886144"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28491776",
+          "28491776"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28508160",
+          "28508160"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28508160",
+          "28508160"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28508160",
+          "28508160"
+        ],
+        [
+          "80133",
+          "idle",
+          "500523712512",
+          "28508160",
+          "28508160"
+        ],
+        [
+          "80139",
+          "initial",
+          "500517502976",
+          "2129920",
+          "2129920"
+        ],
+        [
+          "80139",
+          "idle",
+          "500517502976",
+          "6504448",
+          "6504448"
+        ]
+      ]
+    },
+    "131072": {
+      "summary": {
+        "discovered_files": 129,
+        "checked_files": 129,
+        "failed_files": 0,
+        "violation_count": 0,
+        "error_count": 0
+      },
+      "parent": {
+        "diagnostic_estimate": 0,
+        "rss": 173244416
+      },
+      "rows": [
+        [
+          "80141",
+          "initial",
+          "500517273600",
+          "2129920",
+          "2129920"
+        ],
+        [
+          "80141",
+          "idle",
+          "500532396032",
+          "28655616",
+          "28655616"
+        ],
+        [
+          "80141",
+          "idle",
+          "500534411264",
+          "32145408",
+          "32145408"
+        ],
+        [
+          "80141",
+          "idle",
+          "500534411264",
+          "36536320",
+          "36536320"
+        ],
+        [
+          "80141",
+          "idle",
+          "500537131008",
+          "41467904",
+          "41467904"
+        ],
+        [
+          "80141",
+          "idle",
+          "500538523648",
+          "44285952",
+          "44285952"
+        ],
+        [
+          "80141",
+          "idle",
+          "500538523648",
+          "44335104",
+          "44335104"
+        ],
+        [
+          "80141",
+          "idle",
+          "500539342848",
+          "43696128",
+          "44335104"
+        ],
+        [
+          "80141",
+          "idle",
+          "500540735488",
+          "46481408",
+          "46481408"
+        ],
+        [
+          "80141",
+          "idle",
+          "500540735488",
+          "46530560",
+          "46530560"
+        ],
+        [
+          "80141",
+          "idle",
+          "500541571072",
+          "45891584",
+          "46530560"
+        ],
+        [
+          "80141",
+          "idle",
+          "500542963712",
+          "48676864",
+          "48676864"
+        ],
+        [
+          "80141",
+          "idle",
+          "500542963712",
+          "48676864",
+          "48676864"
+        ],
+        [
+          "80141",
+          "idle",
+          "500543815680",
+          "48037888",
+          "48676864"
+        ],
+        [
+          "80141",
+          "idle",
+          "500545208320",
+          "50823168",
+          "50823168"
+        ],
+        [
+          "80141",
+          "idle",
+          "500545208320",
+          "50839552",
+          "50839552"
+        ],
+        [
+          "80141",
+          "idle",
+          "500546076672",
+          "50216960",
+          "50855936"
+        ],
+        [
+          "80141",
+          "idle",
+          "500547469312",
+          "53002240",
+          "53002240"
+        ],
+        [
+          "80141",
+          "idle",
+          "500547469312",
+          "53002240",
+          "53002240"
+        ],
+        [
+          "80141",
+          "idle",
+          "500548354048",
+          "52346880",
+          "53002240"
+        ],
+        [
+          "80141",
+          "idle",
+          "500549746688",
+          "55148544",
+          "55148544"
+        ],
+        [
+          "80141",
+          "idle",
+          "500549746688",
+          "55148544",
+          "55148544"
+        ],
+        [
+          "80141",
+          "idle",
+          "500550647808",
+          "54493184",
+          "55148544"
+        ],
+        [
+          "80141",
+          "idle",
+          "500552040448",
+          "57278464",
+          "57278464"
+        ],
+        [
+          "80141",
+          "idle",
+          "500552040448",
+          "57278464",
+          "57278464"
+        ],
+        [
+          "80141",
+          "idle",
+          "500552957952",
+          "56623104",
+          "57278464"
+        ],
+        [
+          "80141",
+          "idle",
+          "500554350592",
+          "59408384",
+          "59408384"
+        ],
+        [
+          "80141",
+          "idle",
+          "500554350592",
+          "59408384",
+          "59408384"
+        ],
+        [
+          "80141",
+          "idle",
+          "500555284480",
+          "58769408",
+          "59408384"
+        ],
+        [
+          "80141",
+          "idle",
+          "500556677120",
+          "61554688",
+          "61554688"
+        ],
+        [
+          "80141",
+          "idle",
+          "500556677120",
+          "61554688",
+          "61554688"
+        ],
+        [
+          "80141",
+          "idle",
+          "500557627392",
+          "60899328",
+          "61554688"
+        ],
+        [
+          "80141",
+          "idle",
+          "500559020032",
+          "63684608",
+          "63684608"
+        ],
+        [
+          "80141",
+          "idle",
+          "500559020032",
+          "63684608",
+          "63684608"
+        ],
+        [
+          "80141",
+          "idle",
+          "500559986688",
+          "63029248",
+          "63684608"
+        ],
+        [
+          "80141",
+          "idle",
+          "500561379328",
+          "65830912",
+          "65830912"
+        ],
+        [
+          "80141",
+          "idle",
+          "500561379328",
+          "65830912",
+          "65830912"
+        ],
+        [
+          "80141",
+          "idle",
+          "500562362368",
+          "65175552",
+          "65830912"
+        ],
+        [
+          "80141",
+          "idle",
+          "500563755008",
+          "67993600",
+          "67993600"
+        ],
+        [
+          "80141",
+          "idle",
+          "500563755008",
+          "67993600",
+          "67993600"
+        ],
+        [
+          "80141",
+          "idle",
+          "500564475904",
+          "67338240",
+          "67993600"
+        ],
+        [
+          "80141",
+          "idle",
+          "500565868544",
+          "70123520",
+          "70123520"
+        ],
+        [
+          "80141",
+          "idle",
+          "500565868544",
+          "70123520",
+          "70123520"
+        ],
+        [
+          "80141",
+          "idle",
+          "500566605824",
+          "69468160",
+          "70123520"
+        ],
+        [
+          "80141",
+          "idle",
+          "500567998464",
+          "72253440",
+          "72253440"
+        ],
+        [
+          "80141",
+          "idle",
+          "500567998464",
+          "72253440",
+          "72253440"
+        ],
+        [
+          "80141",
+          "idle",
+          "500568752128",
+          "71598080",
+          "72253440"
+        ],
+        [
+          "80141",
+          "idle",
+          "500570144768",
+          "74383360",
+          "74383360"
+        ],
+        [
+          "80141",
+          "idle",
+          "500570144768",
+          "74383360",
+          "74383360"
+        ],
+        [
+          "80141",
+          "idle",
+          "500570914816",
+          "73728000",
+          "74383360"
+        ],
+        [
+          "80141",
+          "idle",
+          "500572307456",
+          "76513280",
+          "76513280"
+        ],
+        [
+          "80141",
+          "idle",
+          "500572307456",
+          "76529664",
+          "76529664"
+        ],
+        [
+          "80141",
+          "idle",
+          "500573093888",
+          "75874304",
+          "76529664"
+        ],
+        [
+          "80141",
+          "idle",
+          "500574486528",
+          "78659584",
+          "78659584"
+        ],
+        [
+          "80141",
+          "idle",
+          "500574486528",
+          "78659584",
+          "78659584"
+        ],
+        [
+          "80141",
+          "idle",
+          "500575289344",
+          "78004224",
+          "78659584"
+        ],
+        [
+          "80141",
+          "idle",
+          "500576681984",
+          "80822272",
+          "80822272"
+        ],
+        [
+          "80141",
+          "idle",
+          "500576681984",
+          "80822272",
+          "80822272"
+        ],
+        [
+          "80141",
+          "idle",
+          "500578025472",
+          "80166912",
+          "80822272"
+        ],
+        [
+          "80141",
+          "idle",
+          "500579418112",
+          "82952192",
+          "82952192"
+        ],
+        [
+          "80141",
+          "idle",
+          "500579418112",
+          "82952192",
+          "82952192"
+        ],
+        [
+          "80141",
+          "idle",
+          "500580253696",
+          "82296832",
+          "82952192"
+        ],
+        [
+          "80141",
+          "idle",
+          "500581646336",
+          "85082112",
+          "85082112"
+        ],
+        [
+          "80141",
+          "idle",
+          "500581646336",
+          "85082112",
+          "85082112"
+        ],
+        [
+          "80141",
+          "idle",
+          "500582498304",
+          "84426752",
+          "85082112"
+        ],
+        [
+          "80141",
+          "idle",
+          "500583890944",
+          "87212032",
+          "87212032"
+        ],
+        [
+          "80141",
+          "idle",
+          "500583890944",
+          "87212032",
+          "87212032"
+        ],
+        [
+          "80141",
+          "idle",
+          "500584759296",
+          "86556672",
+          "87212032"
+        ],
+        [
+          "80141",
+          "idle",
+          "500586151936",
+          "89341952",
+          "89341952"
+        ],
+        [
+          "80141",
+          "idle",
+          "500586151936",
+          "89341952",
+          "89341952"
+        ],
+        [
+          "80141",
+          "idle",
+          "500587036672",
+          "88735744",
+          "89341952"
+        ],
+        [
+          "80141",
+          "idle",
+          "500588429312",
+          "91521024",
+          "91521024"
+        ],
+        [
+          "80141",
+          "idle",
+          "500588429312",
+          "91521024",
+          "91521024"
+        ],
+        [
+          "80141",
+          "idle",
+          "500589330432",
+          "90865664",
+          "91521024"
+        ],
+        [
+          "80141",
+          "idle",
+          "500590723072",
+          "93650944",
+          "93650944"
+        ],
+        [
+          "80141",
+          "idle",
+          "500590723072",
+          "93650944",
+          "93650944"
+        ],
+        [
+          "80141",
+          "idle",
+          "500591640576",
+          "92995584",
+          "93650944"
+        ],
+        [
+          "80141",
+          "idle",
+          "500593033216",
+          "95780864",
+          "95780864"
+        ],
+        [
+          "80141",
+          "idle",
+          "500593033216",
+          "95780864",
+          "95780864"
+        ],
+        [
+          "80141",
+          "idle",
+          "500593967104",
+          "95125504",
+          "95780864"
+        ],
+        [
+          "80141",
+          "idle",
+          "500595359744",
+          "97910784",
+          "97910784"
+        ],
+        [
+          "80141",
+          "idle",
+          "500595359744",
+          "97910784",
+          "97910784"
+        ],
+        [
+          "80141",
+          "idle",
+          "500596310016",
+          "97255424",
+          "97910784"
+        ],
+        [
+          "80141",
+          "idle",
+          "500597702656",
+          "100040704",
+          "100040704"
+        ],
+        [
+          "80141",
+          "idle",
+          "500597702656",
+          "100040704",
+          "100040704"
+        ],
+        [
+          "80141",
+          "idle",
+          "500598669312",
+          "99385344",
+          "100040704"
+        ],
+        [
+          "80141",
+          "idle",
+          "500600061952",
+          "102170624",
+          "102170624"
+        ],
+        [
+          "80141",
+          "idle",
+          "500600061952",
+          "102170624",
+          "102170624"
+        ],
+        [
+          "80141",
+          "idle",
+          "500601044992",
+          "101515264",
+          "102170624"
+        ],
+        [
+          "80141",
+          "idle",
+          "500602437632",
+          "104300544",
+          "104300544"
+        ],
+        [
+          "80141",
+          "idle",
+          "500602437632",
+          "104300544",
+          "104300544"
+        ],
+        [
+          "80141",
+          "idle",
+          "500603158528",
+          "103645184",
+          "104300544"
+        ],
+        [
+          "80141",
+          "idle",
+          "500604551168",
+          "106430464",
+          "106430464"
+        ],
+        [
+          "80141",
+          "idle",
+          "500604551168",
+          "106430464",
+          "106430464"
+        ],
+        [
+          "80141",
+          "idle",
+          "500605288448",
+          "105775104",
+          "106430464"
+        ],
+        [
+          "80141",
+          "idle",
+          "500606681088",
+          "108560384",
+          "108560384"
+        ],
+        [
+          "80141",
+          "idle",
+          "500606681088",
+          "108560384",
+          "108560384"
+        ],
+        [
+          "80141",
+          "idle",
+          "500607434752",
+          "107905024",
+          "108560384"
+        ],
+        [
+          "80141",
+          "idle",
+          "500608827392",
+          "110690304",
+          "110690304"
+        ],
+        [
+          "80141",
+          "idle",
+          "500608827392",
+          "110690304",
+          "110690304"
+        ],
+        [
+          "80141",
+          "idle",
+          "500609597440",
+          "110034944",
+          "110690304"
+        ],
+        [
+          "80141",
+          "idle",
+          "500610990080",
+          "112820224",
+          "112820224"
+        ],
+        [
+          "80141",
+          "idle",
+          "500610990080",
+          "112820224",
+          "112820224"
+        ],
+        [
+          "80141",
+          "idle",
+          "500611776512",
+          "112164864",
+          "112820224"
+        ],
+        [
+          "80141",
+          "idle",
+          "500613169152",
+          "114950144",
+          "114950144"
+        ],
+        [
+          "80141",
+          "idle",
+          "500613169152",
+          "114950144",
+          "114950144"
+        ],
+        [
+          "80141",
+          "idle",
+          "500613971968",
+          "114294784",
+          "114950144"
+        ],
+        [
+          "80141",
+          "idle",
+          "500615364608",
+          "117080064",
+          "117080064"
+        ],
+        [
+          "80141",
+          "idle",
+          "500615364608",
+          "117080064",
+          "117080064"
+        ],
+        [
+          "80141",
+          "idle",
+          "500616183808",
+          "116424704",
+          "117080064"
+        ],
+        [
+          "80141",
+          "idle",
+          "500617576448",
+          "119209984",
+          "119209984"
+        ],
+        [
+          "80141",
+          "idle",
+          "500617576448",
+          "119209984",
+          "119209984"
+        ],
+        [
+          "80141",
+          "idle",
+          "500618412032",
+          "118554624",
+          "119209984"
+        ],
+        [
+          "80141",
+          "idle",
+          "500619804672",
+          "121339904",
+          "121339904"
+        ],
+        [
+          "80141",
+          "idle",
+          "500619804672",
+          "121339904",
+          "121339904"
+        ],
+        [
+          "80141",
+          "idle",
+          "500620656640",
+          "120684544",
+          "121339904"
+        ],
+        [
+          "80141",
+          "idle",
+          "500622049280",
+          "123469824",
+          "123469824"
+        ],
+        [
+          "80141",
+          "idle",
+          "500622049280",
+          "123469824",
+          "123469824"
+        ],
+        [
+          "80141",
+          "idle",
+          "500622917632",
+          "122814464",
+          "123469824"
+        ],
+        [
+          "80141",
+          "idle",
+          "500624310272",
+          "125599744",
+          "125599744"
+        ],
+        [
+          "80141",
+          "idle",
+          "500624310272",
+          "125599744",
+          "125599744"
+        ],
+        [
+          "80141",
+          "idle",
+          "500625195008",
+          "124944384",
+          "125599744"
+        ],
+        [
+          "80141",
+          "idle",
+          "500626587648",
+          "127729664",
+          "127729664"
+        ],
+        [
+          "80141",
+          "idle",
+          "500626587648",
+          "127729664",
+          "127729664"
+        ],
+        [
+          "80141",
+          "idle",
+          "500627488768",
+          "127074304",
+          "127729664"
+        ],
+        [
+          "80141",
+          "idle",
+          "500628881408",
+          "129859584",
+          "129859584"
+        ],
+        [
+          "80141",
+          "idle",
+          "500628881408",
+          "129859584",
+          "129859584"
+        ],
+        [
+          "80141",
+          "idle",
+          "500629798912",
+          "129220608",
+          "129875968"
+        ],
+        [
+          "80141",
+          "idle",
+          "500631191552",
+          "132005888",
+          "132005888"
+        ],
+        [
+          "80154",
+          "initial",
+          "500517158912",
+          "2129920",
+          "2129920"
+        ],
+        [
+          "80154",
+          "idle",
+          "500520321024",
+          "11141120",
+          "11141120"
+        ]
+      ]
+    }
+  },
+  "performance": {
+    "n1": {
+      "summary": {
+        "discovered_files": 1,
+        "checked_files": 1,
+        "failed_files": 0,
+        "violation_count": 0,
+        "error_count": 0
+      },
+      "code": 0,
+      "json_sha256": "36603e1e0cbd302da3a979a397655806645e457c215cec0e7a449b2564407782",
+      "text_sha256": "817f42d2aee199f0e3be7a84cf9b6c9f5db67b4f6b6d7c3b0e8a801848fc36a4",
+      "samples": {
+        "production": {
+          "ms": [
+            5.641292,
+            5.710458,
+            7.248833,
+            6.501292,
+            5.838958,
+            5.728166,
+            5.778791,
+            5.874875,
+            5.732917,
+            5.832,
+            5.890708,
+            5.834167,
+            5.829792,
+            5.713166,
+            5.763208,
+            5.740083,
+            6.120834,
+            6.236125,
+            5.678458,
+            5.730334
+          ],
+          "rss_bytes": [
+            3260416,
+            3276800,
+            3260416,
+            3260416,
+            3260416,
+            3260416,
+            3260416,
+            3260416,
+            3260416,
+            3276800,
+            3260416,
+            3260416,
+            3260416,
+            3260416,
+            3260416,
+            3260416,
+            3260416,
+            3260416,
+            3260416,
+            3260416
+          ],
+          "ms_median_p95_sample_sd": [
+            5.8042915,
+            6.501292,
+            0.3758515957886452
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3260416.0,
+            3276800,
+            5042.88879616895
+          ]
+        },
+        "candidate": {
+          "ms": [
+            5.734042,
+            6.25175,
+            5.838917,
+            6.628541,
+            5.916125,
+            5.781166,
+            5.870083,
+            5.809834,
+            5.649833,
+            5.947125,
+            5.802666,
+            5.739916,
+            6.37075,
+            5.756042,
+            5.739375,
+            5.895208,
+            5.804083,
+            5.955125,
+            5.720375,
+            5.699625
+          ],
+          "rss_bytes": [
+            3244032,
+            3227648,
+            3211264,
+            3244032,
+            3244032,
+            3227648,
+            3227648,
+            3227648,
+            3244032,
+            3211264,
+            3227648,
+            3244032,
+            3227648,
+            3227648,
+            3244032,
+            3227648,
+            3244032,
+            3244032,
+            3227648,
+            3244032
+          ],
+          "ms_median_p95_sample_sd": [
+            5.8069585,
+            6.37075,
+            0.24724715437934086
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3227648.0,
+            3244032,
+            10990.721323006966
+          ]
+        }
+      }
+    },
+    "n100": {
+      "summary": {
+        "discovered_files": 100,
+        "checked_files": 100,
+        "failed_files": 0,
+        "violation_count": 0,
+        "error_count": 0
+      },
+      "code": 0,
+      "json_sha256": "ab25deca6667629a8348691ba6f03301de314dbf4ae8250541200c8a31a82047",
+      "text_sha256": "6e396ca6cde397dcd170d46be2af57b3c73540e9248eda78089d8e4c17675433",
+      "samples": {
+        "production": {
+          "ms": [
+            9.500833,
+            9.297417,
+            10.169041,
+            9.615,
+            9.412166,
+            9.590833,
+            9.392959,
+            9.378833,
+            9.40975,
+            9.283417,
+            9.386125,
+            9.536875,
+            9.482458,
+            9.387542,
+            9.502208,
+            9.329209,
+            9.516042,
+            9.341583,
+            9.539833,
+            9.459458
+          ],
+          "rss_bytes": [
+            3424256,
+            3424256,
+            3473408,
+            3424256,
+            3440640,
+            3440640,
+            3424256,
+            3424256,
+            3457024,
+            3407872,
+            3440640,
+            3457024,
+            3457024,
+            3407872,
+            3440640,
+            3457024,
+            3440640,
+            3424256,
+            3440640,
+            3440640
+          ],
+          "ms_median_p95_sample_sd": [
+            9.435811999999999,
+            9.615,
+            0.18821997695247306
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3440640.0,
+            3457024,
+            17306.572629160895
+          ]
+        },
+        "candidate": {
+          "ms": [
+            10.132125,
+            9.961875,
+            9.435542,
+            9.566833,
+            9.3115,
+            9.678542,
+            9.363166,
+            9.396625,
+            9.488958,
+            9.404416,
+            9.455833,
+            9.5345,
+            9.359917,
+            9.47525,
+            9.432875,
+            9.428584,
+            9.343459,
+            9.442625,
+            9.376,
+            9.342875
+          ],
+          "rss_bytes": [
+            3407872,
+            3391488,
+            3342336,
+            3424256,
+            3375104,
+            3391488,
+            3391488,
+            3375104,
+            3391488,
+            3358720,
+            3391488,
+            3391488,
+            3375104,
+            3391488,
+            3358720,
+            3424256,
+            3407872,
+            3391488,
+            3391488,
+            3375104
+          ],
+          "ms_median_p95_sample_sd": [
+            9.4342085,
+            9.961875,
+            0.20878332939828217
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3391488.0,
+            3424256,
+            20501.546560404193
+          ]
+        }
+      }
+    },
+    "n300": {
+      "summary": {
+        "discovered_files": 300,
+        "checked_files": 300,
+        "failed_files": 0,
+        "violation_count": 0,
+        "error_count": 0
+      },
+      "code": 0,
+      "json_sha256": "44c28dd2bbd5264725d6a83149096ae36b6bf4f015d51c06d6137f26bfea008e",
+      "text_sha256": "21f79eab7e7cb773d232e0931017430f679dc3fa0d255857726af593b687f581",
+      "samples": {
+        "production": {
+          "ms": [
+            22.785625,
+            21.472417,
+            21.873333,
+            21.528959,
+            21.706167,
+            21.427375,
+            21.355125,
+            21.784292,
+            22.629583,
+            21.698542,
+            22.403333,
+            21.553583,
+            21.461083,
+            22.686125,
+            21.407708,
+            21.337333,
+            24.153292,
+            24.175167,
+            24.78725,
+            24.985917
+          ],
+          "rss_bytes": [
+            3571712,
+            3555328,
+            3555328,
+            3588096,
+            3571712,
+            3555328,
+            3588096,
+            3571712,
+            3588096,
+            3571712,
+            3555328,
+            3571712,
+            3571712,
+            3571712,
+            3571712,
+            3555328,
+            3555328,
+            3604480,
+            3588096,
+            3555328
+          ],
+          "ms_median_p95_sample_sd": [
+            21.7452295,
+            24.78725,
+            1.2109618221880478
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3571712.0,
+            3588096,
+            14533.28315716431
+          ]
+        },
+        "candidate": {
+          "ms": [
+            22.098541,
+            23.477625,
+            23.88,
+            21.588584,
+            21.408875,
+            21.554958,
+            21.386708,
+            22.160709,
+            21.390625,
+            22.043792,
+            21.414208,
+            22.141334,
+            21.226375,
+            22.969792,
+            21.453167,
+            21.899125,
+            24.342792,
+            28.201083,
+            26.889417,
+            24.277291
+          ],
+          "rss_bytes": [
+            3555328,
+            3522560,
+            3506176,
+            3489792,
+            3506176,
+            3538944,
+            3506176,
+            3522560,
+            3489792,
+            3538944,
+            3538944,
+            3489792,
+            3555328,
+            3489792,
+            3538944,
+            3506176,
+            3571712,
+            3571712,
+            3571712,
+            3506176
+          ],
+          "ms_median_p95_sample_sd": [
+            22.0711665,
+            26.889417,
+            1.9190928086225776
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3522560.0,
+            3571712,
+            28920.37980678022
+          ]
+        }
+      }
+    },
+    "n1000": {
+      "summary": {
+        "discovered_files": 1000,
+        "checked_files": 1000,
+        "failed_files": 0,
+        "violation_count": 0,
+        "error_count": 0
+      },
+      "code": 0,
+      "json_sha256": "785a71728a06ebeda9b8824c9ca52717dc569fb7cedcee1e6f8489b24d62c713",
+      "text_sha256": "fd9f3d4e5d0c01e06e35260aad65796942d45322bef456afd14ad9c9daec4448",
+      "samples": {
+        "production": {
+          "ms": [
+            59.028875,
+            59.667208,
+            63.580167,
+            65.32525,
+            61.7125,
+            59.254709,
+            58.62875,
+            60.845625,
+            58.909458,
+            59.563583,
+            58.626625,
+            58.677542,
+            60.003792,
+            61.124584,
+            58.892709,
+            58.43025,
+            59.979625,
+            58.878417,
+            65.331291,
+            59.470541
+          ],
+          "rss_bytes": [
+            3817472,
+            3801088,
+            3866624,
+            3817472,
+            3833856,
+            3817472,
+            3866624,
+            3817472,
+            3801088,
+            3817472,
+            3801088,
+            3801088,
+            3833856,
+            3817472,
+            3850240,
+            3817472,
+            3833856,
+            3817472,
+            3866624,
+            3833856
+          ],
+          "ms_median_p95_sample_sd": [
+            59.517061999999996,
+            65.32525,
+            2.1335067169834057
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3817472.0,
+            3866624,
+            21575.995769177815
+          ]
+        },
+        "candidate": {
+          "ms": [
+            58.991709,
+            60.993542,
+            60.605208,
+            61.710416,
+            64.797833,
+            60.332041,
+            58.787208,
+            60.099209,
+            59.049209,
+            62.139834,
+            58.307833,
+            59.173375,
+            60.824083,
+            60.83725,
+            58.839209,
+            60.855042,
+            60.681125,
+            59.204917,
+            62.648792,
+            59.804416
+          ],
+          "rss_bytes": [
+            3784704,
+            3768320,
+            3751936,
+            3751936,
+            3784704,
+            3768320,
+            3817472,
+            3784704,
+            3768320,
+            3768320,
+            3735552,
+            3751936,
+            3751936,
+            3784704,
+            3817472,
+            3768320,
+            3719168,
+            3735552,
+            3817472,
+            3735552
+          ],
+          "ms_median_p95_sample_sd": [
+            60.4686245,
+            62.648792,
+            1.5690319839641813
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3768320.0,
+            3817472,
+            28127.889826740702
+          ]
+        }
+      }
+    },
+    "n3000": {
+      "summary": {
+        "discovered_files": 3000,
+        "checked_files": 3000,
+        "failed_files": 0,
+        "violation_count": 0,
+        "error_count": 0
+      },
+      "code": 0,
+      "json_sha256": "9f884664ceee9cfdb60b7521b57cdefa61f9598e7eae105c9f99799d12024bd5",
+      "text_sha256": "35b85eb5fa7a6a2821305b7d9c76b40fa41a4edc25d9a2349e124d18bf34004b",
+      "samples": {
+        "production": {
+          "ms": [
+            174.46475,
+            174.952417,
+            183.399084,
+            177.44125,
+            176.514667,
+            174.667416,
+            174.184083,
+            172.801958,
+            182.703292,
+            174.19025,
+            177.563917,
+            173.858417,
+            173.865083,
+            175.262791,
+            176.096208,
+            173.970125,
+            174.831417,
+            176.014083,
+            174.562458,
+            177.417833
+          ],
+          "rss_bytes": [
+            4341760,
+            4358144,
+            4276224,
+            4341760,
+            4325376,
+            4341760,
+            4374528,
+            4341760,
+            4358144,
+            4358144,
+            4341760,
+            4358144,
+            4358144,
+            4325376,
+            4325376,
+            4341760,
+            4358144,
+            4358144,
+            4358144,
+            4341760
+          ],
+          "ms_median_p95_sample_sd": [
+            174.89191699999998,
+            182.703292,
+            2.769021815680963
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            4341760.0,
+            4358144,
+            20775.368995139666
+          ]
+        },
+        "candidate": {
+          "ms": [
+            180.183958,
+            178.86,
+            177.024875,
+            179.534708,
+            196.491542,
+            175.711166,
+            177.062,
+            176.729666,
+            231.453125,
+            174.869958,
+            174.162291,
+            180.848291,
+            176.302167,
+            175.085708,
+            178.078834,
+            174.630292,
+            176.128,
+            189.097875,
+            189.729542,
+            177.765833
+          ],
+          "rss_bytes": [
+            4341760,
+            4308992,
+            4308992,
+            4308992,
+            4259840,
+            4341760,
+            4292608,
+            4308992,
+            4308992,
+            4292608,
+            4308992,
+            4358144,
+            4292608,
+            4259840,
+            4325376,
+            4325376,
+            4259840,
+            4325376,
+            4358144,
+            4292608
+          ],
+          "ms_median_p95_sample_sd": [
+            177.4139165,
+            196.491542,
+            13.012946516505263
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            4308992.0,
+            4358144,
+            29115.132039614906
+          ]
+        }
+      }
+    },
+    "n10000": {
+      "summary": {
+        "discovered_files": 10000,
+        "checked_files": 10000,
+        "failed_files": 0,
+        "violation_count": 0,
+        "error_count": 0
+      },
+      "code": 0,
+      "json_sha256": "fb1c2c9ce4ed12ed1f8c8cee28248802d6741990f58d9cf8d05612eff35dc55f",
+      "text_sha256": "9e61bb9dbf8ed4bb186cdbd61bafd690cebfa12873757a426c0bbc831c16d1b1",
+      "samples": {
+        "production": {
+          "ms": [
+            598.929833,
+            586.802708,
+            608.393417,
+            589.26325,
+            619.741125,
+            590.183334,
+            593.653125,
+            587.868167,
+            590.088333,
+            598.755916,
+            601.757208,
+            588.137084,
+            591.437,
+            595.395583,
+            592.9435,
+            615.477208,
+            611.576167,
+            608.602292,
+            589.896708,
+            589.344333
+          ],
+          "rss_bytes": [
+            5750784,
+            5767168,
+            5783552,
+            5750784,
+            5718016,
+            5718016,
+            5783552,
+            5799936,
+            5783552,
+            5767168,
+            5799936,
+            5783552,
+            5718016,
+            5767168,
+            5718016,
+            5488640,
+            5472256,
+            5750784,
+            5734400,
+            5767168
+          ],
+          "ms_median_p95_sample_sd": [
+            593.2983125000001,
+            615.477208,
+            10.135289812157714
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            5758976.0,
+            5799936,
+            89833.27611900661
+          ]
+        },
+        "candidate": {
+          "ms": [
+            630.1055,
+            618.62675,
+            596.041583,
+            591.1865,
+            605.071583,
+            606.12525,
+            591.833542,
+            598.993375,
+            590.480667,
+            616.054625,
+            594.573042,
+            594.912917,
+            596.134416,
+            594.124083,
+            592.319916,
+            613.680167,
+            594.317708,
+            592.3225,
+            604.814708,
+            596.228
+          ],
+          "rss_bytes": [
+            5439488,
+            5734400,
+            5701632,
+            5718016,
+            5668864,
+            5701632,
+            5652480,
+            5701632,
+            5668864,
+            5685248,
+            5701632,
+            5685248,
+            5668864,
+            5734400,
+            5734400,
+            5685248,
+            5685248,
+            5718016,
+            5718016,
+            5636096
+          ],
+          "ms_median_p95_sample_sd": [
+            596.0879995,
+            618.62675,
+            10.977066866270599
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            5693440.0,
+            5734400,
+            63254.25766372943
+          ]
+        }
+      }
+    },
+    "methods500": {
+      "summary": {
+        "discovered_files": 1,
+        "checked_files": 1,
+        "failed_files": 0,
+        "violation_count": 0,
+        "error_count": 0
+      },
+      "code": 0,
+      "json_sha256": "36603e1e0cbd302da3a979a397655806645e457c215cec0e7a449b2564407782",
+      "text_sha256": "817f42d2aee199f0e3be7a84cf9b6c9f5db67b4f6b6d7c3b0e8a801848fc36a4",
+      "samples": {
+        "production": {
+          "ms": [
+            6.739625,
+            6.635291,
+            6.523375,
+            6.624667,
+            8.093125,
+            6.723375,
+            7.917125,
+            7.432625,
+            6.756625,
+            6.615833,
+            6.601833,
+            6.695042,
+            6.6955,
+            6.660708,
+            6.61,
+            6.629541,
+            6.552042,
+            6.587709,
+            6.687417,
+            6.634541
+          ],
+          "rss_bytes": [
+            3555328,
+            3588096,
+            3588096,
+            3555328,
+            3555328,
+            3588096,
+            3538944,
+            3538944,
+            3588096,
+            3571712,
+            3588096,
+            3571712,
+            3588096,
+            3588096,
+            3588096,
+            3588096,
+            3538944,
+            3604480,
+            3571712,
+            3571712
+          ],
+          "ms_median_p95_sample_sd": [
+            6.647999499999999,
+            7.917125,
+            0.4462579529025639
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3579904.0,
+            3588096,
+            19818.260687398484
+          ]
+        },
+        "candidate": {
+          "ms": [
+            6.754167,
+            6.691375,
+            6.593709,
+            6.586958,
+            6.476792,
+            6.598917,
+            6.589791,
+            7.024,
+            7.097708,
+            6.701542,
+            6.721667,
+            6.6705,
+            6.758083,
+            6.948959,
+            6.511291,
+            6.561167,
+            6.580916,
+            6.827917,
+            6.726333,
+            6.671958
+          ],
+          "rss_bytes": [
+            3538944,
+            3571712,
+            3571712,
+            3571712,
+            3571712,
+            3571712,
+            3571712,
+            3571712,
+            3555328,
+            3571712,
+            3571712,
+            3571712,
+            3538944,
+            3538944,
+            3571712,
+            3571712,
+            3571712,
+            3571712,
+            3571712,
+            3555328
+          ],
+          "ms_median_p95_sample_sd": [
+            6.6816665,
+            7.024,
+            0.16473009269120395
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3571712.0,
+            3571712,
+            12352.50438021205
+          ]
+        }
+      }
+    },
+    "methods2000": {
+      "summary": {
+        "discovered_files": 1,
+        "checked_files": 1,
+        "failed_files": 0,
+        "violation_count": 0,
+        "error_count": 0
+      },
+      "code": 0,
+      "json_sha256": "36603e1e0cbd302da3a979a397655806645e457c215cec0e7a449b2564407782",
+      "text_sha256": "817f42d2aee199f0e3be7a84cf9b6c9f5db67b4f6b6d7c3b0e8a801848fc36a4",
+      "samples": {
+        "production": {
+          "ms": [
+            9.029,
+            8.86725,
+            8.994917,
+            8.925583,
+            9.049625,
+            8.964833,
+            9.098625,
+            8.88575,
+            9.067041,
+            8.774833,
+            8.958291,
+            8.9605,
+            8.924459,
+            8.949,
+            8.967916,
+            8.782125,
+            9.053417,
+            8.809,
+            8.844708,
+            8.766208
+          ],
+          "rss_bytes": [
+            4849664,
+            4866048,
+            4866048,
+            4849664,
+            4849664,
+            4866048,
+            4866048,
+            4866048,
+            4866048,
+            4866048,
+            4866048,
+            4866048,
+            4849664,
+            4833280,
+            4866048,
+            4833280,
+            4816896,
+            4866048,
+            4866048,
+            4816896
+          ],
+          "ms_median_p95_sample_sd": [
+            8.9536455,
+            9.067041,
+            0.10153570419962206
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            4866048.0,
+            4866048,
+            16893.468390880666
+          ]
+        },
+        "candidate": {
+          "ms": [
+            9.253125,
+            9.012,
+            8.874583,
+            9.095208,
+            9.062042,
+            9.099667,
+            9.060584,
+            9.049084,
+            9.927334,
+            9.054875,
+            9.08175,
+            8.93525,
+            8.937792,
+            8.93625,
+            8.941667,
+            8.986834,
+            8.994916,
+            8.952167,
+            8.898,
+            8.912709
+          ],
+          "rss_bytes": [
+            4849664,
+            4849664,
+            4849664,
+            4849664,
+            4833280,
+            4833280,
+            4849664,
+            4849664,
+            4833280,
+            4849664,
+            4849664,
+            4849664,
+            4849664,
+            4833280,
+            4849664,
+            4833280,
+            4833280,
+            4849664,
+            4849664,
+            4849664
+          ],
+          "ms_median_p95_sample_sd": [
+            9.003458,
+            9.253125,
+            0.22451761014398366
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            4849664.0,
+            4849664,
+            7703.139876562981
+          ]
+        }
+      }
+    },
+    "nested": {
+      "summary": {
+        "discovered_files": 100,
+        "checked_files": 100,
+        "failed_files": 0,
+        "violation_count": 100,
+        "error_count": 0
+      },
+      "code": 1,
+      "json_sha256": "cdde89d2a15a34014e04635964e8f5e27c6bb0c919485377af4dc3ccc434c004",
+      "text_sha256": "a148aa17d0b1d9f8857bbb287eac514dd43ba493a9ea80a16749eafdcb1ec18a",
+      "samples": {
+        "production": {
+          "ms": [
+            10.645,
+            10.551959,
+            10.701458,
+            12.451875,
+            10.877375,
+            10.882166,
+            10.791541,
+            10.778292,
+            10.927042,
+            10.731042,
+            10.866792,
+            10.827667,
+            10.7755,
+            10.589708,
+            11.202583,
+            11.133459,
+            10.959792,
+            10.671584,
+            10.854459,
+            10.868
+          ],
+          "rss_bytes": [
+            3571712,
+            3571712,
+            3571712,
+            3588096,
+            3588096,
+            3588096,
+            3571712,
+            3588096,
+            3571712,
+            3588096,
+            3604480,
+            3571712,
+            3555328,
+            3571712,
+            3555328,
+            3604480,
+            3588096,
+            3588096,
+            3555328,
+            3555328
+          ],
+          "ms_median_p95_sample_sd": [
+            10.841063,
+            11.202583,
+            0.3982341547110588
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3571712.0,
+            3604480,
+            15291.220041510576
+          ]
+        },
+        "candidate": {
+          "ms": [
+            10.569958,
+            10.849042,
+            10.589459,
+            12.231083,
+            11.138917,
+            11.01125,
+            10.786583,
+            10.890084,
+            10.713291,
+            10.710875,
+            10.805125,
+            10.935792,
+            10.692834,
+            10.937625,
+            11.496792,
+            11.251125,
+            10.796083,
+            10.810833,
+            11.772292,
+            10.908625
+          ],
+          "rss_bytes": [
+            3506176,
+            3522560,
+            3506176,
+            3522560,
+            3489792,
+            3522560,
+            3506176,
+            3489792,
+            3506176,
+            3506176,
+            3506176,
+            3538944,
+            3522560,
+            3538944,
+            3522560,
+            3538944,
+            3506176,
+            3506176,
+            3538944,
+            3489792
+          ],
+          "ms_median_p95_sample_sd": [
+            10.869563,
+            11.772292,
+            0.41463461850879846
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3506176.0,
+            3538944,
+            16384.0
+          ]
+        }
+      }
+    },
+    "dense": {
+      "summary": {
+        "discovered_files": 1,
+        "checked_files": 1,
+        "failed_files": 0,
+        "violation_count": 5000,
+        "error_count": 0
+      },
+      "code": 1,
+      "json_sha256": "8099a1d7abcf46002fec0c890a58c78da148e98550d30d125570a6e7189aac7f",
+      "text_sha256": "fbec5c36b37c94a5ba8e205c48d80306f612e6c97594b8da75404c3a4222ba43",
+      "samples": {
+        "production": {
+          "ms": [
+            16.199625,
+            16.060917,
+            16.010625,
+            16.230333,
+            17.249958,
+            16.729917,
+            16.748625,
+            16.3515,
+            16.29375,
+            16.329667,
+            17.201042,
+            16.856209,
+            16.306792,
+            16.999541,
+            16.374542,
+            16.452125,
+            16.169375,
+            16.191959,
+            16.691583,
+            16.786375
+          ],
+          "rss_bytes": [
+            6864896,
+            6848512,
+            6832128,
+            6864896,
+            6864896,
+            6864896,
+            6848512,
+            6832128,
+            6864896,
+            6864896,
+            6897664,
+            6864896,
+            6848512,
+            6848512,
+            6848512,
+            6864896,
+            6848512,
+            6864896,
+            6848512,
+            6848512
+          ],
+          "ms_median_p95_sample_sd": [
+            16.363021000000003,
+            17.201042,
+            0.37058704004336845
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            6856704.0,
+            6864896,
+            14557.566019807453
+          ]
+        },
+        "candidate": {
+          "ms": [
+            16.191167,
+            16.425625,
+            18.955417,
+            17.263792,
+            18.092584,
+            17.540208,
+            16.697375,
+            16.325833,
+            16.33725,
+            16.402667,
+            16.225166,
+            16.360917,
+            16.491125,
+            18.248708,
+            17.222083,
+            16.39375,
+            16.299916,
+            16.704125,
+            16.281916,
+            16.305875
+          ],
+          "rss_bytes": [
+            6848512,
+            6848512,
+            6848512,
+            6848512,
+            6832128,
+            6832128,
+            6848512,
+            6832128,
+            6848512,
+            6832128,
+            6832128,
+            6832128,
+            6832128,
+            6848512,
+            6848512,
+            6848512,
+            6832128,
+            6848512,
+            6848512,
+            6848512
+          ],
+          "ms_median_p95_sample_sd": [
+            16.414146000000002,
+            18.248708,
+            0.7947507127867185
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            6848512.0,
+            6848512,
+            8235.002920141367
+          ]
+        }
+      }
+    },
+    "padding": {
+      "summary": {
+        "discovered_files": 1,
+        "checked_files": 1,
+        "failed_files": 0,
+        "violation_count": 0,
+        "error_count": 0
+      },
+      "code": 0,
+      "json_sha256": "36603e1e0cbd302da3a979a397655806645e457c215cec0e7a449b2564407782",
+      "text_sha256": "817f42d2aee199f0e3be7a84cf9b6c9f5db67b4f6b6d7c3b0e8a801848fc36a4",
+      "samples": {
+        "production": {
+          "ms": [
+            7.841333,
+            6.538,
+            6.48825,
+            6.5755,
+            6.336333,
+            6.328791,
+            6.303083,
+            6.193208,
+            6.237375,
+            6.279875,
+            7.111375,
+            6.158875,
+            6.3565,
+            6.170625,
+            6.453416,
+            6.298583,
+            6.273792,
+            6.397791,
+            6.626958,
+            6.437959
+          ],
+          "rss_bytes": [
+            3866624,
+            3850240,
+            3833856,
+            3833856,
+            3833856,
+            3850240,
+            3850240,
+            3866624,
+            3833856,
+            3833856,
+            3850240,
+            3850240,
+            3850240,
+            3833856,
+            3833856,
+            3833856,
+            3833856,
+            3850240,
+            3850240,
+            3833856
+          ],
+          "ms_median_p95_sample_sd": [
+            6.3464165,
+            7.111375,
+            0.386542278468434
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3842048.0,
+            3866624,
+            11150.246664252958
+          ]
+        },
+        "candidate": {
+          "ms": [
+            8.438084,
+            7.317792,
+            6.34725,
+            6.542291,
+            7.382334,
+            6.466167,
+            6.378625,
+            6.434208,
+            6.218709,
+            6.550625,
+            6.280667,
+            6.391166,
+            6.493583,
+            6.322125,
+            6.276417,
+            6.37575,
+            6.252084,
+            6.408583,
+            6.250125,
+            6.319791
+          ],
+          "rss_bytes": [
+            3801088,
+            3801088,
+            3801088,
+            3801088,
+            3817472,
+            3817472,
+            3801088,
+            3801088,
+            3801088,
+            3801088,
+            3801088,
+            3817472,
+            3817472,
+            3801088,
+            3817472,
+            3817472,
+            3817472,
+            3801088,
+            3817472,
+            3817472
+          ],
+          "ms_median_p95_sample_sd": [
+            6.384895500000001,
+            7.382334,
+            0.5403542865112811
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            3801088.0,
+            3817472,
+            8362.684998189718
+          ]
+        }
+      }
+    },
+    "faststream-common": {
+      "summary": {
+        "discovered_files": 2026,
+        "checked_files": 2026,
+        "failed_files": 0,
+        "violation_count": 406,
+        "error_count": 0
+      },
+      "code": 1,
+      "json_sha256": "2427efbcfcf83d8a49e494e6bbbc0506806f218aab617ba7ccd2c3f8f88f1517",
+      "text_sha256": "6d735fa6810d080e48b47fa180be46ed7168f845f5a0eda2ecf98be5fc54a6b9",
+      "samples": {
+        "production": {
+          "ms": [
+            214.10575,
+            216.949458,
+            218.110334,
+            214.501875,
+            216.562834,
+            214.7705,
+            215.71775,
+            220.223958,
+            221.272667,
+            216.626625,
+            214.827875,
+            219.671917,
+            214.98225,
+            214.518167,
+            230.710917,
+            228.19275,
+            216.129166,
+            216.42025,
+            216.22675,
+            216.270208
+          ],
+          "rss_bytes": [
+            4915200,
+            4997120,
+            5013504,
+            4964352,
+            5013504,
+            4997120,
+            4980736,
+            4997120,
+            4997120,
+            4898816,
+            4964352,
+            4980736,
+            4980736,
+            4931584,
+            5029888,
+            5013504,
+            4947968,
+            4964352,
+            4882432,
+            5013504
+          ],
+          "ms_median_p95_sample_sd": [
+            216.34522900000002,
+            228.19275,
+            4.442196223880413
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            4980736.0,
+            5013504,
+            40968.62225038495
+          ]
+        },
+        "candidate": {
+          "ms": [
+            219.820666,
+            224.428833,
+            218.234333,
+            218.391916,
+            216.5325,
+            218.213292,
+            216.058959,
+            219.234333,
+            216.005458,
+            219.896375,
+            215.193916,
+            220.62525,
+            216.824458,
+            220.698792,
+            229.863334,
+            227.950334,
+            222.590417,
+            216.588375,
+            219.606708,
+            218.595666
+          ],
+          "rss_bytes": [
+            4898816,
+            4931584,
+            4882432,
+            4898816,
+            4915200,
+            4931584,
+            4898816,
+            4931584,
+            4898816,
+            4997120,
+            4947968,
+            4964352,
+            4898816,
+            4898816,
+            5062656,
+            4947968,
+            5013504,
+            4964352,
+            4964352,
+            4882432
+          ],
+          "ms_median_p95_sample_sd": [
+            218.9149995,
+            227.950334,
+            3.883861151979682
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            4931584.0,
+            5013504,
+            47574.51775411751
+          ]
+        }
+      }
+    },
+    "shortener_url_api": {
+      "summary": {
+        "discovered_files": 145,
+        "checked_files": 145,
+        "failed_files": 0,
+        "violation_count": 17,
+        "error_count": 0
+      },
+      "code": 1,
+      "json_sha256": "fc7215dac308e0c6db2f4c7a3551cf032a0458d6a01d5576d88da968b55d082d",
+      "text_sha256": "547521aaf66d2dde5cd3cad3ec98202c0915d6d3968a15312735b5b6b269ca2b",
+      "samples": {
+        "production": {
+          "ms": [
+            21.520333,
+            21.360333,
+            23.138709,
+            22.015583,
+            23.568708,
+            21.914125,
+            22.702,
+            21.678583,
+            21.433125,
+            23.144083,
+            21.298584,
+            21.044208,
+            21.310833,
+            20.940167,
+            21.380542,
+            21.264084,
+            21.1845,
+            21.227125,
+            21.456791,
+            21.238209
+          ],
+          "rss_bytes": [
+            4751360,
+            4816896,
+            4718592,
+            4800512,
+            4784128,
+            4702208,
+            4784128,
+            4718592,
+            4767744,
+            4751360,
+            4718592,
+            4734976,
+            4800512,
+            4734976,
+            4767744,
+            4734976,
+            4816896,
+            4751360,
+            4767744,
+            4734976
+          ],
+          "ms_median_p95_sample_sd": [
+            21.406833499999998,
+            23.144083,
+            0.7731093218131623
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            4751360.0,
+            4816896,
+            34202.535883823155
+          ]
+        },
+        "candidate": {
+          "ms": [
+            21.345875,
+            21.437416,
+            21.727208,
+            27.209166,
+            23.81475,
+            21.804583,
+            21.349708,
+            22.044875,
+            21.502333,
+            22.010125,
+            21.265917,
+            21.585667,
+            21.379625,
+            21.661292,
+            21.551708,
+            21.35775,
+            21.586125,
+            21.563417,
+            21.588375,
+            21.370667
+          ],
+          "rss_bytes": [
+            4849664,
+            4669440,
+            4718592,
+            4734976,
+            4915200,
+            4882432,
+            4849664,
+            4734976,
+            4751360,
+            4767744,
+            4702208,
+            4734976,
+            4685824,
+            4849664,
+            4718592,
+            4734976,
+            4849664,
+            4767744,
+            4816896,
+            4734976
+          ],
+          "ms_median_p95_sample_sd": [
+            21.574542,
+            23.81475,
+            1.3509021031891362
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            4743168.0,
+            4882432,
+            70575.42438405506
+          ]
+        }
+      }
+    },
+    "layer-arch": {
+      "summary": {
+        "discovered_files": 27,
+        "checked_files": 27,
+        "failed_files": 0,
+        "violation_count": 8,
+        "error_count": 0
+      },
+      "code": 1,
+      "json_sha256": "a4aed9dfc95b687c95c37d28b63c031ec052d7a6b4935e8043595a76b23bfbb3",
+      "text_sha256": "48761cadf63415853528099a3a50282683ccfa574866a8a7dcb33a7d76c65f0f",
+      "samples": {
+        "production": {
+          "ms": [
+            9.881167,
+            9.626209,
+            9.669208,
+            9.601792,
+            10.095625,
+            9.759209,
+            9.871334,
+            10.972458,
+            10.768625,
+            9.772042,
+            9.621,
+            9.562417,
+            9.636875,
+            9.5455,
+            9.989334,
+            9.8545,
+            9.710375,
+            9.596334,
+            11.431333,
+            11.182375
+          ],
+          "rss_bytes": [
+            5488640,
+            5488640,
+            5505024,
+            5455872,
+            5488640,
+            5521408,
+            5521408,
+            5488640,
+            5488640,
+            5390336,
+            5406720,
+            5455872,
+            5488640,
+            5537792,
+            5521408,
+            5390336,
+            5439488,
+            5505024,
+            5455872,
+            5488640
+          ],
+          "ms_median_p95_sample_sd": [
+            9.7656255,
+            11.182375,
+            0.5840527097306598
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            5488640.0,
+            5521408,
+            42815.08613610517
+          ]
+        },
+        "candidate": {
+          "ms": [
+            9.768584,
+            9.828,
+            9.884792,
+            9.652917,
+            10.25275,
+            9.744833,
+            9.729833,
+            12.650584,
+            11.419917,
+            9.898667,
+            9.807,
+            9.643125,
+            10.249125,
+            9.937334,
+            9.708666,
+            9.785958,
+            9.762834,
+            10.986834,
+            13.044167,
+            11.248334
+          ],
+          "rss_bytes": [
+            5472256,
+            5423104,
+            5406720,
+            5472256,
+            5439488,
+            5406720,
+            5406720,
+            5455872,
+            5472256,
+            5423104,
+            5390336,
+            5406720,
+            5423104,
+            5423104,
+            5505024,
+            5505024,
+            5472256,
+            5406720,
+            5455872,
+            5423104
+          ],
+          "ms_median_p95_sample_sd": [
+            9.856396,
+            12.650584,
+            1.006154153099242
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            5423104.0,
+            5505024,
+            34449.488808368325
+          ]
+        }
+      }
+    },
+    "payment-common": {
+      "summary": {
+        "discovered_files": 140,
+        "checked_files": 140,
+        "failed_files": 0,
+        "violation_count": 4,
+        "error_count": 0
+      },
+      "code": 1,
+      "json_sha256": "997ede945e6d6b6d4a29d195be3e86df6fa8ff1fef8aea895242509fdf06389e",
+      "text_sha256": "bd3d07b96a7e477be6a9d0cc2499cbfad3671af841df99fd525e24de0ddf4723",
+      "samples": {
+        "production": {
+          "ms": [
+            19.245167,
+            18.938375,
+            19.7665,
+            19.122458,
+            19.585959,
+            19.195416,
+            19.318708,
+            19.571375,
+            19.1835,
+            19.08925,
+            19.222833,
+            18.957792,
+            19.143416,
+            19.542166,
+            23.354791,
+            21.861791,
+            21.347584,
+            20.163875,
+            19.846833,
+            19.711625
+          ],
+          "rss_bytes": [
+            4997120,
+            4997120,
+            5013504,
+            5046272,
+            5046272,
+            5046272,
+            5013504,
+            4964352,
+            5013504,
+            4964352,
+            5029888,
+            5046272,
+            5062656,
+            5079040,
+            5013504,
+            5013504,
+            5079040,
+            5046272,
+            5029888,
+            4997120
+          ],
+          "ms_median_p95_sample_sd": [
+            19.430437,
+            21.861791,
+            1.125176830466548
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            5021696.0,
+            5079040,
+            32377.632658819788
+          ]
+        },
+        "candidate": {
+          "ms": [
+            20.674,
+            19.976,
+            19.539292,
+            19.303,
+            19.283541,
+            19.572292,
+            19.231209,
+            19.330542,
+            19.091708,
+            19.298875,
+            19.181959,
+            19.399791,
+            19.113792,
+            27.001,
+            22.9595,
+            22.887,
+            21.940542,
+            20.306208,
+            20.1615,
+            19.420791
+          ],
+          "rss_bytes": [
+            4931584,
+            4931584,
+            5046272,
+            5079040,
+            4915200,
+            5046272,
+            5062656,
+            5013504,
+            5095424,
+            5095424,
+            5095424,
+            4947968,
+            5046272,
+            5029888,
+            4980736,
+            5177344,
+            5062656,
+            4931584,
+            5062656,
+            5111808
+          ],
+          "ms_median_p95_sample_sd": [
+            19.4800415,
+            22.9595,
+            1.9655560133912264
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            5046272.0,
+            5111808,
+            72222.74403217343
+          ]
+        }
+      }
+    }
+  },
+  "new_files": {
+    "previously-rejected": {
+      "summary": {
+        "discovered_files": 24,
+        "checked_files": 24,
+        "failed_files": 0,
+        "violation_count": 45,
+        "error_count": 0
+      },
+      "code": 1,
+      "json_sha256": "8a97eb2e59d9941fe584703065df3c8ba396fdfd67a641d1ebc8c1c52f225506",
+      "text_sha256": "ac12ee89c44509d9d038fb9440270f0aafcab3d9621f6bed7b1538cf2931247d",
+      "samples": {
+        "candidate": {
+          "ms": [
+            14.871125,
+            13.884167,
+            13.515459,
+            13.317084,
+            13.498125,
+            13.444333,
+            13.505291,
+            13.569667,
+            13.69475,
+            13.540709,
+            13.474791,
+            14.025958,
+            14.424667,
+            14.75225,
+            17.554959,
+            15.847375,
+            14.081084,
+            14.324333,
+            13.709583,
+            14.078375
+          ],
+          "rss_bytes": [
+            5029888,
+            5029888,
+            5095424,
+            5128192,
+            5062656,
+            5111808,
+            5095424,
+            5079040,
+            5193728,
+            5079040,
+            5095424,
+            5193728,
+            5062656,
+            5275648,
+            5177344,
+            5177344,
+            5095424,
+            5062656,
+            5079040,
+            5079040
+          ],
+          "ms_median_p95_sample_sd": [
+            13.796875,
+            15.847375,
+            1.014597849467923
+          ],
+          "rss_bytes_median_p95_sample_sd": [
+            5095424.0,
+            5193728,
+            62873.40689152583
+          ]
+        }
+      }
+    }
+  },
+  "acceptance": {
+    "pysculpt_m2_acceptance": 0,
+    "m2_edges": 0,
+    "m3_config": 0,
+    "m3_independent": 0,
+    "m3_completion": 0,
+    "m4_regression": 0,
+    "m4_pyproject": 0,
+    "m3_realworld": 0,
+    "m3_realworld_exclusion": 0,
+    "m4_realworld": 0,
+    "faststream-clean-text": {
+      "sha256": "32262b43c75e8cd4a609b71836c4bab64077eab8364d731aaf120fa0f563a1c0",
+      "code": 1
+    },
+    "faststream-clean-json": {
+      "sha256": "67ed838bcd61a573832046ac32de0a70ab7297bcff9eef603d1a5a26725d6576",
+      "code": 1
+    },
+    "payment-processing-text": {
+      "sha256": "6199a717aefcc8743b69adda7608e4d26408491a2b8eca6732f08e70074e0b24",
+      "code": 1
+    },
+    "payment-processing-json": {
+      "sha256": "e071404c9d3855012c18627affaaacacc7f823db0b8a9d5c7d58e7372e1f3bca",
+      "code": 1
+    },
+    "shortener_url_api-text": {
+      "sha256": "547521aaf66d2dde5cd3cad3ec98202c0915d6d3968a15312735b5b6b269ca2b",
+      "code": 1
+    },
+    "shortener_url_api-json": {
+      "sha256": "fc7215dac308e0c6db2f4c7a3551cf032a0458d6a01d5576d88da968b55d082d",
+      "code": 1
+    },
+    "layer-arch-text": {
+      "sha256": "48761cadf63415853528099a3a50282683ccfa574866a8a7dcb33a7d76c65f0f",
+      "code": 1
+    },
+    "layer-arch-json": {
+      "sha256": "a4aed9dfc95b687c95c37d28b63c031ec052d7a6b4935e8043595a76b23bfbb3",
+      "code": 1
+    },
+    "manifest_ok": 24,
+    "SIGKILL": {
+      "kind": "file",
+      "path": "f00000.py",
+      "message": "Parser worker failed (memory budget: 512 MiB): No parser response",
+      "range": null,
+      "line": null,
+      "column": null
+    },
+    "SIGSTOP": {
+      "kind": "file",
+      "path": "f00000.py",
+      "message": "Parser worker exceeded the 5 second deadline",
+      "range": null,
+      "line": null,
+      "column": null
+    },
+    "partial": {
+      "summary": {
+        "discovered_files": 14,
+        "checked_files": 12,
+        "failed_files": 2,
+        "violation_count": 120801,
+        "error_count": 1
+      },
+      "bytes": 47641278,
+      "sha256": "87e4822a11008ce5e79a255fd784849611af4de5b67b5e7d0845fc62c917599b"
+    },
+    "short_syntax_equal": 8
+  },
+  "final_release": {
+    "final_repeated": {
+      "discovered_files": 129,
+      "checked_files": 129,
+      "failed_files": 0,
+      "violation_count": 0,
+      "error_count": 0
+    },
+    "65535": "Syntax",
+    "65536": "Syntax",
+    "65537": "Limit"
+  },
+  "faststream_absolute": {
+    "revision": "7489680b7c048fb80cd393bc3cdee6add677f0f9",
+    "scope": "<historical absolute FastStream checkout>",
+    "summary": {
+      "discovered_files": 2049,
+      "checked_files": 2049,
+      "failed_files": 0,
+      "violation_count": 451,
+      "error_count": 0
+    },
+    "rules": {
+      "PSC001": 353,
+      "PSC002": 98
+    },
+    "text_sha256": "f8e560ad205d9d1a373d00c2bcf73562357c1e42f16e277c9b21e06bf7edf2dc",
+    "equivalence": "PASS",
+    "source_preservation": "PASS"
+  },
+  "limited_direct": [
+    "65535 true",
+    "65536 true",
+    "65537 false",
+    "AS Rlimit { current: Some(501051834368), maximum: Some(501051834368) }, reservation: Cannot allocate memory (os error 12)"
+  ]
+}

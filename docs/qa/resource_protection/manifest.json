@@ -1,0 +1,697 @@
+[
+  {
+    "depth": 9,
+    "first": [
+      4785,
+      2,
+      257
+    ],
+    "path": "faststream/_internal/fastapi/router.py",
+    "tokens": 263,
+    "corpus": "faststream-clean",
+    "line": 134,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "**connection_kwars: Any,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Name"
+    ],
+    "sha256": "e067c2a28d9fcfbf4b265816e7c00209d00dcff4164cc25d50699acf146ce74f",
+    "bytes": 19251
+  },
+  {
+    "depth": 6,
+    "first": [
+      3872,
+      2,
+      257
+    ],
+    "path": "faststream/confluent/broker/broker.py",
+    "tokens": 368,
+    "corpus": "faststream-clean",
+    "line": 113,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "specification_url: str | Iterable[str] | None = None,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Constant",
+      "BinOp",
+      "Name",
+      "Subscript"
+    ],
+    "sha256": "e28f47c89d6034d38f07ab0cea6f9d260aa78d7ce99522660da3d82eb00e7987",
+    "bytes": 21913
+  },
+  {
+    "depth": 7,
+    "first": [
+      2858,
+      2,
+      257
+    ],
+    "path": "faststream/confluent/broker/registrator.py",
+    "tokens": 307,
+    "corpus": "faststream-clean",
+    "line": 83,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "max_workers: None = None,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Constant"
+    ],
+    "sha256": "dee94c501d9299c17e85f24799d8558f66bfcccf012502381ebe2f2220bafff7",
+    "bytes": 27629
+  },
+  {
+    "depth": 5,
+    "first": [
+      5237,
+      2,
+      257
+    ],
+    "path": "faststream/confluent/broker/router.py",
+    "tokens": 327,
+    "corpus": "faststream-clean",
+    "line": 131,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "parser: Optional[\"CustomCallable\"] = None,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Constant",
+      "Subscript",
+      "Name"
+    ],
+    "sha256": "cf7d98ac30e9c378b6e62086a6d01ac49e7f327c879c2a78e4be70be6a6ebbe4",
+    "bytes": 18309
+  },
+  {
+    "depth": 5,
+    "first": [
+      3562,
+      2,
+      257
+    ],
+    "path": "faststream/confluent/fastapi/fastapi.py",
+    "tokens": 511,
+    "corpus": "faststream-clean",
+    "line": 105,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "description: str | None = None,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Constant",
+      "BinOp",
+      "Name"
+    ],
+    "sha256": "1e2b5a3a82548dac0e78faac21ac70ca950df29d237325e880a2fa4976eebc43",
+    "bytes": 50848
+  },
+  {
+    "depth": 5,
+    "first": [
+      5316,
+      2,
+      257
+    ],
+    "path": "faststream/confluent/helpers/config.py",
+    "tokens": 746,
+    "corpus": "faststream-clean",
+    "line": 191,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "\"background_event_cb\": Callable[..., Any],",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "Assign",
+      "Call",
+      "Dict",
+      "Constant",
+      "Subscript",
+      "Name",
+      "Tuple"
+    ],
+    "sha256": "fc2c1a87e18e3297a74624bb6dcb2a94c6e9fa9f99fd70e690c60a06c7e2cde4",
+    "bytes": 13491
+  },
+  {
+    "depth": 6,
+    "first": [
+      11741,
+      2,
+      257
+    ],
+    "path": "faststream/kafka/broker/broker.py",
+    "tokens": 445,
+    "corpus": "faststream-clean",
+    "line": 236,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "ack_policy: AckPolicy = EMPTY,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Name"
+    ],
+    "sha256": "c9fdeef6ea94eccf56d24a108b82ee7533bdeafd33e3d0e85fba6caa1afcd2f4",
+    "bytes": 38134
+  },
+  {
+    "depth": 7,
+    "first": [
+      3207,
+      2,
+      257
+    ],
+    "path": "faststream/kafka/broker/registrator.py",
+    "tokens": 355,
+    "corpus": "faststream-clean",
+    "line": 89,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "partitions: Collection[\"TopicPartition\"] = (),",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Tuple",
+      "Subscript",
+      "Name",
+      "Constant"
+    ],
+    "sha256": "821d072a2c8cac5195c7f9e74b24e48d04cbac867f0a19eaf0208a570269b74b",
+    "bytes": 35098
+  },
+  {
+    "depth": 5,
+    "first": [
+      5596,
+      2,
+      257
+    ],
+    "path": "faststream/kafka/broker/router.py",
+    "tokens": 375,
+    "corpus": "faststream-clean",
+    "line": 144,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "max_records: int | None = None,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Constant",
+      "BinOp",
+      "Name"
+    ],
+    "sha256": "8685c72d6047fe18b593808deb10938b5bf820d2e8de94561d5795d88ad008a8",
+    "bytes": 22319
+  },
+  {
+    "depth": 5,
+    "first": [
+      4000,
+      2,
+      257
+    ],
+    "path": "faststream/kafka/fastapi/fastapi.py",
+    "tokens": 575,
+    "corpus": "faststream-clean",
+    "line": 109,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "parser: Optional[\"CustomCallable\"] = None,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Constant",
+      "Subscript",
+      "Name"
+    ],
+    "sha256": "aa52ff8cf06a56196d7654ad3b7c1d2f89957a8a3b47307989ddcf7a5a970957",
+    "bytes": 60234
+  },
+  {
+    "depth": 6,
+    "first": [
+      3621,
+      2,
+      257
+    ],
+    "path": "faststream/mqtt/broker/broker.py",
+    "tokens": 358,
+    "corpus": "faststream-clean",
+    "line": 93,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "protocol: str | None = None,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Constant",
+      "BinOp",
+      "Name"
+    ],
+    "sha256": "488a37ad7df9e03ad88def2e270cd8f3a120d52dd090eac80a5b3f236880617f",
+    "bytes": 12006
+  },
+  {
+    "depth": 5,
+    "first": [
+      3333,
+      2,
+      257
+    ],
+    "path": "faststream/mqtt/fastapi/fastapi.py",
+    "tokens": 517,
+    "corpus": "faststream-clean",
+    "line": 85,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "description: str | None = None,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Constant",
+      "BinOp",
+      "Name"
+    ],
+    "sha256": "1e328aa3a4caaa22551fe4bcb9fdabc5d076e16545f344bf456fdc9aecbdf86e",
+    "bytes": 12275
+  },
+  {
+    "depth": 7,
+    "first": [
+      14503,
+      2,
+      257
+    ],
+    "path": "faststream/nats/broker/broker.py",
+    "tokens": 537,
+    "corpus": "faststream-clean",
+    "line": 407,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "] = EMPTY,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Name",
+      "Subscript"
+    ],
+    "sha256": "da9ce23dae8820be66ae357a0075a98f47a9385da2e97f75789f2deb4806bfe2",
+    "bytes": 37837
+  },
+  {
+    "depth": 5,
+    "first": [
+      4614,
+      3,
+      257
+    ],
+    "path": "faststream/nats/broker/router.py",
+    "tokens": 265,
+    "corpus": "faststream-clean",
+    "line": 131,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 3,
+    "first_tokens": 257,
+    "excerpt": "codec: Optional[\"CodecProto\"] = None,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Constant",
+      "Subscript",
+      "Name"
+    ],
+    "sha256": "3d2453a51bd3be09dfb78ff98bd61786e30ae4da570e58c001d09df774259f31",
+    "bytes": 11396
+  },
+  {
+    "depth": 5,
+    "first": [
+      4702,
+      2,
+      257
+    ],
+    "path": "faststream/nats/fastapi/fastapi.py",
+    "tokens": 574,
+    "corpus": "faststream-clean",
+    "line": 133,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "parser: Optional[\"CustomCallable\"] = None,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Constant",
+      "Subscript",
+      "Name"
+    ],
+    "sha256": "d912d3fdf33715548627debf42a4140a90ca65d607fda6ce86077536c757ede1",
+    "bytes": 49673
+  },
+  {
+    "depth": 6,
+    "first": [
+      4488,
+      3,
+      257
+    ],
+    "path": "faststream/rabbit/broker/broker.py",
+    "tokens": 312,
+    "corpus": "faststream-clean",
+    "line": 127,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 3,
+    "first_tokens": 257,
+    "excerpt": "logger: Optional[\"LoggerProto\"] = EMPTY,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Name",
+      "Subscript",
+      "Constant"
+    ],
+    "sha256": "ee1bfe4d66f176b7858e525a0229698458ba3b2860d809c4194f6e4cc183914a",
+    "bytes": 21659
+  },
+  {
+    "depth": 5,
+    "first": [
+      3389,
+      4,
+      257
+    ],
+    "path": "faststream/rabbit/fastapi/fastapi.py",
+    "tokens": 439,
+    "corpus": "faststream-clean",
+    "line": 91,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 4,
+    "first_tokens": 257,
+    "excerpt": "tags: list[Union[str, \"Enum\"]] | None = None,",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Constant",
+      "BinOp",
+      "Subscript",
+      "Name",
+      "Tuple"
+    ],
+    "sha256": "6d9a940185bef11273831d1d6d90415a7e9678f7f8117e03040a011ce3c397c6",
+    "bytes": 18098
+  },
+  {
+    "depth": 6,
+    "first": [
+      5916,
+      5,
+      257
+    ],
+    "path": "faststream/redis/broker/broker.py",
+    "tokens": 280,
+    "corpus": "faststream-clean",
+    "line": 148,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 5,
+    "first_tokens": 257,
+    "excerpt": "protocol_version=kwargs.get(\"protocol_version\", \"custom\"),",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "Expr",
+      "Call",
+      "keyword",
+      "Attribute",
+      "Constant",
+      "Name"
+    ],
+    "sha256": "1eeea5830b02b52d20154407d17dc487dc6b6095a26da30fbe7ee2750d728a21",
+    "bytes": 14007
+  },
+  {
+    "depth": 5,
+    "first": [
+      4012,
+      2,
+      257
+    ],
+    "path": "faststream/redis/fastapi/fastapi.py",
+    "tokens": 498,
+    "corpus": "faststream-clean",
+    "line": 114,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "specification_tags: Iterable[Union[\"Tag\", \"TagDict\"]] = (),",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "ClassDef",
+      "FunctionDef",
+      "arg",
+      "Tuple",
+      "Subscript",
+      "Name",
+      "Constant"
+    ],
+    "sha256": "2ec5dba00603e9b9279c3d178d4fb6d847a63c57591e6c99e0e2422dedd67ced",
+    "bytes": 31872
+  },
+  {
+    "depth": 8,
+    "first": [
+      2007,
+      1,
+      257
+    ],
+    "path": "tests/brokers/base/publish.py",
+    "tokens": 284,
+    "corpus": "faststream-clean",
+    "line": 103,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 1,
+    "first_tokens": 257,
+    "excerpt": "),",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "Assign",
+      "Tuple",
+      "Call"
+    ],
+    "sha256": "1a593170ca22acbcf7910b8ea22b8b6ff0c8ff38d16101a3dc5586fa5703377e",
+    "bytes": 19002
+  },
+  {
+    "depth": 7,
+    "first": [
+      4392,
+      4,
+      257
+    ],
+    "path": "tests/brokers/base/publish_command.py",
+    "tokens": 400,
+    "corpus": "faststream-clean",
+    "line": 146,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 4,
+    "first_tokens": 257,
+    "excerpt": "((BODY_A, None), (BODY_B, b\"key-B\"), (BODY_B, None)),",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "Assign",
+      "Tuple",
+      "Call",
+      "Name",
+      "Constant"
+    ],
+    "sha256": "e3b98a3d4b6a8f63746f0511e561e49780b66334bb92e9f57774c9a9478af6ec",
+    "bytes": 7383
+  },
+  {
+    "depth": 4,
+    "first": [
+      1560,
+      4,
+      257
+    ],
+    "path": "tests/brokers/nats/test_overlapping_subjects.py",
+    "tokens": 338,
+    "corpus": "faststream-clean",
+    "line": 59,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 4,
+    "first_tokens": 257,
+    "excerpt": "SubjectsCollection([\"a.b\", \"a.*\", \"a.>\"]),",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "Assign",
+      "Dict",
+      "Tuple",
+      "Call",
+      "Name",
+      "List",
+      "Constant"
+    ],
+    "sha256": "0dae4d440058f579e91bd7e100198a482d4f3039eb996ca22ba4b386e71ffa89",
+    "bytes": 2265
+  },
+  {
+    "depth": 7,
+    "first": [
+      8456,
+      2,
+      257
+    ],
+    "path": "tests/brokers/rabbit/test_test_client.py",
+    "tokens": 380,
+    "corpus": "faststream-clean",
+    "line": 238,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 2,
+    "first_tokens": 257,
+    "excerpt": "pytest.param(\"#.test.*.*.*\", \"1.2.test.1.2\", False, id=\"#.test.*.*.* - broken\"),",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "Call",
+      "Tuple",
+      "Attribute",
+      "Constant",
+      "keyword",
+      "Name"
+    ],
+    "sha256": "6a0adfb3db82419a1e69690fc2a4764cdb550c12a48204ddd1d59b5bb4334a84",
+    "bytes": 12744
+  },
+  {
+    "depth": 5,
+    "first": [
+      2626,
+      3,
+      257
+    ],
+    "path": "migrations/versions/20261006_084050_549c0b66af63_create_payments_and_outbox.py",
+    "tokens": 309,
+    "corpus": "payment-processing",
+    "line": 71,
+    "threshold_depth": 32,
+    "threshold_tokens": 256,
+    "first_depth": 3,
+    "first_tokens": 257,
+    "excerpt": "name=op.f(\"ck_payments_amount_range\"),",
+    "cpython_syntax_valid": true,
+    "syntax_stderr": "",
+    "constructs": [
+      "FunctionDef",
+      "Expr",
+      "Call",
+      "keyword",
+      "Attribute",
+      "Constant",
+      "Name"
+    ],
+    "sha256": "7477bee369589febbd51ca49e4f1eab10d901e3b49161780538ebb961779479a",
+    "bytes": 3413
+  }
+]

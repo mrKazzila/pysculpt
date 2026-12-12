@@ -42,6 +42,43 @@ pysculpt --help
 pysculpt --version
 ```
 
+## Shell completion
+
+After installing `pysculpt`, run this once to set up Tab completion for your
+current shell:
+
+```bash
+pysculpt install-completions
+```
+
+The installer detects bash, zsh or fish from `SHELL`. Use `--shell bash`,
+`--shell zsh` or `--shell fish` to select one explicitly. For bash and zsh it
+asks before adding a marked block to `~/.bashrc` or `~/.zshrc`; fish loads its
+completion file automatically. Run `pysculpt install-completions --yes` to
+accept the startup-file change without a prompt. Re-running the command updates
+the completion script without adding another block. Open a new shell afterward.
+
+On Unix, the installer requires the selected user directory and completion
+subdirectories to be owned by the current user with group and other write bits
+cleared. It refuses symbolic links at the startup file or script destination.
+
+For package managers and manual setup, `pysculpt completions <shell>` prints
+the script to stdout. For example, to load it only in the current session:
+
+```bash
+# zsh (after compinit)
+eval "$(pysculpt completions zsh)"
+
+# bash
+source <(pysculpt completions bash)
+
+# fish
+pysculpt completions fish | source
+```
+
+The generated script completes subcommands, options, fixed values such as rule
+IDs, and file paths.
+
 `check` defaults to the current directory and text output. Multiple inputs are
 sorted and deduplicated. `rules`, `explain`, standalone `init` and both stdout
 modes work beside malformed project configuration. `init` never overwrites an
@@ -108,7 +145,8 @@ Configuration discovery starts at the working directory and walks to the root,
 using the nearest applicable file. Within a directory, pysculpt.toml wins over
 pyproject.toml. Valid pyprojects without `tool.pysculpt` are skipped; malformed
 candidates stop the check. One configuration applies to every input. An explicit
-`--config FILE` bypasses discovery; files are never merged.
+`--config FILE` bypasses discovery; files are never merged. Configuration files
+are limited to 1 MiB.
 
 ```bash
 pysculpt check . --config pysculpt.toml
@@ -144,6 +182,32 @@ compilation, type checking or semantic validation. Only UTF-8 input is accepted,
 with an optional BOM and LF, CRLF or CR line endings; unsupported encoding cookies
 and invalid UTF-8 are errors. `.pyi` files are outside discovery.
 
+Both the CLI and the library's `analyze` apply fixed limits before building the AST.
+
+| Per-file resource | Inclusive maximum |
+|---|---:|
+| Source bytes | 8 MiB |
+| Combined indentation and delimiter depth, including interpolated strings | 32 levels |
+| Expression complexity, including physical line continuations | 256 cost units |
+| Significant tokens across the whole file | 65,536 |
+
+Wide, shallow lists, tuples, dictionaries, function signatures and calls are
+supported within these limits. Each element and separator still consumes the
+file's token budget. Comments, line breaks, indentation tokens and EOF are free.
+A syntactically valid file can exceed a limit. The CLI reports a processing
+error for that path, continues with later files while the run budget permits,
+and exits with code 2 even if it also found structural violations.
+
+The CLI reuses one isolated parser process for up to 128 requests. Each exchange
+has a five-second deadline and the worker has a 512 MiB memory budget (total
+address space on Linux, additional address space on macOS, committed memory
+on Windows). A timeout or worker failure causes the next file to use a fresh
+worker. Discovery and checking share a 300-second deadline. Discovery allows
+up to 10,000 entries and retained diagnostics have a 32 MiB budget. The maximum
+worker response is 256 MiB. Direct library calls run Ruff in the caller's
+process and return `ProcessingError::Limit` for preflight limits. Callers that
+need time and memory isolation must provide it themselves.
+
 Only direct module/class declarations are ranked. Direct nested classes are
 checked recursively; function and conditional bodies are opaque. Dynamic
 factories and unresolved inheritance are not inferred from names.
@@ -154,5 +218,5 @@ platform compatibility. See [release preparation](docs/RELEASING.md).
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [architecture](docs/ARCHITECTURE.md) and
+See [contributing](CONTRIBUTING.md), [QA tools and benchmarks](docs/qa/README.md), [architecture](docs/ARCHITECTURE.md) and
 [roadmap](docs/ROADMAP.md). Licensed under the [MIT License](LICENSE).

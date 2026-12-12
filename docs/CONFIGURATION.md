@@ -25,6 +25,7 @@ The file must already exist in the current working directory. No ancestor file
 is searched or modified, and no new pyproject is created. The command refuses:
 
 - Invalid TOML, invalid UTF-8, a non-regular file or symbolic link.
+- Existing or updated content exceeding 1 MiB.
 - Any existing tool.pysculpt value, including empty tables, nested tables,
   dotted keys, inline tables and non-table values.
 - Namespace conflicts, such as a scalar/array `tool` or a closed inline `tool`
@@ -56,6 +57,7 @@ relationships, arbitrary Unix extended attributes or original modification times
 
 ### Concurrent writers and failures
 
+On Unix, initialization also locks the project directory across replacement to serialize cooperating initializers.
 The command holds a nonblocking file lock and rechecks file identity, bytes,
 size, modification time and supported permissions immediately before replacement.
 It also rechecks absence of a local standalone file. Detected changes or lock
@@ -75,6 +77,10 @@ handling and Windows replacement must be confirmed by their native CI jobs.
 Each invocation uses one file for all input paths. Starting at the working directory, pysculpt checks each directory up to the filesystem root. In each directory it prefers `pysculpt.toml`, then looks for `[tool.pysculpt]` in `pyproject.toml`. A valid `pyproject.toml` without that namespace is skipped. A malformed or unreadable candidate stops the check, including a malformed `pyproject.toml` with unrelated content. Other namespaces in a valid `pyproject.toml` are ignored. If no file applies, both orders and rules use their built-in defaults.
 
 Use `--config FILE` to bypass discovery. Relative paths start at the working directory. A file named `pyproject.toml` must contain `tool.pysculpt`. Other `.toml` files use the standalone layout. A missing, unreadable, unsupported or invalid explicit file ends the check with exit 2. Invalid settings in a discovered file also end the check with exit 2. In text mode errors go to stderr and identify the file; JSON mode includes them in the errors array.
+
+The CLI reads at most 1 MiB of configuration content plus one byte to detect
+oversized files. The size limit also applies to a pyproject checked during
+discovery before the CLI determines whether it contains `tool.pysculpt`.
 
 The following `pyproject.toml` moves public functions before regular classes and puts factory methods immediately after initializers.
 
@@ -129,3 +135,14 @@ Matching directories are pruned, including when a directory is passed below a ma
 - Recursive walks skip symbolic links. An explicit file link is accepted when both the link and its resolved regular target have a `.py` extension. Diagnostics use the resolved target. An explicit directory link or broken link is an input error.
 - Overlapping inputs are deduplicated by canonical path. On Unix and Windows, physical file identity also merges hard links. The first path in sorted display-path order represents each file. Paths beneath the working directory are displayed relative to it, others as absolute paths.
 
+
+
+## Check resource limits
+
+Discovery retains up to 10,000 entries. The checker budgets 32 MiB for
+diagnostic records and checks a five-minute deadline between operations.
+These are application limits. A blocking filesystem call or an in-flight
+worker request can finish after the deadline. On exhaustion, the CLI reports
+the partial results and exits with code 2. JSON includes the reason in
+`errors`; `discovered_files` counts identified files and `failed_files`
+includes discovered files whose checks did not finish.
