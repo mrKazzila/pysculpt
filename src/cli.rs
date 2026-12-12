@@ -1,4 +1,5 @@
-use clap::{Parser, Subcommand, ValueEnum};
+use clap::{Parser, Subcommand, ValueEnum, ValueHint};
+use clap_complete::aot::Shell;
 use std::path::PathBuf;
 
 #[derive(Parser)]
@@ -10,10 +11,24 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Generate a shell completion script on stdout.
+    Completions {
+        /// Shell to generate completions for.
+        shell: Shell,
+    },
+    /// Install shell completions for this user.
+    InstallCompletions {
+        /// Shell to configure (default: detect from SHELL).
+        #[arg(long, value_enum)]
+        shell: Option<InstallShell>,
+        /// Confirm changes without prompting.
+        #[arg(long)]
+        yes: bool,
+    },
     /// Check Python declaration order in files and directories.
     Check {
         /// Files or directories to check (default: current directory).
-        #[arg(value_name = "PATH", default_value = ".")]
+        #[arg(value_name = "PATH", default_value = ".", value_hint = ValueHint::AnyPath)]
         paths: Vec<PathBuf>,
 
         /// Control terminal colors.
@@ -25,7 +40,7 @@ pub enum Command {
         output_format: OutputFormat,
 
         /// Use this TOML configuration instead of searching from the working directory.
-        #[arg(long, value_name = "FILE")]
+        #[arg(long, value_name = "FILE", value_hint = ValueHint::FilePath)]
         config: Option<PathBuf>,
 
         /// Replace selected rules with these IDs (comma-separated, repeatable).
@@ -52,6 +67,23 @@ pub enum Command {
         #[arg(long)]
         stdout: bool,
     },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum InstallShell {
+    Bash,
+    Zsh,
+    Fish,
+}
+
+impl From<InstallShell> for Shell {
+    fn from(shell: InstallShell) -> Self {
+        match shell {
+            InstallShell::Bash => Self::Bash,
+            InstallShell::Zsh => Self::Zsh,
+            InstallShell::Fish => Self::Fish,
+        }
+    }
 }
 
 #[derive(Clone, Copy, ValueEnum)]

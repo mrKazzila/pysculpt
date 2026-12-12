@@ -1,9 +1,15 @@
-use crate::{cli::Rule, config::EffectiveConfig, discovery::Discovery};
-use pysculpt::{Conflict, Element, ProcessingError, Span, Violation, analyze, validate};
+use crate::{
+    cli::{Color, Rule},
+    config::EffectiveConfig,
+    discovery::{Discovery, SourceFile},
+    worker::Parser,
+};
+use pysculpt::{Conflict, Element, MAX_SOURCE_BYTES, ProcessingError, Span, Violation, validate};
 use ruff_source_file::UniversalNewlines;
 use std::{
-    fs,
+    io::{self, Read},
     path::{Path, PathBuf},
+    time::Instant,
 };
 
 pub struct Location {
@@ -14,31 +20,52 @@ pub struct Location {
 struct Lines<'a> {
     text: &'a str,
     starts: Vec<usize>,
+    // Number of Unicode scalar starts before each byte block, including split code points.
+    scalar_prefixes: Vec<usize>,
+    bom_end: usize,
 }
 
 impl<'a> Lines<'a> {
     fn new(text: &'a str) -> Self {
         let mut starts = vec![0];
         let bytes = text.as_bytes();
+        let mut scalar_prefixes = Vec::with_capacity(bytes.len() / 256 + 1);
+        let mut scalars = 0;
         for (index, &byte) in bytes.iter().enumerate() {
+            if index % 256 == 0 {
+                scalar_prefixes.push(scalars);
+            }
+            scalars += usize::from(byte & 0xc0 != 0x80);
             if byte == b'\n' || (byte == b'\r' && bytes.get(index + 1) != Some(&b'\n')) {
                 starts.push(index + 1);
             }
         }
-        Self { text, starts }
+        if bytes.len().is_multiple_of(256) {
+            scalar_prefixes.push(scalars);
+        }
+        Self {
+            text,
+            starts,
+            scalar_prefixes,
+            bom_end: text.len() - text.trim_start_matches('\u{feff}').len(),
+        }
+    }
+
+    fn scalar_offset(&self, offset: usize) -> usize {
+        let block = offset / 256;
+        self.scalar_prefixes[block]
+            + self.text.as_bytes()[block * 256..offset]
+                .iter()
+                .filter(|&&byte| byte & 0xc0 != 0x80)
+                .count()
     }
 
     fn location(&self, offset: usize) -> Location {
         let line = self.starts.partition_point(|start| *start <= offset);
-        let prefix = &self.text[self.starts[line - 1]..offset];
-        let prefix = if line == 1 {
-            prefix.trim_start_matches('\u{feff}')
-        } else {
-            prefix
-        };
+        let start = self.starts[line - 1].max(self.bom_end.min(offset));
         Location {
             line,
-            column: 1 + prefix.chars().count(),
+            column: 1 + self.scalar_offset(offset) - self.scalar_offset(start),
         }
     }
 
@@ -76,7 +103,7 @@ impl<'a> Lines<'a> {
         });
         Declaration {
             category,
-            source_name: element.name.clone(),
+            named: element.name.is_some(),
             name,
             location,
             range,
@@ -87,7 +114,7 @@ impl<'a> Lines<'a> {
 pub struct Declaration {
     pub category: &'static str,
     pub name: String,
-    pub source_name: Option<String>,
+    pub named: bool,
     pub location: Location,
     pub range: Span,
 }
@@ -124,6 +151,7 @@ impl Diagnostic {
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 pub enum ErrorKind {
+    Budget,
     Discovery,
     Read,
     Encoding,
@@ -138,7 +166,19 @@ pub struct Failure {
     pub position: Option<(Span, Location)>,
 }
 
+impl Failure {
+    fn budget(path: PathBuf, message: &str) -> Self {
+        Self {
+            path,
+            kind: ErrorKind::Budget,
+            message: message.into(),
+            position: None,
+        }
+    }
+}
+
 pub struct Run {
+    pub violation_count: usize,
     pub discovered: usize,
     pub checked: usize,
     pub diagnostics: Vec<Diagnostic>,
@@ -150,44 +190,69 @@ impl Run {
         if !self.errors.is_empty() {
             2
         } else {
-            u8::from(!self.diagnostics.is_empty())
+            u8::from(self.violation_count > 0)
         }
     }
 }
 
-fn check_file(path: &Path, config: &EffectiveConfig) -> Result<Vec<Diagnostic>, Failure> {
+fn check_file(
+    source: &SourceFile,
+    config: &EffectiveConfig,
+    parser: &mut Parser,
+    records: &mut Vec<Diagnostic>,
+    remaining: &mut usize,
+    deadline: Instant,
+) -> Result<(), Failure> {
+    let path = source.path.as_path();
     let fail = |kind, message, position| Failure {
         path: path.into(),
         kind,
         message,
         position,
     };
-    let bytes = fs::read(path).map_err(|e| fail(ErrorKind::Read, e.to_string(), None))?;
-    // M1 accepts only UTF-8. Both successful parses and syntax errors imply valid text.
+    let read_error = |e: std::io::Error| fail(ErrorKind::Read, e.to_string(), None);
+    let file = source.open().map_err(read_error)?;
+    let mut bytes = Vec::new();
+    file.take(MAX_SOURCE_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(read_error)?;
+    if bytes.len() > MAX_SOURCE_BYTES {
+        return Err(fail(
+            ErrorKind::File,
+            "Source exceeds the 8 MiB parser size limit".into(),
+            None,
+        ));
+    }
+    let (analysis, bytes) = parser
+        .analyze(path, bytes)
+        .map_err(|error| fail(ErrorKind::File, error.to_string(), None))?;
+    // Both successful parses and syntax errors imply valid UTF-8.
     let lines = || Lines::new(std::str::from_utf8(&bytes).expect("parser accepted UTF-8"));
-    let scope = analyze(&path.to_string_lossy(), &bytes).map_err(|error| match error {
-        ProcessingError::File(message) => {
-            let kind = if bytes.len() >= u32::MAX as usize {
-                ErrorKind::File
-            } else {
-                ErrorKind::Encoding
-            };
-            fail(kind, message, None)
-        }
+    let scope = analysis.map_err(|error| match error {
+        ProcessingError::File(message) => fail(ErrorKind::Encoding, message, None),
+        ProcessingError::Limit(message) => fail(ErrorKind::File, message, None),
         ProcessingError::Syntax { message, range } => {
             let location = lines().location(range.start);
             fail(ErrorKind::Parse, message, Some((range, location)))
         }
     })?;
+    if Instant::now() >= deadline {
+        return Err(fail(
+            ErrorKind::Budget,
+            "Incomplete report: run time limit reached".into(),
+            None,
+        ));
+    }
     if config.rules.is_empty() {
-        return Ok(Vec::new());
+        return Ok(());
     }
     let conflicts = validate(&scope, &config.order);
     if conflicts.is_empty() {
-        return Ok(Vec::new());
+        return Ok(());
     }
     let lines = lines();
-    let mut records: Vec<_> = conflicts
+    let start = records.len();
+    for record in conflicts
         .into_iter()
         .filter_map(|violation| match violation {
             Violation::PSC001(c) if config.rules.contains(&Rule::Psc001) => Some(Diagnostic::new(
@@ -208,18 +273,43 @@ fn check_file(path: &Path, config: &EffectiveConfig) -> Result<Vec<Diagnostic>, 
             )),
             _ => None,
         })
-        .collect();
-    records.sort_by_key(|d| (d.offending.range.start, d.rule));
-    Ok(records)
+    {
+        let cost = std::mem::size_of::<Diagnostic>()
+            + record.path.as_os_str().len()
+            + record.scope.as_ref().map_or(0, String::capacity)
+            + record.excerpt.as_ref().map_or(0, String::capacity)
+            + record.offending.name.capacity()
+            + record.preceding.name.capacity();
+        if cost > *remaining || Instant::now() >= deadline {
+            records[start..].sort_by_key(|d| (d.offending.range.start, d.rule));
+            return Err(fail(
+                ErrorKind::Budget,
+                "Incomplete report: diagnostic or time limit reached".into(),
+                None,
+            ));
+        }
+        *remaining -= cost;
+        records.push(record);
+    }
+    records[start..].sort_by_key(|d| (d.offending.range.start, d.rule));
+    Ok(())
 }
 
-pub fn check(discovery: Discovery, config: &EffectiveConfig) -> Run {
+pub fn check(
+    discovery: Discovery,
+    config: &EffectiveConfig,
+    deadline: Instant,
+    text: Option<Color>,
+) -> io::Result<Run> {
+    let mut remaining = crate::discovery::REPORT_BYTES - discovery.errors.bytes;
     let mut run = Run {
+        violation_count: 0,
         discovered: discovery.files.len(),
         checked: 0,
         diagnostics: Vec::new(),
         errors: discovery
             .errors
+            .entries
             .into_iter()
             .map(|(path, message)| Failure {
                 path,
@@ -229,16 +319,69 @@ pub fn check(discovery: Discovery, config: &EffectiveConfig) -> Run {
             })
             .collect(),
     };
-    for path in discovery.files {
-        match check_file(&path, config) {
-            Ok(records) => {
+    let mut parser = Parser::default();
+    for source in discovery.files {
+        if Instant::now() >= deadline {
+            run.errors.push(Failure::budget(
+                source.path,
+                "Incomplete report: run time limit reached",
+            ));
+            break;
+        }
+        let start = run.diagnostics.len();
+        let result = check_file(
+            &source,
+            config,
+            &mut parser,
+            &mut run.diagnostics,
+            &mut remaining,
+            deadline,
+        );
+        run.violation_count += run.diagnostics.len() - start;
+        if let Some(color) = text {
+            crate::reporter::diagnostics(&run.diagnostics, color)?;
+            run.diagnostics.clear();
+        }
+        match result {
+            Ok(()) => {
                 run.checked += 1;
-                run.diagnostics.extend(records);
             }
-            Err(error) => run.errors.push(error),
+            Err(error) => {
+                if error.kind == ErrorKind::Budget {
+                    run.errors.push(error);
+                    break;
+                }
+                let cost = error.message.capacity()
+                    + error.path.capacity()
+                    + std::mem::size_of::<Failure>();
+                if cost > remaining {
+                    run.errors.push(Failure::budget(
+                        source.path,
+                        "Incomplete report: diagnostic limit reached",
+                    ));
+                    break;
+                }
+                remaining -= cost;
+                run.errors.push(error);
+            }
         }
     }
     run.errors
         .sort_by(|a, b| (&a.path, &a.kind, &a.message).cmp(&(&b.path, &b.kind, &b.message)));
-    run
+    Ok(run)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Lines;
+
+    #[test]
+    fn columns_preserve_unicode_across_block_boundaries() {
+        let first = format!("\u{feff}{}界", "a".repeat(252));
+        let text = format!("{first}\r\nαβ\rx");
+        let lines = Lines::new(&text);
+        assert_eq!(lines.location(first.len()).column, 254);
+        let x = lines.location(text.len() - 1);
+        assert_eq!((x.line, x.column), (3, 1));
+    }
 }

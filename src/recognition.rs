@@ -183,7 +183,7 @@ fn class_arguments(class: &StmtClassDef, env: &mut Bindings) -> Option<M> {
     let mut kind = Some(M::Classes);
     let mut mixin = false;
     for base in class.bases() {
-        let path = env.annotation(base);
+        let path = env.annotation(base).map(std::borrow::Cow::into_owned);
         env.visit_expr(base);
         let category = match (path.as_deref(), base.is_subscript_expr()) {
             (

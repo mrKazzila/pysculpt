@@ -847,3 +847,68 @@ class Later(Enum):
     assert_eq!(categories(&scope.classes[0]), [Some(C::EnumMembers)]);
     assert_eq!(categories(&scope.classes[1]), [Some(C::PublicMethods)]);
 }
+
+#[test]
+fn complexity_budget_follows_logical_lines() {
+    let items = "    1,\n".repeat(130);
+    let source = format!("ITEMS = [\n{items}]\n");
+    assert!(analyze("items.py", source.as_bytes()).is_ok());
+    let chain = format!("ITEM = (1{} )", "\n    + 1".repeat(130));
+    assert!(matches!(
+        analyze("chain.py", chain.as_bytes()),
+        Err(ProcessingError::Limit(_))
+    ));
+    assert!(analyze("items.py", "ITEM = 1\n".repeat(130).as_bytes()).is_ok());
+}
+
+#[test]
+fn expression_cost_includes_active_and_deferred_prefixes() {
+    for n in [255, 256, 257] {
+        let unary = format!("{}x", "-".repeat(n - 1));
+        assert_eq!(analyze("x.py", unary.as_bytes()).is_ok(), n <= 256);
+    }
+    for n in [31, 32, 33] {
+        let valid = format!("{}x{}", "(".repeat(n), ")".repeat(n));
+        assert_eq!(analyze("x.py", valid.as_bytes()).is_ok(), n <= 32);
+    }
+    let siblings = "0,".repeat(130);
+    for source in [
+        format!("[{siblings}"),
+        format!("[{siblings})"),
+        format!("[{siblings}])"),
+        format!("[{siblings}$]"),
+        format!("[{siblings}lambda: 0]"),
+        format!("[{siblings}[x for x in y]]"),
+        format!("[{siblings}(x for x in y)]"),
+        format!("[{siblings}f'{{x}}']"),
+        format!("[{siblings}t'{{x}}']"),
+        format!("{}[{},x]", "-".repeat(130), "-".repeat(130)),
+        format!("x{}", " + \\\n x".repeat(130)),
+    ] {
+        assert!(
+            matches!(
+                analyze("x.py", source.as_bytes()),
+                Err(ProcessingError::Limit(_))
+            ),
+            "{source}"
+        );
+    }
+    for source in ["[)", "[1,", ")", "a =", "$", "[1, +]", "f'{x'", "t'{x'"] {
+        assert!(
+            matches!(
+                analyze("x.py", source.as_bytes()),
+                Err(ProcessingError::Syntax { .. })
+            ),
+            "{source}"
+        );
+    }
+    for source in [
+        "lambda x: x",
+        "[x for x in y]",
+        "(x for x in y)",
+        "f'{x}'",
+        "t'{x}'",
+    ] {
+        assert!(analyze("x.py", source.as_bytes()).is_ok(), "{source}");
+    }
+}

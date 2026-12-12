@@ -1,11 +1,11 @@
 use crate::{
     cli::Color,
-    runner::{ErrorKind, Run},
+    runner::{Diagnostic, ErrorKind, Run},
 };
 use std::{
     borrow::Cow,
     env,
-    io::{self, IsTerminal, Write},
+    io::{self, BufWriter, IsTerminal, Write},
 };
 
 fn highlight(color: Color, terminal: bool) -> (&'static str, &'static str) {
@@ -26,7 +26,7 @@ fn highlight(color: Color, terminal: bool) -> (&'static str, &'static str) {
 }
 
 // Paths, parser messages and unnamed declarations can contain terminal controls.
-fn printable(text: &str) -> Cow<'_, str> {
+pub(crate) fn printable(text: &str) -> Cow<'_, str> {
     if !text.chars().any(char::is_control) {
         return Cow::Borrowed(text);
     }
@@ -45,11 +45,24 @@ fn plural(count: usize) -> &'static str {
     if count == 1 { "" } else { "s" }
 }
 
-pub fn report(run: &Run, color: Color) -> io::Result<()> {
-    let mut out = io::stdout().lock();
-    let mut err = io::stderr().lock();
-    let (red, reset) = highlight(color, out.is_terminal());
-    for diagnostic in &run.diagnostics {
+pub fn diagnostics(records: &[Diagnostic], color: Color) -> io::Result<()> {
+    let stdout = io::stdout();
+    let terminal = stdout.is_terminal();
+    // Bound buffering to 8 KiB and flush at each file boundary, including on TTYs.
+    let mut out = BufWriter::with_capacity(8 * 1024, stdout.lock());
+    write_diagnostics(&mut out, records, color, terminal)?;
+    // Drop ignores flush errors; explicitly propagate them to the CLI (exit 2).
+    out.flush()
+}
+
+fn write_diagnostics(
+    out: &mut impl Write,
+    records: &[Diagnostic],
+    color: Color,
+    terminal: bool,
+) -> io::Result<()> {
+    let (red, reset) = highlight(color, terminal);
+    for diagnostic in records {
         let decl = &diagnostic.offending;
         let prior = &diagnostic.preceding;
         write!(
@@ -66,7 +79,7 @@ pub fn report(run: &Run, color: Color) -> io::Result<()> {
             prior.location.line
         )?;
         if let Some(scope) = &diagnostic.scope {
-            write!(out, " [{scope}]")?;
+            write!(out, " [{}]", printable(scope))?;
         }
         writeln!(out)?;
         if let Some(line) = &diagnostic.excerpt {
@@ -78,9 +91,16 @@ pub fn report(run: &Run, color: Color) -> io::Result<()> {
             }
         }
     }
+    Ok(())
+}
+
+pub fn report(run: &Run, color: Color) -> io::Result<()> {
+    let mut out = io::stdout().lock();
+    let mut err = io::stderr().lock();
     let (red, reset) = highlight(color, err.is_terminal());
     for error in &run.errors {
         let kind = match error.kind {
+            ErrorKind::Budget => "Execution",
             ErrorKind::Discovery => "Discovery",
             ErrorKind::Read => "Read",
             ErrorKind::Parse => "Parse",
@@ -119,7 +139,7 @@ pub fn report(run: &Run, color: Color) -> io::Result<()> {
             plural(run.checked)
         )?;
     }
-    let violations = run.diagnostics.len();
+    let violations = run.violation_count;
     if violations > 0 {
         writeln!(out, "Found {violations} violation{}.", plural(violations))?;
     }

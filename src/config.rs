@@ -3,10 +3,14 @@ use pysculpt::{CanonicalOrder, ClassCategory, ModuleCategory, Order, OrderError}
 use serde::Deserialize;
 use std::{
     collections::HashSet,
-    fmt, fs, io,
+    fmt, fs,
+    io::{self, Read},
     path::{Path, PathBuf},
 };
 use toml::{Table, Value};
+
+const MAX_CONFIG_BYTES: usize = 1024 * 1024;
+const CONFIG_SIZE_ERROR: &str = "Configuration exceeds the 1 MiB size limit";
 
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -198,14 +202,39 @@ impl Default for ValidatedConfig {
 
 fn load(path: &Path) -> Result<Option<ValidatedConfig>, ConfigError> {
     let read_error = |error| ConfigError::new(path, "reading", error);
-    if !fs::metadata(path).map_err(read_error)?.is_file() {
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(rustix::fs::OFlags::NONBLOCK.bits() as i32);
+    }
+    let file = options.open(path).map_err(read_error)?;
+    if !file.metadata().map_err(read_error)?.is_file() {
         return Err(read_error(io::Error::other("expected a regular file")));
     }
-    let source = fs::read_to_string(path).map_err(read_error)?;
+    let source = read_source(file).map_err(read_error)?;
     parse(&source, path)
 }
 
+pub(crate) fn read_source(reader: impl Read) -> io::Result<String> {
+    let mut bytes = Vec::new();
+    reader
+        .take(MAX_CONFIG_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() > MAX_CONFIG_BYTES {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            CONFIG_SIZE_ERROR,
+        ));
+    }
+    String::from_utf8(bytes).map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+}
+
 fn parse(source: &str, path: &Path) -> Result<Option<ValidatedConfig>, ConfigError> {
+    if source.len() > MAX_CONFIG_BYTES {
+        return Err(ConfigError::new(path, "reading", CONFIG_SIZE_ERROR));
+    }
     let table = source
         .parse::<Table>()
         .map_err(|error| ConfigError::new(path, "TOML parsing", error))?;

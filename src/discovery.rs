@@ -4,15 +4,53 @@ use ignore::{
 };
 use std::{
     collections::{BTreeSet, HashSet},
-    fs, io,
+    fs::{self, File},
+    io,
     path::{Path, PathBuf},
     sync::Arc,
+    time::Instant,
 };
 
 #[derive(Default)]
 pub struct Discovery {
-    pub files: Vec<PathBuf>,
-    pub errors: BTreeSet<(PathBuf, String)>,
+    pub files: Vec<SourceFile>,
+    pub errors: DiscoveryErrors,
+}
+
+#[derive(Default)]
+pub struct DiscoveryErrors {
+    pub entries: BTreeSet<(PathBuf, String)>,
+    pub bytes: usize,
+    full: bool,
+}
+
+impl DiscoveryErrors {
+    fn insert(&mut self, entry: (PathBuf, String)) {
+        let cost =
+            std::mem::size_of::<(PathBuf, String)>() + entry.0.capacity() + entry.1.capacity();
+        if cost > REPORT_BYTES - self.bytes {
+            self.full = true;
+        } else if self.entries.insert(entry) {
+            self.bytes += cost;
+        }
+    }
+}
+
+pub const REPORT_BYTES: usize = 32 * 1024 * 1024;
+
+pub struct SourceFile {
+    pub path: PathBuf,
+    identity: FileIdentity,
+}
+
+impl SourceFile {
+    pub fn open(&self) -> io::Result<File> {
+        let file = open_source(&self.path)?;
+        if opened_identity(&file)? != self.identity {
+            return Err(io::Error::other("Source changed after discovery"));
+        }
+        Ok(file)
+    }
 }
 
 #[derive(Clone, Default)]
@@ -121,12 +159,16 @@ fn display_path(cwd: &Path, path: &Path) -> PathBuf {
 fn walk(
     root: &Path,
     candidates: &mut BTreeSet<PathBuf>,
-    errors: &mut BTreeSet<(PathBuf, String)>,
+    errors: &mut DiscoveryErrors,
     cwd: &Path,
     exclusions: &Exclusions,
-) {
+    deadline: Instant,
+) -> bool {
+    if Instant::now() >= deadline {
+        return false;
+    }
     if excluded(root) || exclusions.excludes_root(root) {
-        return;
+        return true;
     }
     let exclusions = exclusions.clone();
     let walker = WalkBuilder::new(root)
@@ -135,11 +177,20 @@ fn walk(
         .git_exclude(false)
         .follow_links(false)
         .filter_entry(move |entry| {
+            if Instant::now() >= deadline {
+                return false;
+            }
             let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
             !(is_dir && excluded(entry.path()) || exclusions.matches(entry.path(), is_dir))
         })
         .build();
     for entry in walker {
+        if errors.full
+            || candidates.len() + errors.entries.len() >= MAX_ENTRIES
+            || Instant::now() >= deadline
+        {
+            return false;
+        }
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
@@ -162,26 +213,142 @@ fn walk(
             candidates.insert(display_path(cwd, entry.path()));
         }
     }
+    Instant::now() < deadline
 }
 
+type FileIdentity = (u64, u64);
+
 #[cfg(unix)]
-fn identity(path: &Path) -> io::Result<(u64, u64)> {
+fn regular_identity(metadata: fs::Metadata) -> io::Result<FileIdentity> {
     use std::os::unix::fs::MetadataExt;
-    let metadata = fs::symlink_metadata(path)?;
     if !metadata.is_file() {
         return Err(io::Error::other("Expected a regular file"));
     }
     Ok((metadata.dev(), metadata.ino()))
 }
 
+#[cfg(unix)]
+fn identity(path: &Path) -> io::Result<FileIdentity> {
+    regular_identity(fs::symlink_metadata(path)?)
+}
+
+#[cfg(unix)]
+fn opened_identity(file: &File) -> io::Result<FileIdentity> {
+    regular_identity(file.metadata()?)
+}
+
+#[cfg(all(unix, not(target_os = "linux")))]
+fn open_source(path: &Path) -> io::Result<File> {
+    use rustix::fs::{Mode, OFlags, open};
+
+    // Nonblocking open prevents a replacement FIFO from stalling before the type check.
+    let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK;
+    #[cfg(target_os = "macos")]
+    let flags = flags | OFlags::NOFOLLOW_ANY;
+    #[cfg(not(target_os = "macos"))]
+    let flags = flags | OFlags::NOFOLLOW;
+    Ok(open(path, flags, Mode::empty())?.into())
+}
+
+#[cfg(target_os = "linux")]
+fn open_source(path: &Path) -> io::Result<File> {
+    use rustix::{
+        fd::{AsFd, OwnedFd},
+        fs::{CWD, Mode, OFlags, openat},
+    };
+
+    // Keep each directory anchored by its descriptor as we open the next component.
+    let mut parent: Option<OwnedFd> = None;
+    let mut components = path.components().peekable();
+    let flags = OFlags::CLOEXEC | OFlags::NOFOLLOW;
+    while let Some(component) = components.next() {
+        let directory = match &parent {
+            Some(parent) => parent.as_fd(),
+            None => CWD,
+        };
+        let name = component.as_os_str();
+        if components.peek().is_none() {
+            // A FIFO can replace the source, so opening must not wait for a writer.
+            return Ok(openat(directory, name, flags | OFlags::NONBLOCK, Mode::empty())?.into());
+        }
+        parent = Some(openat(
+            directory,
+            name,
+            flags | OFlags::DIRECTORY | OFlags::PATH,
+            Mode::empty(),
+        )?);
+    }
+    Err(io::Error::other("Expected a source path"))
+}
+
 #[cfg(windows)]
-fn identity(path: &Path) -> io::Result<same_file::Handle> {
-    same_file::Handle::from_path(path)
+fn source_options() -> fs::OpenOptions {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
+
+    let mut options = fs::OpenOptions::new();
+    options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+    options
+}
+
+#[cfg(windows)]
+fn open_source(path: &Path) -> io::Result<File> {
+    source_options().read(true).open(path)
+}
+
+#[cfg(windows)]
+fn identity(path: &Path) -> io::Result<FileIdentity> {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let file = source_options().access_mode(0).open(path)?;
+    opened_identity(&file)
+}
+
+#[cfg(windows)]
+fn opened_identity(file: &File) -> io::Result<FileIdentity> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+        FILE_TYPE_DISK, GetFileInformationByHandle, GetFileType,
+    };
+
+    let handle = file.as_raw_handle();
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the File owns the live handle and info is writable.
+    unsafe {
+        if GetFileType(handle) != FILE_TYPE_DISK {
+            return Err(io::Error::other("Expected a regular file"));
+        }
+        if GetFileInformationByHandle(handle, &mut info) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+    }
+    if info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) != 0 {
+        return Err(io::Error::other("Expected a regular file"));
+    }
+    let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+    Ok((u64::from(info.dwVolumeSerialNumber), index))
 }
 
 #[cfg(not(any(unix, windows)))]
-fn identity(path: &Path) -> io::Result<PathBuf> {
-    path.canonicalize()
+fn open_source(_path: &Path) -> io::Result<File> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "Safe source opening is unavailable on this platform",
+    ))
+}
+
+#[cfg(not(any(unix, windows)))]
+fn identity(path: &Path) -> io::Result<FileIdentity> {
+    opened_identity(&open_source(path)?)
+}
+
+#[cfg(not(any(unix, windows)))]
+fn opened_identity(_file: &File) -> io::Result<FileIdentity> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "Source identity is unavailable on this platform",
+    ))
 }
 
 fn add_input(
@@ -215,11 +382,26 @@ fn add_input(
     Ok(())
 }
 
-pub fn discover(cwd: &Path, inputs: &[PathBuf], exclusions: &Exclusions) -> Discovery {
+pub(crate) const MAX_ENTRIES: usize = 10_000;
+
+pub fn discover(
+    cwd: &Path,
+    inputs: &[PathBuf],
+    exclusions: &Exclusions,
+    deadline: Instant,
+) -> Discovery {
     let mut result = Discovery::default();
     let mut roots = BTreeSet::new();
     let mut candidates = BTreeSet::new();
+    let mut incomplete = false;
     for input in inputs {
+        if result.errors.full
+            || roots.len() + candidates.len() + result.errors.entries.len() >= MAX_ENTRIES
+            || Instant::now() >= deadline
+        {
+            incomplete = true;
+            break;
+        }
         let path: PathBuf = cwd.join(input).components().collect();
         if let Err(error) = add_input(cwd, &path, &mut roots, &mut candidates) {
             result
@@ -228,14 +410,28 @@ pub fn discover(cwd: &Path, inputs: &[PathBuf], exclusions: &Exclusions) -> Disc
         }
     }
     for root in roots {
-        walk(&root, &mut candidates, &mut result.errors, cwd, exclusions);
+        if !walk(
+            &root,
+            &mut candidates,
+            &mut result.errors,
+            cwd,
+            exclusions,
+            deadline,
+        ) {
+            incomplete = true;
+            break;
+        }
     }
     let mut seen = HashSet::new();
     for path in candidates {
+        if Instant::now() >= deadline {
+            incomplete = true;
+            break;
+        }
         match identity(&path) {
             Ok(id) => {
                 if seen.insert(id) {
-                    result.files.push(path);
+                    result.files.push(SourceFile { path, identity: id });
                 }
             }
             Err(error) => {
@@ -243,5 +439,49 @@ pub fn discover(cwd: &Path, inputs: &[PathBuf], exclusions: &Exclusions) -> Disc
             }
         }
     }
+    if incomplete || result.errors.full {
+        result.errors.entries.insert((
+            ".".into(),
+            "Incomplete report: discovery entry, diagnostic size or time limit reached".into(),
+        ));
+    }
     result
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    #[test]
+    fn opening_rejects_a_symlink_inserted_after_discovery() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().canonicalize().unwrap().join("source.py");
+        fs::write(&path, "x = 0").unwrap();
+        let source = SourceFile {
+            identity: identity(&path).unwrap(),
+            path,
+        };
+        let original = source.path.with_extension("original");
+        fs::rename(&source.path, &original).unwrap();
+        symlink(original, &source.path).unwrap();
+        assert!(source.open().is_err());
+    }
+
+    #[test]
+    fn opening_rejects_a_different_regular_file_at_the_discovered_path() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().canonicalize().unwrap().join("source.py");
+        fs::write(&path, "x = 0").unwrap();
+        let source = SourceFile {
+            identity: identity(&path).unwrap(),
+            path,
+        };
+        fs::rename(&source.path, source.path.with_extension("original")).unwrap();
+        fs::write(&source.path, "x = 1").unwrap();
+        assert_eq!(
+            source.open().unwrap_err().to_string(),
+            "Source changed after discovery",
+        );
+    }
 }

@@ -764,3 +764,70 @@ fn every_category_changes_rank_in_independent_custom_orders() {
         }
     }
 }
+
+#[test]
+fn oversized_file_does_not_prevent_checking_other_files() {
+    let project = Project::new();
+    fs::File::create(project.root().join("a.py"))
+        .unwrap()
+        .set_len(pysculpt::MAX_SOURCE_BYTES as u64 + 1)
+        .unwrap();
+    project.put("b.py", "X = 1\n");
+    let (out, err) = project.run(&["check"], 2);
+    assert!(err.contains("8 MiB"));
+    assert!(out.contains("Checked 1 of 2 Python files."));
+}
+
+#[test]
+fn reinstalling_completions_replaces_script_and_keeps_one_startup_block() {
+    let project = Project::new();
+    let script = project
+        .root()
+        .join(".local/share/pysculpt/completions/pysculpt.bash");
+    project.put(
+        ".local/share/pysculpt/completions/pysculpt.bash",
+        "previous",
+    );
+    let previous = project.root().join("previous-script");
+    fs::hard_link(&script, &previous).unwrap();
+    project.put(".bashrc", "# existing");
+    for _ in 0..2 {
+        let output = Command::new(env!("CARGO_BIN_EXE_pysculpt"))
+            .env("HOME", project.root())
+            .args(["install-completions", "--shell", "bash", "--yes"])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    assert_eq!(fs::read_to_string(previous).unwrap(), "previous");
+    let rc = fs::read_to_string(project.root().join(".bashrc")).unwrap();
+    assert!(rc.starts_with("# existing\n"));
+    assert_eq!(rc.matches("# >>> pysculpt completions >>>").count(), 1);
+}
+
+#[test]
+fn total_work_boundary_is_shared_by_the_library_and_cli() {
+    // The list uses 65,534 significant tokens. Its newlines and comment are trivia.
+    let prefix = format!("x=[{}]\n# comment\n", "1,\n".repeat(32_765));
+    let project = Project::new();
+    for extra in 1..=3 {
+        let source = format!("{prefix}{}", "pass\n".repeat(extra));
+        project.put("boundary.py", &source);
+        let result = pysculpt::analyze("boundary.py", source.as_bytes());
+        if extra <= 2 {
+            assert!(result.is_ok());
+            project.run(&["check", "boundary.py"], 0);
+        } else {
+            let Err(pysculpt::ProcessingError::Limit(message)) = result else {
+                panic!("expected a total work limit error")
+            };
+            assert!(message.contains("65536 significant tokens per file"));
+            let (_, stderr) = project.run(&["check", "boundary.py"], 2);
+            assert!(stderr.contains(&format!("boundary.py: File error: {message}")));
+        }
+    }
+}

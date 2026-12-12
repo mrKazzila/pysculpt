@@ -3,7 +3,7 @@ use ruff_python_ast::{
     self as ast, Expr, Stmt,
     visitor::{self, Visitor},
 };
-use std::collections::HashMap;
+use std::{borrow::Cow, collections::HashMap};
 
 // None records a shadowed name. A star import also shadows untracked builtins.
 #[derive(Default)]
@@ -33,26 +33,37 @@ impl<'a> Bindings<'a> {
         scope
     }
 
-    fn lookup(&self, name: &str) -> Option<String> {
+    fn lookup(&self, name: &str) -> Option<Cow<'_, str>> {
         match self.names.get(name) {
-            Some(path) => path.clone(),
+            Some(path) => path.as_deref().map(Cow::Borrowed),
             None if self.star => None,
             None => match self.globals {
                 Some(globals) => globals.lookup(name),
-                None => Some(format!("builtins.{name}")),
+                None => Some(Cow::Owned(format!("builtins.{name}"))),
             },
         }
     }
 
-    pub fn resolve(&self, expr: &Expr) -> Option<String> {
-        match expr {
-            Expr::Name(n) => self.lookup(n.id.as_str()),
-            Expr::Attribute(a) => Some(format!("{}.{}", self.resolve(&a.value)?, a.attr)),
-            _ => None,
+    pub fn resolve(&self, expr: &Expr) -> Option<Cow<'_, str>> {
+        let mut attributes = Vec::new();
+        let mut base = expr;
+        while let Expr::Attribute(attribute) = base {
+            attributes.push(attribute.attr.as_str());
+            base = &attribute.value;
         }
+        let Expr::Name(name) = base else {
+            return None;
+        };
+        let mut path = self.lookup(name.id.as_str())?;
+        for attribute in attributes.into_iter().rev() {
+            let qualified = path.to_mut();
+            qualified.push('.');
+            qualified.push_str(attribute);
+        }
+        Some(path)
     }
 
-    pub fn annotation(&self, expr: &Expr) -> Option<String> {
+    pub fn annotation(&self, expr: &Expr) -> Option<Cow<'_, str>> {
         match expr {
             Expr::Subscript(s) => self.resolve(&s.value),
             _ => self.resolve(expr),

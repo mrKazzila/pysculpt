@@ -5,7 +5,7 @@ use std::{
     collections::BTreeMap,
     fs::{self, File, Metadata, OpenOptions},
     hash::Hash,
-    io::{self, Read, Seek, Write},
+    io::{self, Seek, Write},
     path::Path,
 };
 
@@ -105,7 +105,7 @@ fn warn(path: &Path) -> io::Result<()> {
     writeln!(
         io::stderr().lock(),
         "Note: {} also exists; pysculpt.toml takes precedence for checks from this directory. No existing configuration was merged or modified.",
-        path.display()
+        crate::reporter::printable(&path.to_string_lossy())
     )
 }
 
@@ -186,7 +186,15 @@ fn unchanged(
 ) -> io::Result<()> {
     let current = regular_target(path)?;
     permissions::check(file, metadata)?;
-    if same_file::Handle::from_path(path)? != *identity
+    #[cfg(unix)]
+    let changed = {
+        use std::os::unix::fs::MetadataExt;
+        let opened = identity.as_file().metadata()?;
+        (current.dev(), current.ino()) != (opened.dev(), opened.ino())
+    };
+    #[cfg(not(unix))]
+    let changed = same_file::Handle::from_path(path)? != *identity;
+    if changed
         || current.permissions() != metadata.permissions()
         || current.len() != metadata.len()
         || current.modified()? != metadata.modified()?
@@ -197,8 +205,7 @@ fn unchanged(
     }
     // Read through the locked handle; a separate Windows handle cannot read a locked range.
     file.rewind()?;
-    let mut content = String::new();
-    file.read_to_string(&mut content)?;
+    let content = config::read_source(file)?;
     if content != original {
         return Err(io::Error::other(
             "pyproject.toml content changed during initialization; retry after other writers finish",
@@ -212,16 +219,50 @@ fn append_pyproject(cwd: &Path, block: &str) -> io::Result<()> {
     let path = cwd.join("pyproject.toml");
     regular_target(&path)?;
     // Opening read/write enforces write access without truncating or writing the original.
-    let mut file = OpenOptions::new().read(true).write(true).open(&path)?;
+    #[cfg(unix)]
+    let directory = File::open(cwd)?;
+    #[cfg(unix)]
+    directory.try_lock().map_err(|error| {
+        io::Error::other(format!(
+            "cannot lock project directory during initialization: {error}"
+        ))
+    })?;
+    #[cfg(unix)]
+    let mut file = {
+        use rustix::fs::{Mode, OFlags, openat};
+        let flags = OFlags::RDWR | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+        File::from(openat(&directory, "pyproject.toml", flags, Mode::empty())?)
+    };
+    #[cfg(not(unix))]
+    let mut file = {
+        let mut options = OpenOptions::new();
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_OPEN_REPARSE_POINT;
+            options.custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+        }
+        options.read(true).write(true).open(&path)?
+    };
+    let metadata = file.metadata()?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
+        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+            return Err(io::Error::other("refusing a pyproject.toml reparse point"));
+        }
+    }
+    if !metadata.is_file() {
+        return Err(io::Error::other("pyproject.toml must be a regular file"));
+    }
     file.try_lock().map_err(|error| {
         io::Error::other(format!(
             "cannot lock pyproject.toml; close other writers and retry: {error}"
         ))
     })?;
-    let metadata = file.metadata()?;
     let identity = same_file::Handle::from_file(file.try_clone()?)?;
-    let mut original = String::new();
-    file.read_to_string(&mut original)?;
+    let original = config::read_source(&mut file)?;
     unchanged(&path, &mut file, &identity, &metadata, &original)?;
     let replacement = prepare_pyproject(&original, block, &path)?;
     let mut temporary = tempfile::Builder::new()

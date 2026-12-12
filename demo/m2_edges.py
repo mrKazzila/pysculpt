@@ -73,13 +73,23 @@ class Release(unittest.TestCase):
         self.put('many.py', 'class Many:\n    @staticmethod\n    def last(): pass\n' +
                  ''.join(f'    def m{i}(self): pass\n' for i in range(3000)) +
                  ''.join(f'class C{i}: pass\n' for i in range(400)))
-        depth = 80
+        depth = 30
         self.put('deep.py', ''.join(' '*i + f'class N{i}:\n' for i in range(depth)) +
                  ' '*depth + 'def _p(self): pass\n' + ' '*depth + 'def f(self): pass\n')
         out = self.scan(1).stdout
         self.assertIn('[' + '.'.join(f'N{i}' for i in range(depth)) + ']', out)
         self.assertEqual(out.count('(staticmethods, line 3) [Many]'), 3000)
         self.assertIn('Found 3001 violations.', out)
+
+    def test_deep_class_limit_and_recovery(self):
+        depth = 80
+        self.put('deep.py', ''.join(' '*i + f'class N{i}:\n' for i in range(depth)) +
+                 ' '*depth + 'def _p(self): pass\n' + ' '*depth + 'def f(self): pass\n')
+        self.put('later.py', 'def _p(): pass\ndef f(): pass\n')
+        run = self.scan(2)
+        self.assertIn('deep.py: File error: Source exceeds the parser complexity limit', run.stderr)
+        self.assertIn('later.py:2:1: PSC002', run.stdout)
+        self.assertIn('Checked 1 of 2 Python files.', run.stdout)
 
     def test_discovery(self):
         self.assertIn('No Python files found.', self.scan(0).stdout)

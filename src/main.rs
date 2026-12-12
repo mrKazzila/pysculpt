@@ -2,11 +2,13 @@ mod cli;
 mod config;
 mod discovery;
 mod init;
+mod install_completions;
 mod json_reporter;
 mod reporter;
 mod runner;
+mod worker;
 
-use clap::Parser;
+use clap::{CommandFactory, Parser};
 use cli::{Cli, Command, OutputFormat, Rule};
 use std::{
     io::{self, Write},
@@ -14,7 +16,22 @@ use std::{
 };
 
 fn run() -> io::Result<ExitCode> {
+    let mut arguments = std::env::args_os().skip(1);
+    if arguments.next().as_deref() == Some(std::ffi::OsStr::new(worker::ARGUMENT))
+        && arguments.next().is_none()
+    {
+        worker::run()?;
+        return Ok(ExitCode::SUCCESS);
+    }
     let (paths, color, output_format, config, select, ignore) = match Cli::parse().command {
+        Command::Completions { shell } => {
+            clap_complete::aot::generate(shell, &mut Cli::command(), "pysculpt", &mut io::stdout());
+            return Ok(ExitCode::SUCCESS);
+        }
+        Command::InstallCompletions { shell, yes } => {
+            install_completions::run(shell, yes)?;
+            return Ok(ExitCode::SUCCESS);
+        }
         Command::Rules => {
             for rule in Rule::ALL {
                 let m = rule.metadata();
@@ -59,7 +76,11 @@ fn run() -> io::Result<ExitCode> {
         Ok(config) => config,
         Err(error) => {
             match output_format {
-                OutputFormat::Text => writeln!(io::stderr().lock(), "{error}")?,
+                OutputFormat::Text => writeln!(
+                    io::stderr().lock(),
+                    "{}",
+                    reporter::printable(&error.to_string())
+                )?,
                 OutputFormat::Json => {
                     json_reporter::failure("configuration", Some(&error.path), &error.to_string())?
                 }
@@ -67,10 +88,13 @@ fn run() -> io::Result<ExitCode> {
             return Ok(ExitCode::from(2));
         }
     };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(300);
     let result = runner::check(
-        discovery::discover(&cwd, &paths, &config.exclusions),
+        discovery::discover(&cwd, &paths, &config.exclusions, deadline),
         &config,
-    );
+        deadline,
+        matches!(output_format, OutputFormat::Text).then_some(color),
+    )?;
     match output_format {
         OutputFormat::Text => reporter::report(&result, color)?,
         OutputFormat::Json => json_reporter::report(&result)?,
@@ -80,7 +104,11 @@ fn run() -> io::Result<ExitCode> {
 
 fn main() -> ExitCode {
     run().unwrap_or_else(|error| {
-        let _ = writeln!(io::stderr().lock(), "Execution error: {error}");
+        let _ = writeln!(
+            io::stderr().lock(),
+            "Execution error: {}",
+            reporter::printable(&error.to_string())
+        );
         ExitCode::from(2)
     })
 }

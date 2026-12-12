@@ -3,7 +3,7 @@ use std::ops::Range;
 /// Half-open byte offsets into the original UTF-8 input (including its BOM).
 pub type Span = Range<usize>;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Element<C> {
     pub category: Option<C>,
     pub name: Option<String>,
@@ -14,7 +14,7 @@ pub struct Element<C> {
 }
 
 /// Ownership is structural. Every element belongs to exactly one scope.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Scope<C> {
     pub qualified_name: String,
     pub range: Span,
@@ -24,7 +24,7 @@ pub struct Scope<C> {
 
 macro_rules! categories {
     ($name:ident { $($variant:ident => $key:literal),+ $(,)? }) => {
-        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+        #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum $name { $($variant),+ }
         impl $name {
             pub const ALL: &'static [Self] = &[$(Self::$variant),+];

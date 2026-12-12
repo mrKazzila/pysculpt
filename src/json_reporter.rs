@@ -4,7 +4,7 @@ use crate::{
 };
 use serde::Serialize;
 use std::{
-    io::{self, Write},
+    io::{self, BufWriter, Seek, Write},
     path::Path,
 };
 
@@ -29,7 +29,7 @@ struct Element<'a> {
 impl<'a> From<&'a Declaration> for Element<'a> {
     fn from(decl: &'a Declaration) -> Self {
         Self {
-            name: decl.source_name.as_deref(),
+            name: decl.named.then_some(decl.name.as_str()),
             category: decl.category,
             range: &decl.range,
             line: decl.location.line,
@@ -60,18 +60,24 @@ struct Error<'a> {
 }
 
 #[derive(Serialize)]
-struct Report<'a> {
+struct Report<V, E> {
     schema_version: u32,
     summary: Summary,
-    violations: Vec<Violation<'a>>,
-    errors: Vec<Error<'a>>,
+    violations: V,
+    errors: E,
 }
 
-fn write(report: &Report<'_>) -> io::Result<()> {
+fn write(report: &impl Serialize) -> io::Result<()> {
     // Serialize before writing so serialization failures cannot leave a partial document.
-    let bytes = serde_json::to_vec(report).map_err(io::Error::other)?;
+    let mut spool = tempfile::tempfile()?;
+    {
+        let mut writer = BufWriter::new(&mut spool);
+        serde_json::to_writer(&mut writer, report).map_err(io::Error::other)?;
+        writer.flush()?;
+    }
+    spool.rewind()?;
     let mut out = io::stdout().lock();
-    out.write_all(&bytes)?;
+    io::copy(&mut spool, &mut out)?;
     writeln!(out)
 }
 
@@ -85,7 +91,7 @@ pub fn failure(kind: &'static str, path: Option<&Path>, message: &str) -> io::Re
             violation_count: 0,
             error_count: 1,
         },
-        violations: Vec::new(),
+        violations: Vec::<Violation>::new(),
         errors: vec![Error {
             kind,
             path: path.map(|p| p.to_string_lossy().into_owned()),
@@ -107,10 +113,18 @@ pub fn report(run: &Run) -> io::Result<()> {
             violation_count: run.diagnostics.len(),
             error_count: run.errors.len(),
         },
-        violations: run
-            .diagnostics
-            .iter()
-            .map(|d| Violation {
+        violations: Violations(&run.diagnostics),
+        errors: Errors(&run.errors),
+    })
+}
+
+struct Violations<'a>(&'a [crate::runner::Diagnostic]);
+struct Errors<'a>(&'a [crate::runner::Failure]);
+
+impl Serialize for Violations<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.iter().map(|d| {
+            Violation {
                 rule_id: d.rule,
                 rule_name: Rule::parse(d.rule)
                     .expect("supported diagnostic rule")
@@ -128,25 +142,27 @@ pub fn report(run: &Run) -> io::Result<()> {
                 ),
                 element: (&d.offending).into(),
                 preceding: (&d.preceding).into(),
-            })
-            .collect(),
-        errors: run
-            .errors
-            .iter()
-            .map(|e| Error {
-                kind: match e.kind {
-                    ErrorKind::Discovery => "discovery",
-                    ErrorKind::Read => "read",
-                    ErrorKind::Encoding => "encoding",
-                    ErrorKind::Parse => "parse",
-                    ErrorKind::File => "file",
-                },
-                path: Some(e.path.to_string_lossy().into_owned()),
-                message: &e.message,
-                range: e.position.as_ref().map(|(range, _)| range),
-                line: e.position.as_ref().map(|(_, location)| location.line),
-                column: e.position.as_ref().map(|(_, location)| location.column),
-            })
-            .collect(),
-    })
+            }
+        }))
+    }
+}
+
+impl Serialize for Errors<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.iter().map(|e| Error {
+            kind: match e.kind {
+                ErrorKind::Budget => "execution",
+                ErrorKind::Discovery => "discovery",
+                ErrorKind::Read => "read",
+                ErrorKind::Encoding => "encoding",
+                ErrorKind::Parse => "parse",
+                ErrorKind::File => "file",
+            },
+            path: Some(e.path.to_string_lossy().into_owned()),
+            message: &e.message,
+            range: e.position.as_ref().map(|(range, _)| range),
+            line: e.position.as_ref().map(|(_, location)| location.line),
+            column: e.position.as_ref().map(|(_, location)| location.column),
+        }))
+    }
 }
