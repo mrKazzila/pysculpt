@@ -35,7 +35,8 @@ Each violation contains:
 Each error contains `kind`, `path`, `message`, `range`, `line`, `column`. Kinds are
 `discovery`, `read`, `encoding`, `parse`, `file`, `configuration`, `execution`.
 Path is null only when unavailable. Syntax errors carry a range and position;
-other current error kinds use null for all three position fields. Configuration
+other current error kinds use null for all three position fields. Lexical resource
+limit errors include their threshold and source position in the message. Configuration
 messages identify settings when available, and path identifies the configuration
 file. Errors are separate from lint rules; a parse failure suppresses violations
 for that file only.

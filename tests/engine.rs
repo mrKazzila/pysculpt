@@ -877,11 +877,12 @@ fn expression_cost_includes_active_and_deferred_prefixes() {
         format!("[{siblings})"),
         format!("[{siblings}])"),
         format!("[{siblings}$]"),
-        format!("[{siblings}lambda: 0]"),
-        format!("[{siblings}[x for x in y]]"),
-        format!("[{siblings}(x for x in y)]"),
-        format!("[{siblings}f'{{x}}']"),
-        format!("[{siblings}t'{{x}}']"),
+        format!("[{siblings}lambda: {}0]", "-".repeat(256)),
+        format!("[{siblings}[x for x in {}xs]]", "-".repeat(256)),
+        format!("[{siblings}(x for x in {}xs)]", "-".repeat(256)),
+        format!("[{siblings}f'{{{}x}}']", "-".repeat(256)),
+        format!("[{siblings}t'{{{}x}}']", "-".repeat(256)),
+        format!("[{siblings}lambda x, y]"),
         format!("{}[{},x]", "-".repeat(130), "-".repeat(130)),
         format!("x{}", " + \\\n x".repeat(130)),
     ] {
@@ -910,5 +911,55 @@ fn expression_cost_includes_active_and_deferred_prefixes() {
         "t'{x}'",
     ] {
         assert!(analyze("x.py", source.as_bytes()).is_ok(), "{source}");
+    }
+}
+
+#[test]
+fn wide_elements_have_independent_expression_costs() {
+    let siblings = "0,\n".repeat(130);
+    let interpolation = "f'{value}', ".repeat(65);
+    let templates = "t'{value}', ".repeat(65);
+    let dictionary: String = (0..100)
+        .map(|n| format!("{n}: lambda x, y=1: x + y,\n"))
+        .collect();
+    let generators = "(item for item in values), ".repeat(65);
+    for source in [
+        format!("[{siblings}lambda: 0]"),
+        format!("[{siblings}lambda x, y: x + y]"),
+        format!("[{siblings}lambda fn=lambda x, y=0: x + y, z=2: fn(z)]"),
+        format!("[{siblings}lambda x: lambda y, z: (x, y, z)]"),
+        format!("{{{dictionary}}}"),
+        format!("call({interpolation}{templates})"),
+        format!("[{siblings}[x for x, y in values], 1, (x for x in y), 2]"),
+        format!("call({generators})"),
+        format!("call([({siblings}f'{{x}}')], \\\n[lambda x, y: x + y, {siblings}0])"),
+        format!("{}[{siblings}lambda: 0]{}", "(".repeat(29), ")".repeat(29)),
+    ] {
+        assert!(analyze("wide.py", source.as_bytes()).is_ok(), "{source}");
+    }
+}
+
+#[test]
+fn separators_inside_lambda_headers_and_comprehension_targets_keep_their_cost() {
+    let parameters: String = (0..130).map(|n| format!("p{n}=0,")).collect();
+    let targets: String = (0..130).map(|n| format!("p{n},")).collect();
+    let long_default = "0 + ".repeat(130);
+    for source in [
+        format!("[lambda {parameters}: 0, 1]"),
+        format!("[lambda fn=lambda {parameters}: 0, z=2: fn(z), 1]"),
+        format!("[lambda fn=lambda a, b: a, z={long_default}0: fn(z), 1]"),
+        format!("[[0 for {targets} in rows], 1]"),
+        format!("[(0 for {targets} in rows), 1]"),
+        format!("call(0){}(f'{{x}}', 1)", ".f(0)".repeat(130)),
+        format!("({})", ["[build(key=key) for key in keys]"; 24].join(" + ")),
+        format!("{}[{},lambda: 0]", "-".repeat(130), "-".repeat(130)),
+    ] {
+        let Err(ProcessingError::Limit(message)) = analyze("cost.py", source.as_bytes()) else {
+            panic!("expected expression limit for {source}");
+        };
+        assert!(
+            message.contains("expression complexity limit of 256"),
+            "{message}"
+        );
     }
 }

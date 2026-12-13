@@ -87,7 +87,11 @@ class Release(unittest.TestCase):
                  ' '*depth + 'def _p(self): pass\n' + ' '*depth + 'def f(self): pass\n')
         self.put('later.py', 'def _p(): pass\ndef f(): pass\n')
         run = self.scan(2)
-        self.assertIn('deep.py: File error: Source exceeds the parser complexity limit', run.stderr)
+        self.assertIn(
+            'deep.py: File error: Source exceeds the combined nesting and indentation limit '
+            'of 32 levels at line 34, column 1',
+            run.stderr,
+        )
         self.assertIn('later.py:2:1: PSC002', run.stdout)
         self.assertIn('Checked 1 of 2 Python files.', run.stdout)
 

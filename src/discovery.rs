@@ -156,6 +156,44 @@ fn display_path(cwd: &Path, path: &Path) -> PathBuf {
     }
 }
 
+// Bound the paths and errors retained before identity deduplication. Home
+// Assistant alone has over 21,000 Python candidates in a normal checkout.
+const MAX_ENTRIES: usize = 32_768;
+
+enum DiscoveryLimit {
+    Entries,
+    Diagnostics,
+    Deadline,
+}
+
+impl DiscoveryLimit {
+    fn check(entries: usize, errors: &DiscoveryErrors, deadline: Instant) -> Result<(), Self> {
+        if errors.full {
+            Err(Self::Diagnostics)
+        } else if entries + errors.entries.len() >= MAX_ENTRIES {
+            Err(Self::Entries)
+        } else if Instant::now() >= deadline {
+            Err(Self::Deadline)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn message(self) -> String {
+        match self {
+            Self::Entries => format!(
+                "Incomplete report: discovery limit of {MAX_ENTRIES} candidates and errors reached"
+            ),
+            Self::Diagnostics => {
+                "Incomplete report: discovery diagnostic budget of 32 MiB reached".into()
+            }
+            Self::Deadline => {
+                "Incomplete report: run time limit of 300 seconds reached during discovery".into()
+            }
+        }
+    }
+}
+
 fn walk(
     root: &Path,
     candidates: &mut BTreeSet<PathBuf>,
@@ -163,12 +201,12 @@ fn walk(
     cwd: &Path,
     exclusions: &Exclusions,
     deadline: Instant,
-) -> bool {
+) -> Result<(), DiscoveryLimit> {
     if Instant::now() >= deadline {
-        return false;
+        return Err(DiscoveryLimit::Deadline);
     }
     if excluded(root) || exclusions.excludes_root(root) {
-        return true;
+        return Ok(());
     }
     let exclusions = exclusions.clone();
     let walker = WalkBuilder::new(root)
@@ -185,12 +223,7 @@ fn walk(
         })
         .build();
     for entry in walker {
-        if errors.full
-            || candidates.len() + errors.entries.len() >= MAX_ENTRIES
-            || Instant::now() >= deadline
-        {
-            return false;
-        }
+        DiscoveryLimit::check(candidates.len(), errors, deadline)?;
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
@@ -213,7 +246,10 @@ fn walk(
             candidates.insert(display_path(cwd, entry.path()));
         }
     }
-    Instant::now() < deadline
+    if Instant::now() >= deadline {
+        return Err(DiscoveryLimit::Deadline);
+    }
+    Ok(())
 }
 
 type FileIdentity = (u64, u64);
@@ -382,8 +418,6 @@ fn add_input(
     Ok(())
 }
 
-pub(crate) const MAX_ENTRIES: usize = 10_000;
-
 pub fn discover(
     cwd: &Path,
     inputs: &[PathBuf],
@@ -393,13 +427,12 @@ pub fn discover(
     let mut result = Discovery::default();
     let mut roots = BTreeSet::new();
     let mut candidates = BTreeSet::new();
-    let mut incomplete = false;
+    let mut incomplete = None;
     for input in inputs {
-        if result.errors.full
-            || roots.len() + candidates.len() + result.errors.entries.len() >= MAX_ENTRIES
-            || Instant::now() >= deadline
+        if let Err(limit) =
+            DiscoveryLimit::check(roots.len() + candidates.len(), &result.errors, deadline)
         {
-            incomplete = true;
+            incomplete = Some(limit);
             break;
         }
         let path: PathBuf = cwd.join(input).components().collect();
@@ -410,7 +443,7 @@ pub fn discover(
         }
     }
     for root in roots {
-        if !walk(
+        if let Err(limit) = walk(
             &root,
             &mut candidates,
             &mut result.errors,
@@ -418,14 +451,14 @@ pub fn discover(
             exclusions,
             deadline,
         ) {
-            incomplete = true;
+            incomplete.get_or_insert(limit);
             break;
         }
     }
     let mut seen = HashSet::new();
     for path in candidates {
         if Instant::now() >= deadline {
-            incomplete = true;
+            incomplete.get_or_insert(DiscoveryLimit::Deadline);
             break;
         }
         match identity(&path) {
@@ -439,11 +472,11 @@ pub fn discover(
             }
         }
     }
-    if incomplete || result.errors.full {
-        result.errors.entries.insert((
-            ".".into(),
-            "Incomplete report: discovery entry, diagnostic size or time limit reached".into(),
-        ));
+    if result.errors.full {
+        incomplete.get_or_insert(DiscoveryLimit::Diagnostics);
+    }
+    if let Some(limit) = incomplete {
+        result.errors.entries.insert((".".into(), limit.message()));
     }
     result
 }

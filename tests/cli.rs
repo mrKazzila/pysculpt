@@ -831,3 +831,51 @@ fn total_work_boundary_is_shared_by_the_library_and_cli() {
         }
     }
 }
+
+#[test]
+fn resource_limit_messages_distinguish_cost_depth_and_syntax() {
+    let project = Project::new();
+    project.put(
+        "cost.py",
+        format!("\u{feff}é=(\r\n    {}0)\n", "-".repeat(270)),
+    );
+    project.put("depth.py", format!("{}0{}", "(".repeat(33), ")".repeat(33)));
+    project.put("syntax.py", "x =\n");
+    let (stdout, stderr) = project.run(&["check", "--output-format", "json"], 2);
+    assert!(stderr.is_empty());
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    let errors = report["errors"].as_array().unwrap();
+    assert_eq!(errors.len(), 3);
+    for (error, message) in errors[..2].iter().zip([
+        "expression complexity limit of 256 cost units at line 2, column 258",
+        "combined nesting and indentation limit of 32 levels at line 1, column 33",
+    ]) {
+        assert_eq!(error["kind"], "file");
+        assert!(
+            error["message"].as_str().unwrap().contains(message),
+            "{error}"
+        );
+        assert!(error["range"].is_null());
+        assert!(error["line"].is_null());
+        assert!(error["column"].is_null());
+    }
+    assert_eq!(errors[2]["kind"], "parse");
+    assert_eq!(errors[2]["line"], 1);
+    assert!(errors[2]["range"].is_object());
+}
+
+#[test]
+fn single_recursive_check_can_discover_more_than_ten_thousand_files() {
+    let project = Project::new();
+    for file in 0..10_001 {
+        project.put(&format!("pkg/{:02}/{file:05}.py", file / 1000), "pass\n");
+    }
+    project.put("pysculpt.toml", "exclude = [\"ignored/\"]\n");
+    project.put("ignored/bad.py", "not valid syntax!");
+    let (stdout, stderr) = project.run(&["check", ".", "--output-format", "json"], 0);
+    assert!(stderr.is_empty());
+    let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
+    assert_eq!(report["summary"]["discovered_files"], 10_001);
+    assert_eq!(report["summary"]["checked_files"], 10_001);
+    assert_eq!(report["errors"], serde_json::json!([]));
+}

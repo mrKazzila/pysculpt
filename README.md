@@ -188,18 +188,23 @@ Both the CLI and the library's `analyze` apply fixed limits before building the 
 | Significant tokens across the whole file | 65,536 |
 
 Wide, shallow lists, tuples, dictionaries, function signatures and calls are
-supported within these limits. Each element and separator still consumes the
-file's token budget. Comments, line breaks, indentation tokens and EOF are free.
-A syntactically valid file can exceed a limit. The CLI reports a processing
-error for that path, continues with later files while the run budget permits,
-and exits with code 2 even if it also found structural violations.
+supported within these limits, including neighboring lambda expressions,
+comprehensions and interpolated strings. Each element and separator still consumes
+the file's token budget. Comments, line breaks, indentation tokens and EOF are free.
+Unusually complex expressions can exceed the fixed expression budget even when
+their Python syntax is valid. The CLI reports a processing error for that path,
+continues with later files while the run budget permits, and exits with code 2
+even if it also found structural violations.
 
 The CLI reuses one isolated parser process for up to 128 requests. Each exchange
 has a five-second deadline and the worker has a 512 MiB memory budget (total
 address space on Linux, additional address space on macOS, committed memory
 on Windows). A timeout or worker failure causes the next file to use a fresh
 worker. Discovery and checking share a 300-second deadline. Discovery allows
-up to 10,000 entries and retained diagnostics have a 32 MiB budget. The maximum
+up to 32,768 retained entries and reports incomplete results if it runs out
+of budget. The fixed entry budget caps paths and errors held before checking
+and accommodates repositories with more than 20,000 Python files. Retained
+diagnostics have a separate 32 MiB budget. The maximum
 worker response is 256 MiB. Direct library calls run Ruff in the caller's
 process and return `ProcessingError::Limit` for preflight limits. Callers that
 need time and memory isolation must provide it themselves.

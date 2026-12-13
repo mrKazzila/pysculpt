@@ -46,31 +46,73 @@ fn encoding(line: &str) -> Option<&str> {
 /// Maximum source size accepted by the library and CLI, in bytes.
 pub const MAX_SOURCE_BYTES: usize = 8 * 1024 * 1024;
 
+const MAX_DEPTH: usize = 32;
+const MAX_EXPRESSION_COST: usize = 256;
+const MAX_TOTAL_TOKENS: usize = 65_536;
+
+fn limit_at(source: &str, offset: usize, limit: &str) -> ProcessingError {
+    let source = &source[..offset];
+    let source = source.strip_prefix('\u{feff}').unwrap_or(source);
+    let mut line = 1;
+    let mut column = 1;
+    for part in source.universal_newlines() {
+        if part.as_full_str().len() == part.as_str().len() {
+            column = part.as_str().chars().count() + 1;
+        } else {
+            line += 1;
+        }
+    }
+    ProcessingError::Limit(format!(
+        "Source exceeds {limit} at line {line}, column {column}"
+    ))
+}
+
 fn check_complexity(source: &str) -> Result<(), ProcessingError> {
-    use ruff_python_ast::token::TokenKind::*;
+    use ruff_python_ast::token::TokenKind::{self, *};
     use ruff_python_parser::{Mode, lexer::lex};
 
-    const DEPTH: usize = 32;
-    const COST: usize = 256;
-    const TOTAL_TOKENS: usize = 65_536;
-    let mut remaining = TOTAL_TOKENS;
-    let limit = || ProcessingError::Limit("Source exceeds the parser complexity limit".into());
+    #[derive(Clone, Copy)]
+    struct Frame {
+        closer: TokenKind,
+        prefix: usize,
+        largest_sibling: usize,
+        lambda_headers: usize,
+        comprehension: bool,
+    }
+
+    let mut remaining = MAX_TOTAL_TOKENS;
     let mut lexer = lex(source, Mode::Module);
     let mut indent = 0usize;
     let mut depth = 0usize;
-    // Each frame holds its expected closer, the external prefix, and the most
-    // expensive completed sibling. Prefix is cumulative across active frames.
-    let mut frames = [(Rpar, 0usize, 0usize); DEPTH];
+    // Prefix includes the costs that must be paid even when a nested list is wide.
+    let mut frames = [Frame {
+        closer: Rpar,
+        prefix: 0,
+        largest_sibling: 0,
+        lambda_headers: 0,
+        comprehension: false,
+    }; MAX_DEPTH];
     let mut prefix = 0;
     let mut cost = 0;
-    let mut raw = 0;
-    let mut conservative = false;
+    let mut statement_tokens = 0;
+    let mut uncertain = false;
     loop {
         let kind = lexer.next_token();
+        let limit = |name: &str| limit_at(source, lexer.current_range().start().to_usize(), name);
+        let expression_limit = || {
+            limit(&format!(
+                "the expression complexity limit of {MAX_EXPRESSION_COST} cost units"
+            ))
+        };
+        let nesting_limit = || {
+            limit(&format!(
+                "the combined nesting and indentation limit of {MAX_DEPTH} levels"
+            ))
+        };
         match kind {
             EndOfFile => {
-                if depth > 0 && raw > COST {
-                    return Err(limit());
+                if depth > 0 && statement_tokens > MAX_EXPRESSION_COST {
+                    return Err(expression_limit());
                 }
                 return Ok(());
             }
@@ -79,37 +121,23 @@ fn check_complexity(source: &str) -> Result<(), ProcessingError> {
             Dedent => indent = indent.saturating_sub(1),
             Newline if depth == 0 => {
                 cost = 0;
-                raw = 0;
-                conservative = false;
+                statement_tokens = 0;
+                uncertain = false;
             }
-            Newline => conservative = true,
+            Newline => uncertain = true,
             _ => {
                 remaining = remaining.checked_sub(1).ok_or_else(|| {
-                    ProcessingError::Limit(format!(
-                        "Source exceeds the total work limit of {TOTAL_TOKENS} significant tokens per file; split the module"
+                    limit(&format!(
+                        "the total work limit of {MAX_TOTAL_TOKENS} significant tokens per file"
                     ))
                 })?;
-                raw += 1;
-                conservative |= matches!(
-                    kind,
-                    Unknown
-                        | Lambda
-                        | For
-                        | FStringStart
-                        | TStringStart
-                        | From
-                        | Import
-                        | With
-                        | Del
-                        | Match
-                        | Case
-                );
+                statement_tokens += 1;
                 match kind {
                     Lpar | Lbrace | Lsqb | FStringStart | TStringStart => {
-                        if depth + indent >= DEPTH {
-                            return Err(limit());
+                        if depth + indent >= MAX_DEPTH {
+                            return Err(nesting_limit());
                         }
-                        let close = match kind {
+                        let closer = match kind {
                             Lpar => Rpar,
                             Lbrace => Rbrace,
                             Lsqb => Rsqb,
@@ -117,36 +145,71 @@ fn check_complexity(source: &str) -> Result<(), ProcessingError> {
                             _ => TStringEnd,
                         };
                         prefix += cost + 1;
-                        frames[depth] = (close, prefix, 0);
+                        frames[depth] = Frame {
+                            closer,
+                            prefix,
+                            largest_sibling: 0,
+                            lambda_headers: 0,
+                            comprehension: false,
+                        };
                         depth += 1;
                         cost = 0;
                     }
                     Rpar | Rbrace | Rsqb | FStringEnd | TStringEnd if depth > 0 => {
                         depth -= 1;
-                        let (close, outer, largest) = frames[depth];
-                        conservative |= close != kind;
-                        prefix = if depth == 0 { 0 } else { frames[depth - 1].1 };
-                        cost = outer - prefix + cost.max(largest) + 1;
+                        let frame = frames[depth];
+                        uncertain |= frame.closer != kind || frame.lambda_headers != 0;
+                        prefix = if depth == 0 {
+                            0
+                        } else {
+                            frames[depth - 1].prefix
+                        };
+                        cost = frame.prefix - prefix + cost.max(frame.largest_sibling) + 1;
+                    }
+                    Lambda if depth > 0 => {
+                        frames[depth - 1].lambda_headers += 1;
+                        cost += 1;
+                    }
+                    Colon if depth > 0 => {
+                        let frame = &mut frames[depth - 1];
+                        // Defaults can contain another lambda at this same delimiter depth.
+                        frame.lambda_headers = frame.lambda_headers.saturating_sub(1);
+                        cost += 1;
+                    }
+                    For if depth > 0 => {
+                        // Commas within comprehension clauses can join targets in one expression.
+                        frames[depth - 1].comprehension = true;
+                        cost += 1;
                     }
                     Comma if depth > 0 => {
-                        conservative |= cost == 0;
-                        if prefix + cost + 1 > COST {
-                            return Err(limit());
+                        let frame = &mut frames[depth - 1];
+                        cost += 1;
+                        if prefix + cost > MAX_EXPRESSION_COST {
+                            return Err(expression_limit());
                         }
-                        let largest = &mut frames[depth - 1].2;
-                        *largest = (*largest).max(cost + 1);
-                        cost = 0;
+                        if frame.lambda_headers == 0 && !frame.comprehension {
+                            uncertain |= cost == 1;
+                            frame.largest_sibling = frame.largest_sibling.max(cost);
+                            cost = 0;
+                        }
                     }
                     _ => {
-                        conservative |=
-                            matches!(kind, Rpar | Rbrace | Rsqb | FStringEnd | TStringEnd);
+                        uncertain |= matches!(
+                            kind,
+                            Unknown | Rpar | Rbrace | Rsqb | FStringEnd | TStringEnd
+                        );
                         cost += 1;
                     }
                 }
             }
         }
-        if indent + depth > DEPTH || prefix + cost > COST || (conservative && raw > COST) {
-            return Err(limit());
+        if indent + depth > MAX_DEPTH {
+            return Err(nesting_limit());
+        }
+        if prefix + cost > MAX_EXPRESSION_COST
+            || (uncertain && statement_tokens > MAX_EXPRESSION_COST)
+        {
+            return Err(expression_limit());
         }
     }
 }
