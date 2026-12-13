@@ -218,5 +218,5 @@ platform compatibility. See [release preparation](docs/RELEASING.md).
 
 ## Contributing and license
 
-See [contributing](CONTRIBUTING.md), [QA tools and benchmarks](docs/qa/README.md), [architecture](docs/ARCHITECTURE.md) and
+See [contributing](CONTRIBUTING.md), [architecture](docs/ARCHITECTURE.md) and
 [roadmap](docs/ROADMAP.md). Licensed under the [MIT License](LICENSE).

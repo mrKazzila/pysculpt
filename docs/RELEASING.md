@@ -43,7 +43,7 @@ overwritten. Hashes verify integrity, not publisher authentication.
 ## Approval boundary
 
 M4 prepares implementation for independent final MVP acceptance. Local results
-and unexecuted platform jobs are reported separately in docs/qa/M4_REPORT.md.
+are summarized in the roadmap; remote platform jobs remain unexecuted.
 There is no remote result until the owner authorizes pushing and jobs execute.
 Final acceptance and publication require owner approval. Do not tag, push,
 publish releases or upload to registries as part of artifact preparation.

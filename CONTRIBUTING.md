@@ -20,7 +20,7 @@ python3 -B demo/m4_pyproject.py ./target/release/pysculpt -v
 ```
 
 The Python contract suite requires Python 3.11+. On Windows use the `.exe` path.
-Historical acceptance scripts and their usage are recorded in docs/qa; preserve
+Historical acceptance scripts live in `demo/`; preserve their
 expectations and report explicit platform skips. Permission-mode tests are POSIX
 only; Windows symlink creation may require Developer Mode or elevated privileges.
 

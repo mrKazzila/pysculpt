@@ -25,3 +25,7 @@ rustc-ice-*.txt
 
 # Prepared local release archives
 /dist/
+
+# Local documentation
+/docs/qa/
+/docs/HOW_CLI_WORKS_RU.md

@@ -9,10 +9,10 @@ The CLI is in user testing. Until the owner explicitly records that this phase h
 | M0 Discovery and design | Accepted | Parser selection, scope model, recognition limits, configuration and reporting contracts documented. |
 | M1 Core engine | Accepted | Pinned parser builds on Rust 1.98.0. Typed classifiers, recursive scopes, fixture coverage and the shared grouped-order validator are implemented. |
 | M2 Structural linter | Accepted | Read-only check implemented. All four MEDIUM findings have passed remediation verification. |
-| M2-R1 Correctness and remediation | Original fixes independently verified | All three original findings fixed. Both Rust toolchains and all 12 original release scenarios pass. [Remediation results](qa/M2_REMEDIATION_REPORT.md) |
-| M2-R2 Class header binding regression | PASS, ready for owner acceptance | M2-04 fixed. Both Rust toolchains pass 58 tests. Release CLI suites pass 13/13 and 21/21. [Remediation results](qa/M2_R2_REMEDIATION_REPORT.md) |
-| M3 Custom canon and configuration | Accepted | Independent acceptance completed with six quality gates, configuration stress checks and real-world exclusion verification. [Acceptance report](qa/M3_ACCEPTANCE_REPORT.md) |
-| M4 Release readiness | Implementation complete; independent review pending | JSON v1, rules/explain and four explicit init modes, public docs, native CI and artifact workflows. Local six gates and regressions pass; remote platform jobs remain unexecuted. [M4 report](qa/M4_REPORT.md), [pyproject amendment](qa/M4_PYPROJECT_REPORT.md) |
+| M2-R1 Correctness and remediation | Original fixes independently verified | All three original findings fixed. Both Rust toolchains and all 12 original release scenarios pass. |
+| M2-R2 Class header binding regression | PASS, ready for owner acceptance | M2-04 fixed. Both Rust toolchains pass 58 tests. Release CLI suites pass 13/13 and 21/21. |
+| M3 Custom canon and configuration | Accepted | Independent acceptance completed with six quality gates, configuration stress checks and real-world exclusion verification. |
+| M4 Release readiness | Implementation complete; independent review pending | JSON v1, rules/explain and four explicit init modes, public docs, native CI and artifact workflows. Local six gates and regressions pass; remote platform jobs remain unexecuted. |
 
 Review each milestone before starting the next. M0 review decisions include the conservative syntax indicators in RULES, the working-directory configuration root, UTF-8 input boundary and the JSON contract. The reference guide leaves these implementation choices open. Existing examples require no changes to the canonical groups.
 
