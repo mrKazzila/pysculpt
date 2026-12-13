@@ -1,0 +1,28 @@
+[build-system]
+requires = ["maturin==1.10.2"]
+build-backend = "maturin"
+
+[project]
+name = "pysculpt"
+dynamic = ["version"]
+description = "A Python structural linter"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+dependencies = []
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Programming Language :: Rust",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.urls]
+Repository = "https://github.com/mrKazzila/pysculpt"
+Documentation = "https://github.com/mrKazzila/pysculpt/blob/main/docs/INSTALLATION.md"
+Issues = "https://github.com/mrKazzila/pysculpt/issues"
+
+[tool.maturin]
+bindings = "bin"
+locked = true

@@ -1,51 +1,44 @@
-# Release preparation
+# Release procedure
 
-The proposed first public version is 0.1.0; it is currently unreleased. Cargo
-metadata names pysculpt, the actual GitHub repository, MIT license, README and
-Rust 1.98 MSRV. Ruff dependencies remain pinned at 0.0.23.
+Cargo.toml supplies the release version. A single source revision produces
+five Maturin wheels and five matching native archives. Each archive has a
+SHA-256 companion file.
 
-CI prepares stable Linux, macOS and Windows test/release builds, Linux fmt/clippy,
-and an explicit Rust 1.98.0 job. The portable M4 Python suites, including pyproject initialization, run on all three
-platforms. Historical M2/M3 scripts run on Unix because of PTY and POSIX filesystem
-assumptions. Existing Rust coverage is retained; path expectations use native
-separators. Portable tests cover hard-link deduplication on Windows too.
-Symlink tests explicitly skip only on missing Windows symlink privilege;
-permission-mode tests skip on Windows or when permissions cannot be enforced.
-Native Windows console/ACL behavior beyond these checks remains a gap.
+## Rehearsal
 
-## Artifact workflow
+Dispatch `release-artifacts.yml` on the reviewed release branch. It runs the
+existing cross-platform quality gates, builds the native matrix, and exercises
+the installed wheels and extracted archives. Linux builds use pinned manylinux
+images. The final job checks the expected bundle contents and records the source
+SHA, ref and checksums. A branch run builds artifacts without publishing.
 
-`release-artifacts.yml` is workflow_dispatch only, with contents: read and no
-publishing credentials. It neither creates tags nor publishes releases/packages.
-It tests and builds natively with locked resolution, runs the release CLI contract,
-and uploads CI artifacts.
+## After owner approval
 
-| Runner | Target |
-|---|---|
-| macos-15 | aarch64-apple-darwin |
-| macos-15-intel | x86_64-apple-darwin |
-| ubuntu-24.04 | x86_64-unknown-linux-gnu |
-| ubuntu-24.04-arm | aarch64-unknown-linux-gnu |
-| windows-2025 | x86_64-pc-windows-msvc |
+1. Confirm PyPI name availability and set up the pending Trusted Publisher for
+   `mrKazzila/pysculpt`, workflow `publish-pypi.yml`, environment `pypi`.
+   Protect that environment with the approved tag and required reviewers.
+   Confirm that the repository supports artifact attestations and protect the
+   release tag from modification.
+2. Require a passing rehearsal for the release revision. Verify its
+   platform results and release notes. Create the tag with
+   `git tag -a v0.1.0 APPROVED_SHA -m "pysculpt v0.1.0"` and push it with
+   `git push origin refs/tags/v0.1.0`.
+3. Run `gh workflow run release-artifacts.yml --ref v0.1.0` and wait for every
+   job to pass. Download the `distribution` artifact with
+   `gh run download RUN_ID -n distribution -D bundle`. Compare `bundle/SOURCE`
+   with the approved SHA and tag ref. From inside the bundle, run
+   `sha256sum --strict -c SHA256SUMS`. Verify the archive attestations with
+   `gh attestation verify ARCHIVE --repo mrKazzila/pysculpt --signer-workflow
+   mrKazzila/pysculpt/.github/workflows/release-artifacts.yml`.
+4. Create the draft with `gh release create v0.1.0 bundle/native/* --verify-tag
+   --draft --title v0.1.0 --notes-file RELEASE_NOTES`. After reviewing the assets
+   and notes, publish with `gh release edit v0.1.0 --draft=false`. Download an
+   archive and checksum from the public release, verify it and run a real
+   `pysculpt check`.
+5. Run `gh workflow run publish-pypi.yml --ref v0.1.0 -f build_run=RUN_ID`.
+   The workflow checks the tagged build's identity, wheel count and checksums.
+   Review that successful verification before approving the protected `pypi`
+   environment. After publication, run `uvx pysculpt@0.1.0 check .` on a Python
+   fixture and verify the published wheel set.
 
-Labels follow the [GitHub runner inventory](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
-All five requested architectures have preparation jobs; no cross-compiler is
-required. No target is certified until its native job passes. Older operating
-systems and musl are not certified; review compatibility before publication.
-
-Python 3.11+ `scripts/package_release.py --target TARGET` reads Cargo.toml,
-checks the executable version and exclusively creates
-`dist/pysculpt-VERSION-TARGET.tar.gz` (Unix) or `.zip` (Windows) plus a SHA-256
-companion file. Archives contain only the executable, LICENSE and standalone
-INSTALLATION.md under a predictably named directory. Existing archives are not
-overwritten. Hashes verify integrity, not publisher authentication.
-
-## Approval boundary
-
-M4 prepares implementation for independent final MVP acceptance. Local results
-are summarized in the roadmap; remote platform jobs remain unexecuted.
-There is no remote result until the owner authorizes pushing and jobs execute.
-Final acceptance and publication require owner approval. Do not tag, push,
-publish releases or upload to registries as part of artifact preparation.
-Homebrew, crates.io, PyPI, npm and pre-commit integration belong to a separate
-post-MVP distribution milestone.
+If a step fails, stop and review the published state before approving a retry.

@@ -1,11 +1,15 @@
 name: Prepare release artifacts
-# Manual preparation only: no tags, releases or package registry publication.
 on:
   workflow_dispatch:
 permissions:
   contents: read
+
 jobs:
-  archive:
+  quality:
+    uses: ./.github/workflows/ci.yml
+
+  target:
+    needs: quality
     strategy:
       fail-fast: false
       matrix:
@@ -16,11 +20,15 @@ jobs:
             target: x86_64-apple-darwin
           - os: ubuntu-24.04
             target: x86_64-unknown-linux-gnu
+            manylinux: x86_64
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
+            manylinux: aarch64
           - os: windows-2025
             target: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.os }}
+    env:
+      TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -28,24 +36,42 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - run: rustup toolchain install stable --profile minimal
-      - run: rustup default stable
-      - run: rustc --version --verbose
-      - run: cargo test --locked --all-features --target ${{ matrix.target }}
-      - run: cargo build --locked --release --target ${{ matrix.target }}
-      - name: Verify native release binary
+      - if: runner.os != 'Linux'
         shell: bash
+        run: bash scripts/build_release_target.sh "$TARGET"
+      - if: runner.os == 'Linux'
         env:
-          TARGET: ${{ matrix.target }}
-        run: |
-          binary="target/$TARGET/release/pysculpt"
-          if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
-          python -B demo/m4_regression.py "$binary" -v
-          python -B demo/m4_pyproject.py "$binary" -v
-      - name: Archive and checksum
-        run: python scripts/package_release.py --target ${{ matrix.target }}
+          MANYLINUX: ${{ matrix.manylinux }}
+        run: bash scripts/build_manylinux.sh "$TARGET" "$MANYLINUX"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: pysculpt-${{ matrix.target }}
-          path: dist/*
+          name: payload-${{ matrix.target }}
+          path: dist/
+          if-no-files-found: error
+
+  assembly:
+    needs: target
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: payload-*
+          merge-multiple: true
+          path: bundle
+      - run: python3 scripts/assemble_release.py bundle "$GITHUB_SHA" "$GITHUB_REF"
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-checksums: bundle/SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: distribution
+          path: bundle/
           if-no-files-found: error

@@ -50,3 +50,11 @@ concurrency limits. Stdout modes must work independently of project state and
 write no files. The portable pyproject acceptance suite is included in both CI
 and release artifact workflows. Existing M4 regressions and all six quality gates
 remain required. Neither this amendment nor acceptance authorizes publication.
+
+## v0.1.0 distribution
+
+Release through PyPI wheels and native GitHub Release archives. Revisit
+crates.io, cargo-binstall, Homebrew, Docker/GHCR, shell and PowerShell installers,
+Scoop, WinGet, Mise, Aqua, conda-forge, Nix, AUR, pkgx, npm/npx, a dedicated
+GitHub Action, pre-commit/prek and other package managers after the first
+release, based on user demand.

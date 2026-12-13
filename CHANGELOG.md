@@ -9,6 +9,8 @@
 - Version 1 JSON diagnostic contract and rules, explain and init commands.
 - Explicit pyproject initialization with append-only preparation, validation,
   permission preservation and atomic replacement; both init formats support stdout.
-- Cross-platform CI and manual native release artifact preparation.
-
-No formatting, autofix or automatic reordering is provided.
+- Isolated parser subprocess with execution and memory budgets, and recovery
+  after worker failure.
+- Shell completion generation and per-user installation.
+- Platform-specific PyPI wheels and native GitHub Release archives with
+  SHA-256 checksums.

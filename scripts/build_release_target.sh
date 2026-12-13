@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Run on a native runner, inside manylinux_2_28 for GNU/Linux.
+set -euo pipefail
+
+target=$1
+export MACOSX_DEPLOYMENT_TARGET=11.0
+rustup toolchain install 1.98.0 --profile minimal --target "$target"
+rustup default 1.98.0
+rustc --version --verbose
+python -m pip install 'maturin[patchelf]==1.10.2'
+
+cargo test --locked --all-features --target "$target"
+cargo build --locked --release --target "$target"
+compatibility=()
+if [[ "$target" == *-linux-gnu ]]; then
+    compatibility=(--compatibility manylinux_2_28 --auditwheel check)
+fi
+maturin build --locked --release --target "$target" --out dist/python "${compatibility[@]}"
+python scripts/package_release.py --target "$target" --out dist/native
+python -B scripts/verify_distribution.py "$target" --dist dist

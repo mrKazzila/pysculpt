@@ -11,18 +11,14 @@ ordering rules. Formatting, automatic reordering and autofix are not supported.
 
 ## Install
 
-Build from this checkout with Rust **1.98.0 or later**:
+After publication, run:
 
-```bash
-cargo build --locked --release
-./target/release/pysculpt --version
-cargo install --path . --locked
+```sh
+uvx pysculpt check .
 ```
 
-The executable does not need a Python installation. Once release binaries are
-published, download the archive for your platform, verify its SHA-256 checksum,
-and put the executable on PATH. No public release is asserted by this README.
-See [installation and platform status](docs/INSTALLATION.md).
+See the [installation guide](docs/INSTALLATION.md) for PyPI installation and
+native GitHub Release downloads.
 
 ## Quick start
 

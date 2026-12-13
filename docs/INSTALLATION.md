@@ -1,41 +1,48 @@
-# Installation
+# Install pysculpt
 
-pysculpt is a standalone Python structural linter. The executable does not require
-Python. Source builds require Rust 1.98.0 or later:
+These commands become available once v0.1.0 is published.
+
+## PyPI
+
+Run without installing a persistent command, or choose the installation that
+fits your environment:
 
 ```sh
-cargo build --locked --release
-cargo install --path . --locked
+uvx pysculpt check .
+uv tool install pysculpt
+uv add --dev pysculpt
+pip install pysculpt
+pipx install pysculpt
 ```
 
-## Release binaries, once available
+With a uv project dependency, run `uv run pysculpt check .`. After a tool
+installation, run `pysculpt check .`. The wheels require Python 3.9 or later
+for installation and ship the native executable with no runtime dependencies.
+For a pinned invocation, use `uvx pysculpt@0.1.0 check .`.
 
-Visit https://github.com/mrKazzila/pysculpt/releases and choose the matching target.
-Release preparation does not imply that a release has been published.
+## GitHub Releases
 
-| Platform | Target |
-|---|---|
-| macOS ARM64 | aarch64-apple-darwin |
-| macOS Intel | x86_64-apple-darwin |
-| Linux x86-64, GNU libc | x86_64-unknown-linux-gnu |
-| Linux ARM64, GNU libc | aarch64-unknown-linux-gnu |
-| Windows x86-64 | x86_64-pc-windows-msvc |
+Choose the archive for your system and download its `.sha256` file from the
+[release page](https://github.com/mrKazzila/pysculpt/releases).
 
-Archives are named `pysculpt-VERSION-TARGET.tar.gz` on Unix and
-`pysculpt-VERSION-TARGET.zip` on Windows. Each has a companion `.sha256` file.
-Verify before extracting: `sha256sum -c ARCHIVE.sha256` on Linux, or
-`shasum -a 256 -c ARCHIVE.sha256` on macOS. On Windows compare
-`Get-FileHash ARCHIVE.zip -Algorithm SHA256` with the companion file.
+| System | Archive target |
+| --- | --- |
+| macOS ARM64 | `aarch64-apple-darwin` |
+| macOS Intel | `x86_64-apple-darwin` |
+| Linux x86-64, glibc 2.28+ | `x86_64-unknown-linux-gnu` |
+| Linux ARM64, glibc 2.28+ | `aarch64-unknown-linux-gnu` |
+| Windows x86-64 | `x86_64-pc-windows-msvc` |
 
-Extract the archive and place `pysculpt` (or `pysculpt.exe`) in a directory on
-PATH. Preserve Unix executable permissions. Run `pysculpt --version`, then
-`pysculpt check .`. Keep the included MIT license.
+These are the v0.1.0 release targets. See the [readiness report](https://github.com/mrKazzila/pysculpt/blob/main/docs/qa/DISTRIBUTION_READINESS_REPORT.md)
+for test status.
 
-Only macOS ARM64 has local M4 runtime evidence. Other target jobs are prepared,
-not yet remotely executed. Native CI builds establish compatibility with their
-runner images only; older macOS, older GNU libc distributions, musl Linux and
-Windows ARM64 are not certified. macOS signing/notarization and OS package
-managers are outside this release preparation.
+From the download directory, run `sha256sum -c ARCHIVE.sha256` on Linux or
+`shasum -a 256 -c ARCHIVE.sha256` on macOS, replacing `ARCHIVE` with the full
+archive filename. On Windows, compare `Get-FileHash ARCHIVE.zip -Algorithm SHA256`
+with the downloaded checksum. For publisher provenance, use
+`gh attestation verify ARCHIVE --repo mrKazzila/pysculpt`.
 
-Configuration and JSON documentation are available in the repository:
-https://github.com/mrKazzila/pysculpt/tree/main/docs
+Extract the archive and move `pysculpt` or `pysculpt.exe` to a user-owned
+directory on your PATH. Preserve the executable permission on Unix. The native
+binary runs without Python. Run `pysculpt --version` and `pysculpt check .` to
+verify the installation.

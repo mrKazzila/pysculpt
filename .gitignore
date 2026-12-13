@@ -27,4 +27,5 @@ rustc-ice-*.txt
 /dist/
 
 # Local documentation
-/docs/qa/
+/docs/qa/*
+!/docs/qa/DISTRIBUTION_READINESS_REPORT.md
