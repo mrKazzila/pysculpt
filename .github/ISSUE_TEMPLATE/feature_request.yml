@@ -1,0 +1,66 @@
+name: Feature / Improvement
+description: Suggest an idea or improvement for pysculpt
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve pysculpt.
+
+        Before submitting, please check existing issues to see if the feature has already been requested.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the workflow, what you tried, and where you got stuck.
+      placeholder: |
+        Our team uses a custom class order. When CI reports PSC001,
+        reviewers spend time looking up the configured groups to explain a violation.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: Describe the behavior you want from pysculpt.
+      placeholder: |
+        Make it easy to see the active class order when investigating a PSC001 diagnostic.
+    validations:
+      required: true
+
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Example workflow
+      description: Show how you imagine using the feature step by step.
+      placeholder: |
+        1. Run pysculpt check . from the project root.
+        2. Open the CI output and find a PSC001 violation.
+        3. See the configured groups that explain the ordering conflict.
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Are there existing pysculpt features or workarounds you currently use?
+      placeholder: |
+        I open pyproject.toml and compare the configured class order with the diagnostic.
+
+  - type: textarea
+    id: additional_context
+    attributes:
+      label: Additional context
+      description: Add sample Python code, configuration, CLI output, or links that may help.
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: This request is related to pysculpt's functionality or workflow.
+          required: true

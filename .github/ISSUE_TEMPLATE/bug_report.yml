@@ -1,0 +1,99 @@
+name: Bug report
+description: Report a problem with pysculpt
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+        Please include minimal, reproducible details. Redact sensitive source code, paths, and credentials from examples and output.
+
+  - type: input
+    id: version
+    attributes:
+      label: pysculpt version or Git commit
+      description: Include the output of `pysculpt --version`, the Git commit, or the version you tried to install.
+    validations:
+      required: true
+
+  - type: input
+    id: platform
+    attributes:
+      label: Operating system and architecture
+      placeholder: "e.g., Ubuntu 24.04 x86-64 or macOS ARM64"
+    validations:
+      required: true
+
+  - type: input
+    id: installation
+    attributes:
+      label: Installation method
+      description: Include the method you used or attempted.
+      placeholder: "e.g., uvx, pip, GitHub Release archive, or built from source"
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: |
+        Describe the problem. For classification or ordering bugs, include the declaration and any rule ID reported.
+        For resource-limit or performance issues, include input size, timings, or the limit reported if known.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      placeholder: "e.g., PSC001 should report the public method declared after a private method."
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: List the smallest set of steps that reproduces the issue. Include the working directory if configuration or discovery matters.
+    validations:
+      required: true
+
+  - type: input
+    id: command
+    attributes:
+      label: Exact CLI command (if applicable)
+      description: Include all arguments, or provide the installation command if that is what failed.
+      placeholder: "pysculpt check example.py --select PSC001 --color never"
+
+  - type: textarea
+    id: source
+    attributes:
+      label: Minimal reproducible Python source (if applicable)
+      description: Include the smallest sanitized Python example that still reproduces the issue.
+      render: python
+
+  - type: textarea
+    id: rules
+    attributes:
+      label: Rules and settings (if applicable)
+      description: Include relevant settings from pysculpt.toml, pyproject.toml, or the file passed with --config. Include complete order lists if needed to reproduce the issue.
+      render: toml
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Diagnostics, errors, and exit code (if available)
+      description: Paste relevant stdout and stderr, or the JSON report if used. Include the exit code if the command returned one.
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-flight checks
+      options:
+        - label: I independently reproduced the issue using the steps above.
+          required: true
+        - label: I searched existing issues to avoid duplicates.
+          required: true

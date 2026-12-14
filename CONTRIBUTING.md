@@ -1,5 +1,23 @@
 # Contributing
 
+## Contribution policy
+
+AI-assisted contributions are welcome. You are responsible for the code and
+claims you submit. Independently reproduce bugs before reporting them. Disclose
+substantial AI assistance in your pull request. Understand, review, and
+independently validate your changes.
+
+Keep each pull request focused on one problem and include relevant regression
+tests for bug fixes. Discuss significant architectural changes, automated audits,
+and coordinated or automated PR series with the maintainer and obtain approval
+before proceeding. Minor documentation corrections can go directly to a PR.
+
+The maintainer may prioritize actual user-facing problems and decline changes
+outside the project scope. Unsolicited mass-generated reports and pull requests
+may be closed without review. Repeated abuse may lead to contribution restrictions.
+
+## Technical requirements
+
 Build with Rust 1.98.0 or later. Keep the parser pins and lockfile consistent.
 Read docs/ARCHITECTURE.md and docs/RULES.md before changing analysis;
 docs/references/STYLEGUIDE.md is normative for structural categories and defaults.

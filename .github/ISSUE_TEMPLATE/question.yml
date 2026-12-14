@@ -1,0 +1,34 @@
+name: Question / Help
+description: Ask a question about configuration or expected behavior
+title: "[Question]: "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask about configuration, CLI usage, or expected behavior. For example:
+
+        - How do I set a custom class or module order for PSC001 or PSC002?
+        - Why does an explicitly passed file get checked despite my exclusion?
+        - How do I check just PSC001, or verify that pysculpt is installed?
+
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      placeholder: "Which configuration file does pysculpt use when I run it from a subdirectory?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Context (optional)
+      description: Include the command, relevant settings, or an example file path if helpful. Redact private paths.
+      placeholder: |
+        Command examples
+        pysculpt check . --select PSC001
+        pysculpt explain PSC002
+
+        Example exclusion in pysculpt.toml
+        exclude = ["generated/"]
