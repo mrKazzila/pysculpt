@@ -26,3 +26,4 @@ Issues = "https://github.com/mrKazzila/pysculpt/issues"
 [tool.maturin]
 bindings = "bin"
 locked = true
+exclude = [".maintainer/**"]

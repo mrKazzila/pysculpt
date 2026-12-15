@@ -215,9 +215,12 @@ factories and unresolved inheritance are not inferred from names.
 
 macOS ARM64 is locally verified. Linux and Windows workflows are prepared;
 remote runtime results remain pending. A generated artifact alone does not prove
-platform compatibility. See [release preparation](docs/RELEASING.md).
+platform compatibility.
 
 ## Contributing and license
 
 See [contributing](CONTRIBUTING.md), [architecture](docs/ARCHITECTURE.md) and
-[roadmap](docs/ROADMAP.md). Licensed under the [MIT License](LICENSE).
+[code of conduct](.github/CODE_OF_CONDUCT.md). Report vulnerabilities through
+the [security policy](.github/SECURITY.md). Track future work in
+[GitHub Issues](https://github.com/mrKazzila/pysculpt/issues) and GitHub Projects.
+Licensed under the [MIT License](LICENSE).

@@ -33,8 +33,8 @@ Choose the archive for your system and download its `.sha256` file from the
 | Linux ARM64, glibc 2.28+ | `aarch64-unknown-linux-gnu` |
 | Windows x86-64 | `x86_64-pc-windows-msvc` |
 
-These are the v0.1.0 release targets. See the [readiness report](https://github.com/mrKazzila/pysculpt/blob/main/docs/qa/DISTRIBUTION_READINESS_REPORT.md)
-for test status.
+These are the v0.1.0 release targets. macOS ARM64 is locally verified;
+Linux and Windows runtime verification remains pending.
 
 From the download directory, run `sha256sum -c ARCHIVE.sha256` on Linux or
 `shasum -a 256 -c ARCHIVE.sha256` on macOS, replacing `ARCHIVE` with the full

@@ -26,8 +26,5 @@ rustc-ice-*.txt
 # Prepared local release archives
 /dist/
 
-# Local documentation
-/docs/qa/*
-!/docs/qa/DISTRIBUTION_READINESS_REPORT.md
-!/docs/qa/REAL_WORLD_COMPATIBILITY_REPORT.md
-!/docs/qa/REAL_WORLD_COMPATIBILITY_EVIDENCE.tsv
+# Private maintainer materials
+/.maintainer/

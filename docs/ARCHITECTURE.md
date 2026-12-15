@@ -1,6 +1,6 @@
 # Architecture
 
-The Rust 2024 package contains the accepted M1 library and the read-only CLI binary. They share the parser, classifiers and order validator through the public library API.
+The Rust 2024 package contains the analysis library and the read-only CLI binary. They share the parser, classifiers and order validator through the public library API.
 
 ## Parser and dependencies
 
@@ -18,7 +18,7 @@ Direct callers of `analyze` run Ruff in their own process. The CLI adds worker i
 
 ## From a file to a violation
 
-The M1 entry point is `analyze(module_name, bytes)`. It returns either a module scope or a processing error. `validate(&scope, &order)` returns borrowed PSC001 and PSC002 conflicts with both elements and their owning scope. A caller can validate the same model against multiple orders.
+The analysis entry point is `analyze(module_name, bytes)`. It returns either a module scope or a processing error. `validate(&scope, &order)` returns borrowed PSC001 and PSC002 conflicts with both elements and their owning scope. A caller can validate the same model against multiple orders.
 
 1. Discovery yields unique paths and processing errors. Read original UTF-8 bytes including original line endings. Ruff consumes the original text, including an optional UTF-8 BOM. UTF-8 encoding cookies accept utf-8, utf_8 and utf8, case-insensitively, in a first-line comment or a second-line comment after a blank or comment line. Report unsupported declared encodings, invalid UTF-8 and files exceeding the size or lexical complexity limits documented in the README as file errors.
 2. Parse once. For each direct module statement emit an element in source order. Each direct class owns a separate ordered vector for its body. Repeat for direct nested classes, including classes whose outer classification is unknown. A class header is classified in the enclosing execution context. Class-body lookup starts with module bindings and its own earlier bindings. Ordinary enclosing class locals are unavailable inside a nested class body.
@@ -32,7 +32,7 @@ The CLI resolves one configuration from the invocation working directory, with `
 
 The binary's configuration module parses TOML, extracts `tool.pysculpt` when appropriate, and deserializes a strict raw schema with serde. The validated configuration holds typed orders, deduplicated rule sets and compiled exclusion matchers. Omitted scopes use the library defaults. Explicit groups resolve to category enums by their existing keys and use `Order::from_groups` to check completeness and compile ranks. The CLI overrides the selected and ignored sets independently, then subtracts the ignored IDs to produce the effective rules. The library remains independent of CLI arguments, TOML and file discovery.
 
-Discovery uses the existing `ignore` crate for both its walker and gitignore-style configuration matchers. The selected file's containing directory anchors patterns. Outside that tree only unanchored basename patterns apply. Configuration patterns are additive and prune matching directories before traversal. Explicit Python files bypass discovery filters. The fixed entry budget bounds retained normalized Python candidates and discovery errors before physical identity deduplication. Explicit inputs also count pending distinct directory roots during the input collection phase. Ignored paths, ordinary visited directories, and non-Python files do not consume candidate slots. The 32,768-entry limit has headroom over the measured 21,189-file Home Assistant checkout while keeping collections bounded and avoiding a new configuration option. A report names the discovery limit, diagnostic budget or deadline if traversal stops early. See the [file discovery contract](../README.md#files-and-discovery).
+Discovery uses the existing `ignore` crate for both its walker and gitignore-style configuration matchers. The selected file's containing directory anchors patterns. Outside that tree only unanchored basename patterns apply. Configuration patterns are additive and prune matching directories before traversal. Explicit Python files bypass discovery filters. The fixed entry budget bounds retained normalized Python candidates and discovery errors before physical identity deduplication. Explicit inputs also count pending distinct directory roots during the input collection phase. Ignored paths, ordinary visited directories, and non-Python files do not consume candidate slots. The 32,768-entry limit has headroom over the measured 21,189-file Home Assistant checkout while keeping collections bounded and avoiding a new configuration option. A report names the discovery limit, diagnostic budget or deadline if traversal stops early. See the [file discovery contract](CONFIGURATION.md#files-and-discovery).
 
 ## CLI orchestration
 
@@ -71,7 +71,7 @@ JSON check output is one stdout object with integer schema_version (initially 1)
 
 Offsets are zero-based UTF-8 bytes with exclusive ends in the original file. Lines and columns start at one. Count Unicode scalar values, including tabs as one character, and each LF, CRLF or standalone CR as one line break. Build a line-start index once per file. Exit 2 if errors exist, otherwise 1 if violations exist, otherwise 0. Source bytes are only opened for reading.
 
-## M4 presentation and auxiliary commands
+## Output and auxiliary commands
 
 `json_reporter` adapts the existing CLI Run and Diagnostic records using serde
 and serde_json. The worker protocol also serializes library scopes and processing
@@ -95,9 +95,8 @@ it. --stdout performs no file writes. An informational existing-config notice
 does not parse or merge that candidate.
 
 CI and archive preparation remain outside the binary and library.
-See [release preparation](RELEASING.md).
 
-## M4 pyproject initialization amendment
+## pyproject.toml initialization
 
 `init --pyproject` explicitly selects namespaced defaults; --stdout bypasses all
 filesystem work in either format. Generation reuses the same typed order and

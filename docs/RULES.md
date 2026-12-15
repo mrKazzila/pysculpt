@@ -1,6 +1,6 @@
 # Structural lint rules
 
-[STYLEGUIDE.md](references/STYLEGUIDE.md) defines category identifiers, group membership and built-in order. [Examples](references/STYLEGUIDE_EXAMPLES.md) illustrate expected results. The following recognition policy describes the M1 classifier.
+[STYLEGUIDE.md](references/STYLEGUIDE.md) defines category identifiers, group membership and built-in order. [Examples](references/STYLEGUIDE_EXAMPLES.md) illustrate expected results. The following recognition policy describes the classifier.
 
 | Rule | Scope | Example violation |
 |---|---|---|
