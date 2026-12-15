@@ -290,13 +290,11 @@ fn replace(temporary: tempfile::NamedTempFile, path: &Path) -> io::Result<()> {
 fn replace(temporary: tempfile::NamedTempFile, path: &Path) -> io::Result<()> {
     use std::{os::windows::ffi::OsStrExt, ptr};
     use windows_sys::Win32::Storage::FileSystem::ReplaceFileW;
+    // ReplaceFileW opens the replacement without sharing; close our handle first.
+    // TempPath retains cleanup on failure while the original stays locked.
+    let temporary = temporary.into_temp_path();
     let target: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
-    let source: Vec<u16> = temporary
-        .path()
-        .as_os_str()
-        .encode_wide()
-        .chain(Some(0))
-        .collect();
+    let source: Vec<u16> = temporary.as_os_str().encode_wide().chain(Some(0)).collect();
     // SAFETY: both paths are NUL-terminated and alive for the call. Null optional
     // pointers request no backup. Flags=0 requires preservation of the target DACL.
     let success = unsafe {
@@ -312,7 +310,7 @@ fn replace(temporary: tempfile::NamedTempFile, path: &Path) -> io::Result<()> {
     if success == 0 {
         return Err(io::Error::last_os_error());
     }
-    // NamedTempFile cleans up on errors; after success its old path no longer exists.
+    // TempPath cleans up on errors; after success its old path no longer exists.
     Ok(())
 }
 
@@ -347,6 +345,26 @@ mod tests {
         fs::write(&path, "# original\n").unwrap();
         assert!(unchanged(&path, &mut file, &identity, &metadata, "# original\n").is_err());
         assert_eq!(fs::read_to_string(path).unwrap(), "# original\n");
+    }
+
+    #[test]
+    fn replacement_succeeds_while_original_is_locked() {
+        let root = tempfile::tempdir().unwrap();
+        let target = root.path().join("pyproject.toml");
+        fs::write(&target, "# original\n").unwrap();
+        let file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&target)
+            .unwrap();
+        file.try_lock().unwrap();
+        let mut temporary = tempfile::NamedTempFile::new_in(root.path()).unwrap();
+        temporary.write_all(b"# replacement\n").unwrap();
+        let temporary_path = temporary.path().to_owned();
+        replace(temporary, &target).unwrap();
+        assert_eq!(fs::read_to_string(&target).unwrap(), "# replacement\n");
+        assert!(!temporary_path.exists());
+        drop(file);
     }
 
     #[test]
