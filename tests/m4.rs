@@ -116,7 +116,7 @@ fn explanation_examples_are_checked_by_the_engine() {
     fs::write(root.path().join("pysculpt.toml"), "broken [").unwrap();
     for rule in ["PSC001", "PSC002"] {
         let output = run(root.path(), &["explain", rule], 0);
-        let text = String::from_utf8(output.stdout).unwrap();
+        let text = String::from_utf8(output.stdout).unwrap().replace("\r\n", "\n");
         let examples: Vec<_> = text
             .split("```python\n")
             .skip(1)
