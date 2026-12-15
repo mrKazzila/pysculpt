@@ -202,6 +202,9 @@ impl Default for ValidatedConfig {
 
 fn load(path: &Path) -> Result<Option<ValidatedConfig>, ConfigError> {
     let read_error = |error| ConfigError::new(path, "reading", error);
+    if !fs::metadata(path).map_err(read_error)?.is_file() {
+        return Err(read_error(io::Error::other("expected a regular file")));
+    }
     let mut options = fs::OpenOptions::new();
     options.read(true);
     #[cfg(unix)]
