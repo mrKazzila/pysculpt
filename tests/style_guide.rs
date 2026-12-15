@@ -8,7 +8,8 @@ type ClassFixture = (&'static str, &'static [Option<C>]);
 type Pair<'a> = (&'a str, &'a str, &'a str, &'a str);
 
 fn example(index: usize) -> Scope<M> {
-    let source = EXAMPLES
+    let examples = EXAMPLES.replace("\r\n", "\n");
+    let source = examples
         .split("```python\n")
         .nth(index + 1)
         .unwrap()
@@ -367,13 +368,16 @@ fn nested_violation_only() {
 }
 #[test]
 fn fixture_inventory() {
-    assert_eq!(EXAMPLES.matches("```python\n").count(), 16);
+    assert_eq!(
+        EXAMPLES.lines().filter(|line| *line == "```python").count(),
+        16
+    );
 }
 
 #[test]
 fn builtins_match_every_group_in_the_guide() {
     // Read the two literal arrays in the normative example without a TOML runtime dependency.
-    let guide = include_str!("../docs/references/STYLEGUIDE.md");
+    let guide = include_str!("../docs/references/STYLEGUIDE.md").replace("\r\n", "\n");
     let groups: Vec<Vec<Vec<&str>>> = guide
         .split("order = [\n")
         .skip(1)
