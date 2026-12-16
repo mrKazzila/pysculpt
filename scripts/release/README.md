@@ -10,7 +10,7 @@ These scripts package local artifacts, assemble a complete bundle, and provide e
 | --- | --- |
 | [package_release.py](package_release.py) | Create a target archive and SHA-256 sidecar from a built binary. |
 | [assemble_release.py](assemble_release.py) | Validate a complete bundle and write `SOURCE` and `SHA256SUMS`. |
-| [manage.py](manage.py) | Check release metadata, print notes, create/push a tag, or dispatch publication. |
+| [manage.py](manage.py) | Manage the explicit release lifecycle through Git and the official GitHub CLI. |
 
 ## Usage
 

@@ -10,8 +10,11 @@ class ReleaseTests(unittest.TestCase):
     def test_versions(self):
         for value in ("0.1.0", "1.2.3-rc.1", "1.2.3+build.2"):
             self.assertEqual(release.version(value), value)
-        for value in ("v1.2.3", "01.2.3", "1.2", "1.2.3-01", "1.2.3;exit"):
+        for value in ("01.2.3", "1.2", "1.2.3-01", "1.2.3;exit"):
             with self.assertRaises(ValueError): release.version(value)
+
+    def test_version_prefix(self):
+        self.assertEqual(release.version("v1.2.3"), "1.2.3")
 
     def test_changelog(self):
         text = "## Unreleased\nfuture\n## 1.2.3 — 2026-12-16\n- change\n### Fixes\n- fix\n## 1.2.2\nold"
@@ -47,6 +50,55 @@ class ReleaseTests(unittest.TestCase):
         with patch("sys.argv", ["release", "publish", "1.2.3", "123"]), patch.object(release, "run") as run:
             self.assertEqual(release.main(), 0)
             run.assert_called_once_with("gh", "workflow", "run", "publish-pypi.yml", "--ref", "v1.2.3", "-f", "build_run=123")
+
+    def test_cli_commands(self):
+        cases = [
+            (["build", "v1.2.3"], ("gh", "workflow", "run", "release-artifacts.yml", "--ref", "v1.2.3")),
+            (["runs"], ("gh", "run", "list", "--workflow", "release-artifacts.yml", "--limit", "20")),
+            (["watch", "123"], ("gh", "run", "watch", "123", "--exit-status")),
+            (["logs", "123"], ("gh", "run", "view", "123", "--log-failed")),
+            (["view", "1.2.3"], ("gh", "release", "view", "v1.2.3")),
+            (["open", "v1.2.3"], ("gh", "release", "view", "v1.2.3", "--web")),
+        ]
+        for args, expected in cases:
+            with self.subTest(args=args), patch("sys.argv", ["release", *args]), patch.object(release, "execute") as execute:
+                self.assertEqual(release.main(), 0)
+                execute.assert_called_once_with(*expected)
+
+    def test_download_isolation(self):
+        good = '{"workflowName":"Prepare release artifacts","status":"completed","conclusion":"success"}'
+        with tempfile.TemporaryDirectory() as temp, patch.object(release, "ROOT", Path(temp)), patch.object(release, "run", return_value=good), patch.object(release, "execute") as execute:
+            release.download("123")
+            execute.assert_called_once_with("gh", "run", "download", "123", "--name", "distribution", "--dir", "bundle")
+            with self.assertRaises(ValueError): release.download("456")
+            self.assertEqual(execute.call_count, 1)
+        with tempfile.TemporaryDirectory() as temp, patch.object(release, "ROOT", Path(temp)), patch.object(release, "run", return_value='{}'), patch.object(release, "execute") as execute:
+            with self.assertRaises(ValueError): release.download("123")
+            self.assertFalse((Path(temp) / "bundle").exists())
+            execute.assert_not_called()
+
+    def test_finalize_confirmation(self):
+        good = '{"isDraft":true,"tagName":"v1.2.3"}'
+        for answer in ("no", "publish v1.2.3"):
+            with patch.object(release, "run", return_value=good), patch("builtins.input", return_value=answer), patch.object(release, "execute") as execute:
+                if answer == "no":
+                    with self.assertRaises(ValueError): release.finalize("1.2.3")
+                    execute.assert_not_called()
+                else:
+                    release.finalize("v1.2.3")
+                    execute.assert_called_once_with("gh", "release", "edit", "v1.2.3", "--draft=false")
+        with patch.object(release, "run", return_value='{"isDraft":false,"tagName":"v1.2.3"}'), patch.object(release, "execute") as execute:
+            with self.assertRaises(ValueError): release.finalize("1.2.3")
+            execute.assert_not_called()
+
+    def test_failure_status(self):
+        import subprocess
+        with patch("sys.argv", ["release", "watch", "123"]), patch.object(release, "execute", side_effect=subprocess.CalledProcessError(7, "gh")):
+            self.assertEqual(release.main(), 7)
+
+    def test_invalid_run_ids(self):
+        for value in ("0", "-1", "latest", "1;exit", ""):
+            with self.assertRaises(ValueError): release.run_id(value)
 
 
 if __name__ == "__main__":
