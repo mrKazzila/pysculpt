@@ -20,5 +20,5 @@ if [[ "$target" == *-linux-gnu ]]; then
     maturin_args+=(--compatibility manylinux_2_28 --auditwheel check)
 fi
 maturin "${maturin_args[@]}"
-python scripts/package_release.py --target "$target" --out dist/native
-python -B scripts/verify_distribution.py "$target" --dist dist
+python scripts/release/package_release.py --target "$target" --out dist/native
+python -B -m scripts.verification.verify_distribution "$target" --dist dist

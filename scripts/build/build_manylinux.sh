@@ -19,5 +19,5 @@ docker run --rm -e TARGET="$target" -v "$PWD:/io" -w /io "$image" bash -ec '
         curl --proto "=https" --tlsv1.2 -fsSLo /tmp/rustup-init.sh https://sh.rustup.rs
         sh /tmp/rustup-init.sh -y --profile minimal --default-toolchain none
     fi
-    bash scripts/build_release_target.sh "$TARGET"
+    bash scripts/build/build_release_target.sh "$TARGET"
 '

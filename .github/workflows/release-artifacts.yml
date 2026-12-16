@@ -1,5 +1,7 @@
 name: Prepare release artifacts
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,11 +40,11 @@ jobs:
           python-version: '3.12'
       - if: runner.os != 'Linux'
         shell: bash
-        run: bash scripts/build_release_target.sh "$TARGET"
+        run: bash scripts/build/build_release_target.sh "$TARGET"
       - if: runner.os == 'Linux'
         env:
           MANYLINUX: ${{ matrix.manylinux }}
-        run: bash scripts/build_manylinux.sh "$TARGET" "$MANYLINUX"
+        run: bash scripts/build/build_manylinux.sh "$TARGET" "$MANYLINUX"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: payload-${{ matrix.target }}
@@ -65,7 +67,7 @@ jobs:
           pattern: payload-*
           merge-multiple: true
           path: bundle
-      - run: python3 scripts/assemble_release.py bundle "$GITHUB_SHA" "$GITHUB_REF"
+      - run: python3 scripts/release/assemble_release.py bundle "$GITHUB_SHA" "$GITHUB_REF"
       - if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
         with:

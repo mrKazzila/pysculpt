@@ -28,3 +28,10 @@ rustc-ice-*.txt
 
 # Private maintainer materials
 /.maintainer/
+
+/bundle/
+__pycache__/
+*.pyc
+
+# Personal Just recipes
+/just/local.just

@@ -37,6 +37,19 @@ python3 -B demo/m4_regression.py ./target/release/pysculpt -v
 python3 -B demo/m4_pyproject.py ./target/release/pysculpt -v
 ```
 
+Optionally, use Just as a local command runner. Run `just` or
+`just --list` to see recipes grouped by build and quality. Recipes run
+from the repository root, including when invoked from a subdirectory.
+`just quality` runs the first four checks above without modifying source files;
+`just test-tooling` runs the Python tooling regression tests;
+`just test-msrv` reads the Rust version from `Cargo.toml`. The MSRV release build
+and Python contract suites remain separate checks. `just build`, `just check`,
+`just test-cli` and `just doc` provide focused development commands; `just fmt`
+explicitly formats source files. Forward CLI arguments with, for example,
+`just run --help` or `just run-release check "path with spaces/example.py"`.
+Just is not required to build or install pysculpt; direct Cargo commands and CI
+remain unchanged.
+
 The Python contract suite requires Python 3.11+. On Windows use the `.exe` path.
 Historical acceptance scripts live in `demo/`; preserve their
 expectations and report explicit platform skips. Permission-mode tests are POSIX

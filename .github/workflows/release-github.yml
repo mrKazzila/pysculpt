@@ -1,0 +1,39 @@
+name: Create approved GitHub draft
+on:
+  workflow_call:
+    inputs:
+      build_run:
+        description: Exact approved distribution build run
+        required: true
+        type: string
+permissions: {}
+
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.build_run }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify approved source, bundle and notes
+        run: bash scripts/verification/verify_release_build.sh
+      - name: Create draft without replacing an existing release
+        shell: bash
+        run: |
+          set -euo pipefail
+          # A failed API lookup is not evidence that a release is absent.
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -Fxq "$GITHUB_REF_NAME" <<< "$releases"; then
+            echo "Release already exists; inspect it manually. No assets were overwritten." >&2
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" bundle/native/* \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "pysculpt $GITHUB_REF_NAME" --notes-file release-notes.md
