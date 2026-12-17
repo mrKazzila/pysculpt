@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+rust_changed=false
+tooling_changed=false
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [[ "$local_ref" == refs/heads/* ]] || continue
+  [[ ! "$local_sha" =~ ^0+$ ]] || continue
+
+  if [[ "$remote_sha" =~ ^0+$ ]]; then
+    rust_changed=true
+    tooling_changed=true
+    continue
+  fi
+
+  if ! git cat-file -e "${remote_sha}^{commit}" 2>/dev/null; then
+    rust_changed=true
+    tooling_changed=true
+    continue
+  fi
+
+  while IFS= read -r -d '' path; do
+    case "$path" in
+      *.rs|Cargo.toml|Cargo.lock|rust-toolchain*|.cargo/*) rust_changed=true ;;
+      tests/tooling/*|scripts/*.py|pyproject.toml) tooling_changed=true ;;
+    esac
+  done < <(git diff --name-only -z "$remote_sha" "$local_sha")
+done
+
+if "$rust_changed"; then
+  echo 'Running Clippy and Rust tests...'
+  cargo clippy --locked --all-targets --all-features -- -D warnings
+  cargo test --locked --all-features
+fi
+
+if "$tooling_changed"; then
+  echo 'Running Python tooling tests...'
+  python3 -B -m unittest discover -s tests/tooling -p 'test_*.py'
+fi

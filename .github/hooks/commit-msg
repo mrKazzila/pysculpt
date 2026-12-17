@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+message_file=${1:-}
+if [[ -z "$message_file" || ! -f "$message_file" ]]; then
+  echo 'commit-msg: message file is missing' >&2
+  exit 1
+fi
+
+subject=$(sed -n '/^[[:space:]]*#/d; /^[[:space:]]*$/d; p; q' "$message_file")
+if [[ -z "$subject" ]]; then
+  echo 'commit-msg: subject is empty' >&2
+  exit 1
+fi
+
+case "$subject" in
+  Merge\ *|Revert\ \"*|Reapply\ \"*) exit 0 ;;
+  fixup\!\ *|squash\!\ *|amend\!\ *) subject=${subject#*\! } ;;
+esac
+
+if [[ "$subject" =~ ^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9][a-z0-9_-]*\))?\!?:\ .+ ]]; then
+  exit 0
+fi
+
+echo "commit-msg: expected 'type(scope): subject' (scope optional; ! marks a breaking change)" >&2
+echo 'Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert' >&2
+exit 1

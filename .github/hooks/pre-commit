@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+git diff --cached --check
+
+rust_changed=false
+while IFS= read -r -d '' path; do
+  case "$path" in
+    *.rs)
+      rust_changed=true
+      if ! git diff --quiet -- "$path"; then
+        echo "pre-commit: $path has staged and unstaged changes; stage or stash it before committing" >&2
+        exit 1
+      fi
+      ;;
+    rustfmt.toml|.rustfmt.toml) rust_changed=true ;;
+  esac
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+
+if "$rust_changed"; then
+  echo 'Checking Rust formatting...'
+  cargo fmt --all -- --check
+fi
