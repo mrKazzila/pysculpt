@@ -1,5 +1,43 @@
 # Configuration and file discovery
 
+## CLI usage
+
+```bash
+pysculpt check .
+pysculpt check src/ tests/
+pysculpt check src/service.py --color never
+pysculpt check . --output-format json
+pysculpt check . --config pysculpt.toml
+pysculpt check . --select PSC001
+pysculpt check . --ignore PSC002
+pysculpt rules
+pysculpt explain PSC001
+pysculpt explain PSC002
+pysculpt --help
+pysculpt --version
+```
+
+`check` defaults to the current directory and text output. Multiple inputs are
+sorted and deduplicated. `rules`, `explain`, standalone `init` and both stdout
+initialization modes work beside malformed project configuration. See
+[initialization](#initialization) for file creation and update guarantees, and
+[Installation](INSTALLATION.md#shell-completion) for shell completion setup.
+
+### Output and exit codes
+
+Text mode writes violations and counts to stdout, processing errors to stderr.
+`--color auto|always|never` controls text colors. JSON mode emits one document on
+stdout, including configuration and processing failures, with no text summary or
+terminal colors. It contains `schema_version: 1`, `summary`, `violations` and
+`errors`. See the [JSON contract and schema](JSON_OUTPUT.md) for field meanings,
+positions and argument-error exceptions.
+
+| Exit | Meaning |
+|---|---|
+| 0 | No enabled violations or processing errors, including empty discovery. |
+| 1 | Enabled structural violations. |
+| 2 | Argument, configuration or processing errors; takes priority over violations. |
+
 ## Initialization
 
 Select the format explicitly; existing files never select a mode automatically.
@@ -139,10 +177,13 @@ Matching directories are pruned, including when a directory is passed below a ma
 
 ## Check resource limits
 
-Discovery retains up to 10,000 entries. The checker budgets 32 MiB for
+Discovery retains up to 32,768 entries. The checker budgets 32 MiB for
 diagnostic records and checks a five-minute deadline between operations.
 These are application limits. A blocking filesystem call or an in-flight
 worker request can finish after the deadline. On exhaustion, the CLI reports
 the partial results and exits with code 2. JSON includes the reason in
 `errors`; `discovered_files` counts identified files and `failed_files`
 includes discovered files whose checks did not finish.
+
+See [supported syntax and resource limits](RULES.md#supported-syntax-and-resource-limits)
+for per-file limits and parser worker isolation.
