@@ -39,6 +39,10 @@ compilation, type checking or semantic validation. Only UTF-8 input is accepted,
 with an optional BOM and LF, CRLF or CR line endings; unsupported encoding cookies
 and invalid UTF-8 are errors. `.pyi` files are outside discovery.
 
+Source syntax coverage is independent of the Python version used to install the
+wheel. See the [compatibility verification guide](../scripts/verification/README.md)
+for the Python 3.9–3.15 installation matrix and focused Ruff syntax fixtures.
+
 Both the CLI and the library's `analyze` apply fixed limits before building the AST.
 
 | Per-file resource | Inclusive maximum |

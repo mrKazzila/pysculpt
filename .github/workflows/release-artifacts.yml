@@ -45,6 +45,10 @@ jobs:
         env:
           MANYLINUX: ${{ matrix.manylinux }}
         run: bash scripts/build/build_manylinux.sh "$TARGET" "$MANYLINUX"
+      - name: Install uv for Python compatibility acceptance
+        run: python -m pip install uv==0.14.0
+      - name: Verify the same release wheel on Python 3.9 through 3.15
+        run: python -B -m scripts.verification.verify_python --dist dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: payload-${{ matrix.target }}

@@ -10,6 +10,7 @@ This directory holds Rust integration tests and Python tooling regression tests.
 | --- | --- |
 | [cli.rs](cli.rs) | CLI behavior. |
 | [engine.rs](engine.rs) | Analysis engine behavior. |
+| [python_syntax.rs](python_syntax.rs) | Python 3.9–3.15 syntax fixtures against the pinned Ruff parser contract. |
 | [m2_category_identity.rs](m2_category_identity.rs) | Category identity regression cases. |
 | [m4.rs](m4.rs) | M4 regression cases. |
 | [style_guide.rs](style_guide.rs) | Style guide rules. |

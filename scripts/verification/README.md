@@ -7,3 +7,75 @@ GitHub Actions runs these scripts from the repository root.
 | [verify_distribution.py](verify_distribution.py) | `python -B -m scripts.verification.verify_distribution <target> --dist dist` selects the native archive and wheel, then checks their contents and CLI behavior. |
 | [verify_release_build.sh](verify_release_build.sh) | Uses `gh`, `jq`, `RUN_ID`, and the GitHub Actions checkout identity to download and validate `bundle/` and write `release-notes.md`. |
 | [verify_worker_deadline.py](verify_worker_deadline.py) | Provides the worker deadline and recovery check for macOS and Linux distribution verification. |
+| [verify_python.py](verify_python.py) | `python3 -B -m scripts.verification.verify_python` installs the local release wheel with uv on Python 3.9–3.15. |
+
+## Python distribution compatibility
+
+Run the harness with Python 3.11+ and uv (CI pins uv 0.14.0). Target Python
+interpreters only create isolated installations and probe interpreter/package
+identity; the harness and smoke scenarios keep using the harness interpreter.
+uv downloads managed CPython interpreters as needed. Network access is required
+for uncached interpreters and published packages.
+
+Build a release wheel once (`uvx --from maturin==1.10.2 maturin build --locked
+--release --out dist/python`), then run `just test-python`. The verifier selects
+the exact current-version wheel for the native target in `dist/python`; it never
+builds or falls back to another wheel. To select a different local artifact:
+
+```sh
+python3 -B -m scripts.verification.verify_python --wheel /path/to/pysculpt-VERSION-py3-none-PLATFORM.whl
+python3 -B -m scripts.verification.verify_python --dist bundle
+just test-pypi 0.1.0
+```
+
+`just test-pypi VERSION` requires an exact published version, uses the public
+PyPI index explicitly, and allows wheels only. There is no implicit latest
+version or source-build fallback. Neither recipe publishes anything.
+
+Each of Python 3.9, 3.10, 3.11, 3.12, 3.13, 3.14 and 3.15 gets a fresh venv
+without system packages. The verifier checks the actual major/minor interpreter,
+venv prefix, installed metadata version and executable location. Local installs
+use only the selected wheel, without an index or dependencies; its path and SHA256
+are printed. Ambient uv configuration and index/interpreter overrides are ignored.
+
+For every installed executable the existing portable M4 scenarios check version
+and help, clean structural checks, PSC001 and PSC002, exit codes 0/1/2, JSON
+contract/counters, and unchanged source snapshots. These core scenarios do not
+skip for missing platform privileges. The final JSON matrix distinguishes PASS,
+FAIL and UNSUPPORTED. Missing managed interpreter downloads are UNSUPPORTED;
+download/network, installation, identity and scenario errors are FAIL. All rows
+are attempted; both FAIL and UNSUPPORTED produce a nonzero overall exit status.
+Unsupported host platforms and missing wheels are reported before installation.
+
+Release acceptance in `release-artifacts.yml` builds each target payload once,
+retains native archive, binary equivalence, resource and full regression checks,
+then runs the Python matrix on the host against that same wheel. Linux runs the
+matrix outside the manylinux build container. The Python matrix is absent from
+ordinary development CI. Cross-platform results require the five native release
+runners; a successful local run only establishes compatibility on that host.
+
+## Source syntax compatibility
+
+Rust's `tests/python_syntax.rs` consumes version-specific fixture text directly;
+target CPython interpreters never execute or compile those fixtures. The pinned
+`ruff_python_parser` 0.0.23 `UnsupportedSyntaxErrorKind::changed_version` and its
+inline fixtures define the contract, with `PythonVersion::latest()` unchanged.
+This verifies parser/analyzer support, not runtime semantics, typing, or all
+features of a Python release. Run `cargo test --locked --test python_syntax`.
+
+| Version | Focused syntax coverage |
+| --- | --- |
+| 3.9 | Relaxed decorators, parenthesized context managers, unpacked loop iterables |
+| 3.10 | Mapping/sequence/class/or match patterns and guards |
+| 3.11 | Exception groups, starred annotations and subscripts |
+| 3.12 | Type aliases/parameters and quote reuse in f-strings |
+| 3.13 | Type parameter defaults, including variadic defaults |
+| 3.14 | Template strings and unparenthesized exception tuples |
+| 3.15 | Lazy imports, unpacking comprehensions and unary-plus patterns |
+
+Existing `engine.rs` covered basic match statements and PEP 695 aliases/generic
+functions; its template strings exercised resource limits. The focused fixtures
+add successful analysis/category/range checks for the gaps above, plus malformed
+modern syntax rejection. Python 3.15 coverage follows the pinned parser contract
+and will need review when the parser is upgraded; it is not a promise about a
+future CPython grammar.

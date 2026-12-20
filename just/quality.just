@@ -29,6 +29,17 @@ test-tooling:
     python3 -B -m unittest discover -s tests/tooling -p 'test_*.py'
 
 [group('quality')]
+[doc('Verify the local release wheel on Python 3.9 through 3.15 (Python 3.11+ harness and uv required)')]
+test-python:
+    python3 -B -m scripts.verification.verify_python
+
+[group('quality')]
+[doc('Verify an explicit published PyPI version on Python 3.9 through 3.15')]
+[positional-arguments]
+test-pypi version:
+    python3 -B -m scripts.verification.verify_python --pypi "$1"
+
+[group('quality')]
 [doc('Run CLI integration tests')]
 test-cli:
     cargo test --locked --test cli

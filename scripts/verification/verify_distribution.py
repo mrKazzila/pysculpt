@@ -26,11 +26,22 @@ def run(*command, **kwargs):
     return subprocess.run(command, check=True, timeout=180, **kwargs)
 
 
-def verify_cli(binary):
-    assert subprocess.check_output([binary, "--version"], text=True).strip() == f"pysculpt {VERSION}"
-    assert "check" in subprocess.check_output([binary, "--help"], text=True)
+def verify_smoke(binary, version=VERSION, *, compatibility=False):
+    assert subprocess.check_output([binary, "--version"], text=True, timeout=30).strip() == f"pysculpt {version}"
+    assert "check" in subprocess.check_output([binary, "--help"], text=True, timeout=30)
+    if compatibility:
+        # Portable core scenarios have no platform/permission-based skips.
+        run(sys.executable, "-B", ROOT / "demo/m4_regression.py", binary,
+            "M4.test_clean_and_empty", "M4.test_both_rules_and_filters",
+            "M4.test_processing_errors_and_counts", "M4.test_argument_failures",
+            "M4.test_unicode_bom_and_newlines")
+        return
     for suite in ("m4_regression", "m4_pyproject"):
         run(sys.executable, "-B", ROOT / "demo" / f"{suite}.py", binary)
+
+
+def verify_cli(binary):
+    verify_smoke(binary)
     with tempfile.TemporaryDirectory(prefix="pysculpt-limits-") as directory:
         root = Path(directory)
         (root / "pysculpt.toml").write_text("")
