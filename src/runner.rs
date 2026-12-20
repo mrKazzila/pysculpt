@@ -1,4 +1,5 @@
 use crate::{
+    cache::{Cache, Hit},
     cli::Rule,
     config::EffectiveConfig,
     discovery::{Discovery, SourceFile},
@@ -18,7 +19,7 @@ pub struct Location {
     pub column: usize,
 }
 
-struct Lines<'a> {
+pub(crate) struct Lines<'a> {
     text: &'a str,
     starts: Vec<usize>,
     // Number of Unicode scalar starts before each byte block, including split code points.
@@ -27,7 +28,7 @@ struct Lines<'a> {
 }
 
 impl<'a> Lines<'a> {
-    fn new(text: &'a str) -> Self {
+    pub(crate) fn new(text: &'a str) -> Self {
         let mut starts = vec![0];
         let bytes = text.as_bytes();
         let mut scalar_prefixes = Vec::with_capacity(bytes.len() / 256 + 1);
@@ -86,12 +87,21 @@ impl<'a> Lines<'a> {
         element: &Element<C>,
         key: fn(C) -> &'static str,
     ) -> Declaration {
-        let range = element.diagnostic.clone();
-        let location = self.location(range.start);
         let category = key(element
             .category
             .expect("validator compares ranked declarations"));
-        let name = element.name.clone().unwrap_or_else(|| {
+        self.declaration_at(category, element.name.clone(), element.diagnostic.clone())
+    }
+
+    pub(crate) fn declaration_at(
+        &self,
+        category: &'static str,
+        name: Option<String>,
+        range: Span,
+    ) -> Declaration {
+        let location = self.location(range.start);
+        let named = name.is_some();
+        let name = name.unwrap_or_else(|| {
             self.text[range.clone()]
                 .universal_newlines()
                 .next()
@@ -103,7 +113,7 @@ impl<'a> Lines<'a> {
         });
         Declaration {
             category,
-            named: element.name.is_some(),
+            named,
             name,
             location,
             range,
@@ -195,15 +205,26 @@ impl Run {
     }
 }
 
+struct CheckContext<'a> {
+    config: &'a EffectiveConfig,
+    cache: Option<&'a Cache>,
+    deadline: Instant,
+    include_excerpts: bool,
+}
+
 fn check_file(
     source: &SourceFile,
-    config: &EffectiveConfig,
+    context: &CheckContext<'_>,
     parser: &mut Parser,
     records: &mut Vec<Diagnostic>,
     remaining: &mut usize,
-    deadline: Instant,
-    include_excerpts: bool,
 ) -> Result<(), Failure> {
+    let CheckContext {
+        config,
+        cache,
+        deadline,
+        ..
+    } = *context;
     let path = source.path.as_path();
     let fail = |kind, message, position| Failure {
         path: path.into(),
@@ -223,6 +244,40 @@ fn check_file(
             "Source exceeds the 8 MiB parser size limit".into(),
             None,
         ));
+    }
+    // The worker protocol also caps the module-name field.
+    let key = cache
+        .filter(|_| path.to_string_lossy().len() <= 128 * 1024)
+        .map(|cache| cache.key(path, &bytes));
+    if let Some((cache, key)) = cache.zip(key)
+        && let Some(cached) = cache.load(key, &bytes, config)
+    {
+        if Instant::now() >= deadline {
+            return Err(fail(
+                ErrorKind::Budget,
+                "Incomplete report: run time limit reached".into(),
+                None,
+            ));
+        }
+        if let Hit::Violations {
+            records: cached,
+            lines,
+        } = cached
+        {
+            let start = records.len();
+            append_records(
+                context,
+                records,
+                remaining,
+                &lines,
+                cached.into_iter().map(|mut record| {
+                    record.path = path.into();
+                    record
+                }),
+            )?;
+            records[start..].sort_by_key(|d| (d.offending.range.start, d.rule));
+        }
+        return Ok(());
     }
     let (analysis, bytes) = parser
         .analyze(path, bytes)
@@ -244,16 +299,20 @@ fn check_file(
             None,
         ));
     }
-    if config.rules.is_empty() {
-        return Ok(());
-    }
-    let conflicts = validate(&scope, &config.order);
+    let conflicts = if config.rules.is_empty() {
+        Vec::new()
+    } else {
+        validate(&scope, &config.order)
+    };
     if conflicts.is_empty() {
+        if let Some((cache, key)) = cache.zip(key) {
+            cache.store(key, &[]);
+        }
         return Ok(());
     }
     let lines = lines();
     let start = records.len();
-    for mut record in conflicts
+    let diagnostics = conflicts
         .into_iter()
         .filter_map(|violation| match violation {
             Violation::PSC001(c) if config.rules.contains(&Rule::Psc001) => Some(Diagnostic::new(
@@ -273,8 +332,30 @@ fn check_file(
                 pysculpt::ModuleCategory::key,
             )),
             _ => None,
-        })
-    {
+        });
+    append_records(context, records, remaining, &lines, diagnostics)?;
+    if let Some((cache, key)) = cache.zip(key) {
+        cache.store(key, &records[start..]);
+    }
+    records[start..].sort_by_key(|d| (d.offending.range.start, d.rule));
+    Ok(())
+}
+
+fn append_records(
+    context: &CheckContext<'_>,
+    records: &mut Vec<Diagnostic>,
+    remaining: &mut usize,
+    lines: &Lines<'_>,
+    diagnostics: impl IntoIterator<Item = Diagnostic>,
+) -> Result<(), Failure> {
+    let start = records.len();
+    for mut record in diagnostics {
+        // Charge names by their exact allocated size in both fresh and restored records.
+        record.scope = record
+            .scope
+            .map(|scope| scope.into_boxed_str().into_string());
+        record.offending.name = record.offending.name.into_boxed_str().into_string();
+        record.preceding.name = record.preceding.name.into_boxed_str().into_string();
         // Charge every format the same diagnostic budget, even when it omits excerpts.
         let excerpt = lines.excerpt(record.offending.location.line);
         let cost = std::mem::size_of::<Diagnostic>()
@@ -283,31 +364,35 @@ fn check_file(
             + excerpt.map_or(0, str::len)
             + record.offending.name.capacity()
             + record.preceding.name.capacity();
-        if cost > *remaining || Instant::now() >= deadline {
+        if cost > *remaining || Instant::now() >= context.deadline {
             records[start..].sort_by_key(|d| (d.offending.range.start, d.rule));
-            return Err(fail(
-                ErrorKind::Budget,
-                "Incomplete report: diagnostic or time limit reached".into(),
-                None,
+            return Err(Failure::budget(
+                record.path,
+                "Incomplete report: diagnostic or time limit reached",
             ));
         }
         *remaining -= cost;
-        if include_excerpts {
+        if context.include_excerpts {
             record.excerpt = excerpt.map(str::to_owned);
         }
         records.push(record);
     }
-    records[start..].sort_by_key(|d| (d.offending.range.start, d.rule));
     Ok(())
 }
 
 pub fn check(
     discovery: Discovery,
     config: &EffectiveConfig,
+    cache: Option<&Cache>,
     deadline: Instant,
     text: Option<TextOutput>,
 ) -> io::Result<Run> {
-    let include_excerpts = text.is_none_or(|options| !options.quiet);
+    let context = CheckContext {
+        config,
+        cache,
+        deadline,
+        include_excerpts: text.is_none_or(|options| !options.quiet),
+    };
     let mut remaining = crate::discovery::REPORT_BYTES - discovery.errors.bytes;
     let mut run = Run {
         violation_count: 0,
@@ -338,12 +423,10 @@ pub fn check(
         let start = run.diagnostics.len();
         let result = check_file(
             &source,
-            config,
+            &context,
             &mut parser,
             &mut run.diagnostics,
             &mut remaining,
-            deadline,
-            include_excerpts,
         );
         run.violation_count += run.diagnostics.len() - start;
         if let Some(options) = text {

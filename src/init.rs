@@ -1,5 +1,7 @@
 use crate::{cli::Rule, config};
 mod permissions;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) use permissions::has_acl;
 use pysculpt::{CanonicalOrder, ClassCategory, ModuleCategory, Order};
 use std::{
     collections::BTreeMap,

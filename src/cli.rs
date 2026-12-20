@@ -50,6 +50,14 @@ pub enum Command {
         #[arg(long, value_name = "FILE", value_hint = ValueHint::FilePath)]
         config: Option<PathBuf>,
 
+        /// Disable persistent cache reads and writes.
+        #[arg(long)]
+        no_cache: bool,
+
+        /// Use this directory for persistent check results.
+        #[arg(long, value_hint = ValueHint::DirPath)]
+        cache_dir: Option<PathBuf>,
+
         /// Replace selected rules with these IDs (comma-separated, repeatable).
         #[arg(long, value_delimiter = ',', value_enum)]
         select: Option<Vec<Rule>>,
@@ -57,6 +65,12 @@ pub enum Command {
         /// Replace ignored rules with these IDs (comma-separated, repeatable).
         #[arg(long, value_delimiter = ',', value_enum)]
         ignore: Option<Vec<Rule>>,
+    },
+    /// Clear persistent pysculpt check results.
+    Clean {
+        /// Clear the cache in this directory instead of the platform default.
+        #[arg(long, value_hint = ValueHint::DirPath)]
+        cache_dir: Option<PathBuf>,
     },
     /// List supported lint rules without loading project configuration.
     Rules,

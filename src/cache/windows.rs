@@ -1,0 +1,328 @@
+use super::{NAMESPACE, OWNER, STAGING};
+use std::{
+    fs::{self, File, OpenOptions},
+    io::{self, Write},
+    os::windows::{
+        fs::{MetadataExt, OpenOptionsExt},
+        io::{AsRawHandle, FromRawHandle, OwnedHandle},
+    },
+    path::{Component, Path, PathBuf, Prefix},
+    ptr::{self, addr_of_mut},
+};
+use windows_sys::Win32::{
+    Foundation::LocalFree,
+    Security::{
+        ACCESS_ALLOWED_ACE, ACE_HEADER, ACL,
+        Authorization::{GetSecurityInfo, SE_FILE_OBJECT},
+        DACL_SECURITY_INFORMATION, EqualSid, GetAce, GetTokenInformation, INHERIT_ONLY_ACE,
+        IsWellKnownSid, OWNER_SECURITY_INFORMATION, PSID, TOKEN_QUERY, TOKEN_USER, TokenUser,
+        WinBuiltinAdministratorsSid, WinLocalSystemSid,
+    },
+    Storage::FileSystem::{
+        BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE,
+        FILE_SHARE_READ, FILE_SHARE_WRITE, GetFileInformationByHandle,
+    },
+    System::{
+        SystemServices::ACCESS_ALLOWED_ACE_TYPE,
+        Threading::{GetCurrentProcess, OpenProcessToken},
+    },
+};
+
+pub(super) struct Directory {
+    path: PathBuf,
+    // These handles prevent replacing ancestor directories or turning them into reparse points.
+    _ancestors: Vec<File>,
+}
+
+impl Directory {
+    pub(super) fn open(path: &Path, create: bool) -> io::Result<Self> {
+        let mut components = path.components();
+        let Some(Component::Prefix(prefix)) = components.next() else {
+            return Err(unsafe_path());
+        };
+        if !matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
+            || components.next() != Some(Component::RootDir)
+        {
+            return Err(unsafe_path());
+        }
+        let user = User::current()?;
+        let mut path = prefix.as_os_str().to_os_string();
+        path.push(r"\");
+        let mut path = PathBuf::from(path);
+        let mut ancestors = vec![open_dir(&path)?];
+        for component in components.chain(std::iter::once(Component::Normal(NAMESPACE.as_ref()))) {
+            let Component::Normal(name) = component else {
+                return Err(unsafe_path());
+            };
+            let name_text = name.to_str().ok_or_else(unsafe_path)?;
+            if name_text.contains(':') || name_text.ends_with(['.', ' ']) {
+                return Err(unsafe_path());
+            }
+            path.push(name);
+            let dir = match open_dir(&path) {
+                Err(error) if create && error.kind() == io::ErrorKind::NotFound => {
+                    let parent = ancestors.last().ok_or_else(unsafe_path)?;
+                    user.check_private(parent)?;
+                    match fs::create_dir(&path) {
+                        Ok(()) => (),
+                        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => (),
+                        Err(error) => return Err(error),
+                    }
+                    open_dir(&path)?
+                }
+                result => result?,
+            };
+            ancestors.push(dir);
+        }
+        for directory in ancestors.iter().rev().take(2) {
+            user.check_private(directory)?;
+        }
+        let directory = Self {
+            path,
+            _ancestors: ancestors,
+        };
+        match directory.read(OWNER) {
+            Ok(marker) if marker.metadata()?.len() == 0 => (),
+            Err(error) if create && error.kind() == io::ErrorKind::NotFound => {
+                for entry in fs::read_dir(&directory.path)? {
+                    if entry?.file_name() != OWNER {
+                        return match directory.read(OWNER) {
+                            Ok(marker) if marker.metadata()?.len() == 0 => Ok(directory),
+                            _ => Err(unsafe_path()),
+                        };
+                    }
+                }
+                match entry_options()
+                    .write(true)
+                    .create_new(true)
+                    .open(directory.path.join(OWNER))
+                {
+                    Ok(_) => (),
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => (),
+                    Err(error) => return Err(error),
+                }
+                if directory.read(OWNER)?.metadata()?.len() != 0 {
+                    return Err(unsafe_path());
+                }
+            }
+            Err(error) => return Err(error),
+            Ok(_) => return Err(unsafe_path()),
+        }
+        Ok(directory)
+    }
+
+    pub(super) fn read(&self, name: &str) -> io::Result<File> {
+        let file = entry_options().read(true).open(self.path.join(name))?;
+        check_entry(&file)?;
+        Ok(file)
+    }
+
+    pub(super) fn write(&self, name: &str, header: &[u8], payload: &[u8]) -> io::Result<()> {
+        let lock = self.lock()?;
+        lock.try_lock().map_err(io::Error::from)?;
+        let merged;
+        let payload = if name == super::CLEAN {
+            merged = super::merge_clean(self.read(super::CLEAN).ok(), payload);
+            merged.as_slice()
+        } else {
+            payload
+        };
+        self.remove(STAGING)?;
+        let staging = self.path.join(STAGING);
+        let mut file = entry_options()
+            .write(true)
+            .create_new(true)
+            .open(&staging)?;
+        let result = (|| {
+            let mut output = io::BufWriter::with_capacity(header.len() + payload.len(), &mut file);
+            output.write_all(header)?;
+            output.write_all(payload)?;
+            output.flush()?;
+            drop(output);
+            drop(file);
+            fs::rename(staging, self.path.join(name))
+        })();
+        if result.is_err() {
+            let _ = self.remove(STAGING);
+        }
+        result
+    }
+
+    pub(super) fn clean(&self) -> io::Result<()> {
+        let lock = self.lock()?;
+        lock.lock()?;
+        self.remove(STAGING)?;
+        self.remove(super::CLEAN)?;
+        for slot in 0..super::SLOTS {
+            self.remove(&format!("{slot:04x}.entry"))?;
+        }
+        Ok(())
+    }
+
+    fn lock(&self) -> io::Result<File> {
+        let file = entry_options()
+            .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE)
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(self.path.join("lock"))?;
+        check_entry(&file)?;
+        Ok(file)
+    }
+
+    fn remove(&self, name: &str) -> io::Result<()> {
+        let path = self.path.join(name);
+        match fs::symlink_metadata(&path) {
+            Ok(info) if info.file_attributes() & FILE_ATTRIBUTE_DIRECTORY == 0 => {
+                fs::remove_file(path)
+            }
+            Ok(_) => Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+fn unsafe_path() -> io::Error {
+    io::Error::other("Unsafe cache path or Windows permissions")
+}
+
+fn open_dir(path: &Path) -> io::Result<File> {
+    let dir = OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    if dir.metadata()?.file_attributes() & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)
+        != FILE_ATTRIBUTE_DIRECTORY
+    {
+        return Err(unsafe_path());
+    }
+    Ok(dir)
+}
+
+fn entry_options() -> OpenOptions {
+    let mut options = OpenOptions::new();
+    options
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT);
+    options
+}
+
+fn check_entry(file: &File) -> io::Result<()> {
+    let mut info = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: the File owns the live handle and info is writable.
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if info.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) != 0
+        || info.nNumberOfLinks != 1
+    {
+        return Err(unsafe_path());
+    }
+    Ok(())
+}
+
+struct User(Vec<usize>);
+
+impl User {
+    fn current() -> io::Result<Self> {
+        let mut token = ptr::null_mut();
+        // SAFETY: token points to writable storage; the pseudo process handle is valid.
+        if unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) } == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        // SAFETY: OpenProcessToken returned an owned live handle.
+        let token = unsafe { OwnedHandle::from_raw_handle(token) };
+        let mut len = 0;
+        // SAFETY: a null, zero-length buffer queries the required allocation size.
+        unsafe {
+            GetTokenInformation(
+                token.as_raw_handle(),
+                TokenUser,
+                ptr::null_mut(),
+                0,
+                &mut len,
+            )
+        };
+        if (len as usize) < std::mem::size_of::<TOKEN_USER>() {
+            return Err(io::Error::last_os_error());
+        }
+        let mut data = vec![0usize; (len as usize).div_ceil(std::mem::size_of::<usize>())];
+        // SAFETY: data is aligned and has at least len writable bytes.
+        if unsafe {
+            GetTokenInformation(
+                token.as_raw_handle(),
+                TokenUser,
+                data.as_mut_ptr().cast(),
+                len,
+                &mut len,
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Self(data))
+    }
+
+    fn check_private(&self, dir: &File) -> io::Result<()> {
+        let mut owner = ptr::null_mut();
+        let mut acl: *mut ACL = ptr::null_mut();
+        let mut descriptor = SecurityDescriptor(ptr::null_mut());
+        // SAFETY: the handle is live and the output pointers are writable. Windows owns
+        // the structure layout and returns pointers into the allocated descriptor.
+        unsafe {
+            let result = GetSecurityInfo(
+                dir.as_raw_handle(),
+                SE_FILE_OBJECT,
+                OWNER_SECURITY_INFORMATION | DACL_SECURITY_INFORMATION,
+                &mut owner,
+                ptr::null_mut(),
+                &mut acl,
+                ptr::null_mut(),
+                &mut descriptor.0,
+            );
+            if result != 0 {
+                return Err(io::Error::from_raw_os_error(result as i32));
+            }
+            let user = (*self.0.as_ptr().cast::<TOKEN_USER>()).User.Sid;
+            if owner.is_null() || acl.is_null() || EqualSid(owner, user) == 0 {
+                return Err(unsafe_path());
+            }
+            for i in 0..u32::from((*acl).AceCount) {
+                let mut ace = ptr::null_mut();
+                if GetAce(acl, i, &mut ace) == 0 {
+                    return Err(io::Error::last_os_error());
+                }
+                let header = &*ace.cast::<ACE_HEADER>();
+                if u32::from(header.AceFlags) & INHERIT_ONLY_ACE != 0 {
+                    continue;
+                }
+                if u32::from(header.AceType) != ACCESS_ALLOWED_ACE_TYPE {
+                    return Err(unsafe_path());
+                }
+                let sid: PSID = addr_of_mut!((*ace.cast::<ACCESS_ALLOWED_ACE>()).SidStart).cast();
+                if EqualSid(sid, user) == 0
+                    && IsWellKnownSid(sid, WinLocalSystemSid) == 0
+                    && IsWellKnownSid(sid, WinBuiltinAdministratorsSid) == 0
+                {
+                    return Err(unsafe_path());
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+struct SecurityDescriptor(*mut std::ffi::c_void);
+
+impl Drop for SecurityDescriptor {
+    fn drop(&mut self) {
+        if !self.0.is_null() {
+            // SAFETY: the descriptor was allocated for GetSecurityInfo and is freed once here.
+            unsafe { LocalFree(self.0) };
+        }
+    }
+}
