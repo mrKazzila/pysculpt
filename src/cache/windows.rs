@@ -128,8 +128,12 @@ impl Directory {
     }
 
     pub(super) fn write(&self, name: &str, header: &[u8], payload: &[u8]) -> io::Result<()> {
-        let lock = self.lock()?;
-        lock.try_lock().map_err(io::Error::from)?;
+        let lock = self
+            .lock()
+            .map_err(|error| publication_error("open lock file", error))?;
+        lock.try_lock()
+            .map_err(io::Error::from)
+            .map_err(|error| publication_error("acquire writer lock", error))?;
         let merged;
         let payload = if name == super::CLEAN {
             merged = super::merge_clean(self.read(super::CLEAN).ok(), payload);
@@ -137,20 +141,29 @@ impl Directory {
         } else {
             payload
         };
-        self.remove(STAGING)?;
+        self.remove(STAGING)
+            .map_err(|error| publication_error("remove stale staging file", error))?;
         let staging = self.path.join(STAGING);
         let mut file = entry_options()
             .write(true)
             .create_new(true)
-            .open(&staging)?;
+            .open(&staging)
+            .map_err(|error| publication_error("create staging file", error))?;
         let result = (|| {
             let mut output = io::BufWriter::with_capacity(header.len() + payload.len(), &mut file);
-            output.write_all(header)?;
-            output.write_all(payload)?;
-            output.flush()?;
+            output
+                .write_all(header)
+                .map_err(|error| publication_error("buffer header", error))?;
+            output
+                .write_all(payload)
+                .map_err(|error| publication_error("write payload", error))?;
+            output
+                .flush()
+                .map_err(|error| publication_error("flush staging file", error))?;
             drop(output);
             drop(file);
             fs::rename(staging, self.path.join(name))
+                .map_err(|error| publication_error("atomically rename staging file", error))
         })();
         if result.is_err() {
             let _ = self.remove(STAGING);
@@ -192,6 +205,13 @@ impl Directory {
             Err(error) => Err(error),
         }
     }
+}
+
+fn publication_error(operation: &str, error: io::Error) -> io::Error {
+    io::Error::new(
+        error.kind(),
+        format!("Cache publication could not {operation}: {error}"),
+    )
 }
 
 fn unsafe_path() -> io::Error {
