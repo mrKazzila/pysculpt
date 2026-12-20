@@ -109,7 +109,13 @@ def main():
             parser.error("--pypi requires an explicit version, e.g. 0.1.0")
         return verify_matrix(f"pysculpt=={args.pypi}", args.pypi, published=True)
     try:
-        wheel = (args.wheel or args.dist / artifact_names(detect_target())[1]).resolve(strict=True)
+        wheel = (args.wheel or args.dist / artifact_names(detect_target())[1]).resolve()
+        if not wheel.is_file():
+            print(f"FAIL: Missing release wheel: {wheel}\n"
+                  "Build the native release wheel first:\n"
+                  "  uvx --from maturin==1.10.2 maturin build --locked --release --out dist/python\n"
+                  "Or select an existing wheel with --wheel PATH.", flush=True)
+            return 1
         version = wheel_version(wheel)
         print(f"Wheel: {wheel}\nSHA256: {digest(wheel)}", flush=True)
         return verify_matrix(wheel, version)
