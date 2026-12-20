@@ -73,6 +73,15 @@ class Service:
 pysculpt only reports the conflict. Review changes manually: moving declarations
 can affect Python execution and name binding.
 
+For AI coding agents and CI, use compact diagnostics:
+
+```bash
+pysculpt check . --quiet --color never
+```
+
+Quiet mode groups violations by file and scope. Processing errors go to stderr.
+A clean check produces no output.
+
 ## Configuration
 
 Built-in defaults apply without a configuration file. To create a complete

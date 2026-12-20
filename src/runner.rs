@@ -1,7 +1,8 @@
 use crate::{
-    cli::{Color, Rule},
+    cli::Rule,
     config::EffectiveConfig,
     discovery::{Discovery, SourceFile},
+    reporter::TextOutput,
     worker::Parser,
 };
 use pysculpt::{Conflict, Element, MAX_SOURCE_BYTES, ProcessingError, Span, Violation, validate};
@@ -69,7 +70,7 @@ impl<'a> Lines<'a> {
         }
     }
 
-    fn excerpt(&self, line: usize) -> Option<String> {
+    fn excerpt(&self, line: usize) -> Option<&str> {
         let end = self.starts.get(line).copied().unwrap_or(self.text.len());
         let text = self.text[self.starts[line - 1]..end].trim_end_matches(['\r', '\n']);
         let text = if line == 1 {
@@ -77,8 +78,7 @@ impl<'a> Lines<'a> {
         } else {
             text
         };
-        (text.len() <= 240 && text.chars().all(|c| !c.is_control() || c == '\t'))
-            .then(|| text.to_owned())
+        (text.len() <= 240 && text.chars().all(|c| !c.is_control() || c == '\t')).then_some(text)
     }
 
     fn declaration<C: Copy>(
@@ -139,7 +139,7 @@ impl Diagnostic {
     ) -> Self {
         let offending = lines.declaration(conflict.offending, key);
         Self {
-            excerpt: lines.excerpt(offending.location.line),
+            excerpt: None,
             path: path.into(),
             rule,
             scope: class.then(|| conflict.scope.qualified_name.clone()),
@@ -202,6 +202,7 @@ fn check_file(
     records: &mut Vec<Diagnostic>,
     remaining: &mut usize,
     deadline: Instant,
+    include_excerpts: bool,
 ) -> Result<(), Failure> {
     let path = source.path.as_path();
     let fail = |kind, message, position| Failure {
@@ -252,7 +253,7 @@ fn check_file(
     }
     let lines = lines();
     let start = records.len();
-    for record in conflicts
+    for mut record in conflicts
         .into_iter()
         .filter_map(|violation| match violation {
             Violation::PSC001(c) if config.rules.contains(&Rule::Psc001) => Some(Diagnostic::new(
@@ -274,10 +275,12 @@ fn check_file(
             _ => None,
         })
     {
+        // Charge every format the same diagnostic budget, even when it omits excerpts.
+        let excerpt = lines.excerpt(record.offending.location.line);
         let cost = std::mem::size_of::<Diagnostic>()
             + record.path.as_os_str().len()
             + record.scope.as_ref().map_or(0, String::capacity)
-            + record.excerpt.as_ref().map_or(0, String::capacity)
+            + excerpt.map_or(0, str::len)
             + record.offending.name.capacity()
             + record.preceding.name.capacity();
         if cost > *remaining || Instant::now() >= deadline {
@@ -289,6 +292,9 @@ fn check_file(
             ));
         }
         *remaining -= cost;
+        if include_excerpts {
+            record.excerpt = excerpt.map(str::to_owned);
+        }
         records.push(record);
     }
     records[start..].sort_by_key(|d| (d.offending.range.start, d.rule));
@@ -299,8 +305,9 @@ pub fn check(
     discovery: Discovery,
     config: &EffectiveConfig,
     deadline: Instant,
-    text: Option<Color>,
+    text: Option<TextOutput>,
 ) -> io::Result<Run> {
+    let include_excerpts = text.is_none_or(|options| !options.quiet);
     let mut remaining = crate::discovery::REPORT_BYTES - discovery.errors.bytes;
     let mut run = Run {
         violation_count: 0,
@@ -336,10 +343,11 @@ pub fn check(
             &mut run.diagnostics,
             &mut remaining,
             deadline,
+            include_excerpts,
         );
         run.violation_count += run.diagnostics.len() - start;
-        if let Some(color) = text {
-            crate::reporter::diagnostics(&run.diagnostics, color)?;
+        if let Some(options) = text {
+            crate::reporter::diagnostics(&run.diagnostics, options)?;
             run.diagnostics.clear();
         }
         match result {

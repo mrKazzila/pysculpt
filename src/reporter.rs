@@ -8,6 +8,12 @@ use std::{
     io::{self, BufWriter, IsTerminal, Write},
 };
 
+#[derive(Clone, Copy)]
+pub struct TextOutput {
+    pub color: Color,
+    pub quiet: bool,
+}
+
 fn highlight(color: Color, terminal: bool) -> (&'static str, &'static str) {
     let enabled = match color {
         Color::Always => true,
@@ -45,12 +51,17 @@ fn plural(count: usize) -> &'static str {
     if count == 1 { "" } else { "s" }
 }
 
-pub fn diagnostics(records: &[Diagnostic], color: Color) -> io::Result<()> {
+pub fn diagnostics(records: &[Diagnostic], options: TextOutput) -> io::Result<()> {
     let stdout = io::stdout();
     let terminal = stdout.is_terminal();
     // Bound buffering to 8 KiB and flush at each file boundary, including on TTYs.
     let mut out = BufWriter::with_capacity(8 * 1024, stdout.lock());
-    write_diagnostics(&mut out, records, color, terminal)?;
+    let (red, reset) = highlight(options.color, terminal);
+    if options.quiet {
+        write_compact_diagnostics(&mut out, records, red, reset)?;
+    } else {
+        write_diagnostics(&mut out, records, red, reset)?;
+    }
     // Drop ignores flush errors; explicitly propagate them to the CLI (exit 2).
     out.flush()
 }
@@ -58,10 +69,9 @@ pub fn diagnostics(records: &[Diagnostic], color: Color) -> io::Result<()> {
 fn write_diagnostics(
     out: &mut impl Write,
     records: &[Diagnostic],
-    color: Color,
-    terminal: bool,
+    red: &str,
+    reset: &str,
 ) -> io::Result<()> {
-    let (red, reset) = highlight(color, terminal);
     for diagnostic in records {
         let decl = &diagnostic.offending;
         let prior = &diagnostic.preceding;
@@ -94,10 +104,45 @@ fn write_diagnostics(
     Ok(())
 }
 
-pub fn report(run: &Run, color: Color) -> io::Result<()> {
-    let mut out = io::stdout().lock();
+fn write_compact_diagnostics(
+    out: &mut impl Write,
+    records: &[Diagnostic],
+    red: &str,
+    reset: &str,
+) -> io::Result<()> {
+    // The runner passes one file's diagnostics at a time.
+    let Some(first) = records.first() else {
+        return Ok(());
+    };
+    writeln!(out, "{}", printable(&first.path.to_string_lossy()))?;
+    let mut previous = None;
+    for diagnostic in records {
+        let scope = diagnostic.scope.as_deref().unwrap_or("<module>");
+        let rule = diagnostic.rule;
+        if previous != Some((scope, rule)) {
+            writeln!(out, "  [{}] {red}{rule}{reset}", printable(scope))?;
+            previous = Some((scope, rule));
+        }
+        let decl = &diagnostic.offending;
+        let prior = &diagnostic.preceding;
+        writeln!(
+            out,
+            "  {}:{} {} ({}) before {} ({}, {})",
+            decl.location.line,
+            decl.location.column,
+            printable(&decl.name),
+            decl.category.replace('-', " "),
+            printable(&prior.name),
+            prior.category.replace('-', " "),
+            prior.location.line
+        )?;
+    }
+    Ok(())
+}
+
+pub fn report(run: &Run, options: TextOutput) -> io::Result<()> {
     let mut err = io::stderr().lock();
-    let (red, reset) = highlight(color, err.is_terminal());
+    let (red, reset) = highlight(options.color, err.is_terminal());
     for error in &run.errors {
         let kind = match error.kind {
             ErrorKind::Budget => "Execution",
@@ -121,6 +166,10 @@ pub fn report(run: &Run, color: Color) -> io::Result<()> {
         }
         writeln!(err)?;
     }
+    if options.quiet {
+        return Ok(());
+    }
+    let mut out = io::stdout().lock();
     if run.discovered == 0 && run.errors.is_empty() {
         return writeln!(out, "No Python files found.");
     }
