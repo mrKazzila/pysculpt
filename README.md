@@ -2,6 +2,7 @@
 
 A structural linter for Python, written in Rust, that enforces consistent declaration order in modules and classes.
 
+[![Python](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://pypi.org/project/pysculpt/)
 [![PyPI](https://img.shields.io/pypi/v/pysculpt.svg)](https://pypi.org/project/pysculpt/)
 [![CI](https://github.com/mrKazzila/pysculpt/actions/workflows/ci.yml/badge.svg)](https://github.com/mrKazzila/pysculpt/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -30,8 +31,11 @@ uv tool install pysculpt
 pysculpt check .
 ```
 
-See [Installation](docs/INSTALLATION.md) for other installation options, platform
-compatibility and shell completion setup.
+Installing from PyPI requires Python 3.9 or later.
+Native binaries do not require a Python interpreter.
+
+See [Installation](docs/INSTALLATION.md) for other installation options,
+platform compatibility and shell completion setup.
 
 ## Features
 
