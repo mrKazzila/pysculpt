@@ -92,7 +92,16 @@ pub(crate) struct Cache {
 
 impl Cache {
     pub(crate) fn open(override_dir: Option<&Path>, config: &EffectiveConfig) -> Option<Self> {
-        let directory = Directory::open(&location(override_dir).ok()?, true).ok()?;
+        let path = location(override_dir).ok()?;
+        let directory = match Directory::open(&path, true) {
+            Ok(directory) => directory,
+            Err(error) => {
+                #[cfg(test)]
+                eprintln!("Cache initialization at {path:?} failed: {error}");
+                let _ = error;
+                return None;
+            }
+        };
         // Hash the linked executable itself, including dependencies and build options.
         let mut executable = blake3::Hasher::new();
         executable

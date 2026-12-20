@@ -15,8 +15,8 @@ use windows_sys::Win32::{
         ACCESS_ALLOWED_ACE, ACE_HEADER, ACL,
         Authorization::{GetSecurityInfo, SE_FILE_OBJECT},
         DACL_SECURITY_INFORMATION, EqualSid, GetAce, GetTokenInformation, INHERIT_ONLY_ACE,
-        IsWellKnownSid, OWNER_SECURITY_INFORMATION, PSID, TOKEN_QUERY, TOKEN_USER, TokenUser,
-        WinBuiltinAdministratorsSid, WinLocalSystemSid,
+        IsWellKnownSid, OWNER_SECURITY_INFORMATION, PSID, TOKEN_OWNER, TOKEN_QUERY, TOKEN_USER,
+        TokenOwner, TokenUser, WinBuiltinAdministratorsSid, WinLocalSystemSid,
     },
     Storage::FileSystem::{
         BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
@@ -39,12 +39,14 @@ impl Directory {
     pub(super) fn open(path: &Path, create: bool) -> io::Result<Self> {
         let mut components = path.components();
         let Some(Component::Prefix(prefix)) = components.next() else {
-            return Err(unsafe_path());
+            return Err(io::Error::other("Cache path has no Windows drive prefix"));
         };
         if !matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
             || components.next() != Some(Component::RootDir)
         {
-            return Err(unsafe_path());
+            return Err(io::Error::other(
+                "Cache path must have an absolute local drive prefix",
+            ));
         }
         let user = User::current()?;
         let mut path = prefix.as_os_str().to_os_string();
@@ -63,7 +65,12 @@ impl Directory {
             let dir = match open_dir(&path) {
                 Err(error) if create && error.kind() == io::ErrorKind::NotFound => {
                     let parent = ancestors.last().ok_or_else(unsafe_path)?;
-                    user.check_private(parent)?;
+                    user.check_private(parent).map_err(|error| {
+                        io::Error::other(format!(
+                            "Cache creation parent {:?}: {error}",
+                            path.parent()
+                        ))
+                    })?;
                     match fs::create_dir(&path) {
                         Ok(()) => (),
                         Err(error) if error.kind() == io::ErrorKind::AlreadyExists => (),
@@ -76,7 +83,9 @@ impl Directory {
             ancestors.push(dir);
         }
         for directory in ancestors.iter().rev().take(2) {
-            user.check_private(directory)?;
+            user.check_private(directory).map_err(|error| {
+                io::Error::other(format!("Cache base or namespace under {path:?}: {error}"))
+            })?;
         }
         let directory = Self {
             path,
@@ -225,7 +234,10 @@ fn check_entry(file: &File) -> io::Result<()> {
     Ok(())
 }
 
-struct User(Vec<usize>);
+struct User {
+    user: Vec<usize>,
+    default_owner: Vec<usize>,
+}
 
 impl User {
     fn current() -> io::Result<Self> {
@@ -264,7 +276,38 @@ impl User {
         {
             return Err(io::Error::last_os_error());
         }
-        Ok(Self(data))
+        let mut len = 0;
+        // SAFETY: a null buffer queries the size of the default owner information.
+        unsafe {
+            GetTokenInformation(
+                token.as_raw_handle(),
+                TokenOwner,
+                ptr::null_mut(),
+                0,
+                &mut len,
+            );
+        }
+        if (len as usize) < std::mem::size_of::<TOKEN_OWNER>() {
+            return Err(io::Error::last_os_error());
+        }
+        let mut default_owner = vec![0usize; (len as usize).div_ceil(std::mem::size_of::<usize>())];
+        // SAFETY: the aligned allocation has at least len writable bytes and the token is live.
+        if unsafe {
+            GetTokenInformation(
+                token.as_raw_handle(),
+                TokenOwner,
+                default_owner.as_mut_ptr().cast(),
+                len,
+                &mut len,
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Self {
+            user: data,
+            default_owner,
+        })
     }
 
     fn check_private(&self, dir: &File) -> io::Result<()> {
@@ -287,9 +330,21 @@ impl User {
             if result != 0 {
                 return Err(io::Error::from_raw_os_error(result as i32));
             }
-            let user = (*self.0.as_ptr().cast::<TOKEN_USER>()).User.Sid;
-            if owner.is_null() || acl.is_null() || EqualSid(owner, user) == 0 {
-                return Err(unsafe_path());
+            let user = (*self.user.as_ptr().cast::<TOKEN_USER>()).User.Sid;
+            if owner.is_null() {
+                return Err(io::Error::other("Cache directory has no owner SID"));
+            }
+            if acl.is_null() {
+                return Err(io::Error::other("Cache directory has a null DACL"));
+            }
+            if EqualSid(owner, user) == 0 {
+                let default_owner = (*self.default_owner.as_ptr().cast::<TOKEN_OWNER>()).Owner;
+                return Err(io::Error::other(format!(
+                    "Cache owner differs from TokenUser (matches TokenOwner={}, Administrators={}, SYSTEM={})",
+                    EqualSid(owner, default_owner) != 0,
+                    IsWellKnownSid(owner, WinBuiltinAdministratorsSid) != 0,
+                    IsWellKnownSid(owner, WinLocalSystemSid) != 0,
+                )));
             }
             for i in 0..u32::from((*acl).AceCount) {
                 let mut ace = ptr::null_mut();
@@ -301,14 +356,21 @@ impl User {
                     continue;
                 }
                 if u32::from(header.AceType) != ACCESS_ALLOWED_ACE_TYPE {
-                    return Err(unsafe_path());
+                    return Err(io::Error::other(format!(
+                        "Cache DACL ACE {i} has unsupported type {} and flags {:#x}",
+                        header.AceType, header.AceFlags,
+                    )));
                 }
                 let sid: PSID = addr_of_mut!((*ace.cast::<ACCESS_ALLOWED_ACE>()).SidStart).cast();
                 if EqualSid(sid, user) == 0
                     && IsWellKnownSid(sid, WinLocalSystemSid) == 0
                     && IsWellKnownSid(sid, WinBuiltinAdministratorsSid) == 0
                 {
-                    return Err(unsafe_path());
+                    let allowed = &*ace.cast::<ACCESS_ALLOWED_ACE>();
+                    return Err(io::Error::other(format!(
+                        "Cache DACL ACE {i} grants access to an untrusted SID (mask={:#x}, flags={:#x})",
+                        allowed.Mask, header.AceFlags,
+                    )));
                 }
             }
         }
@@ -324,5 +386,38 @@ impl Drop for SecurityDescriptor {
             // SAFETY: the descriptor was allocated for GetSecurityInfo and is freed once here.
             unsafe { LocalFree(self.0) };
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fresh_custom_cache_reports_the_exact_initialization_failure() {
+        let temporary = tempfile::tempdir().unwrap();
+        let base = temporary.path().canonicalize().unwrap();
+        // Inspect the untouched temporary directory before cache creation can fail.
+        let user = User::current().unwrap();
+        let parent = open_dir(&base).unwrap();
+        user.check_private(&parent)
+            .unwrap_or_else(|error| panic!("Fresh temporary directory {base:?} rejected: {error}"));
+        let custom = base.join("custom-cache");
+        let directory = Directory::open(&custom, true)
+            .unwrap_or_else(|error| panic!("Fresh custom cache {custom:?} rejected: {error}"));
+        directory
+            .write("0000.entry", b"header", b"payload")
+            .unwrap();
+        assert_eq!(
+            directory
+                .read("0000.entry")
+                .unwrap()
+                .metadata()
+                .unwrap()
+                .len(),
+            13
+        );
+        directory.clean().unwrap();
+        assert!(!custom.join(NAMESPACE).join("0000.entry").exists());
     }
 }
