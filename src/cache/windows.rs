@@ -9,8 +9,11 @@ use std::{
     path::{Component, Path, PathBuf, Prefix},
     ptr::{self, addr_of_mut},
 };
+use windows_sys::Wdk::Storage::FileSystem::{
+    FILE_RENAME_INFORMATION, FileRenameInformation, NtSetInformationFile,
+};
 use windows_sys::Win32::{
-    Foundation::LocalFree,
+    Foundation::{GENERIC_WRITE, LocalFree, RtlNtStatusToDosError},
     Security::{
         ACCESS_ALLOWED_ACE, ACE_HEADER, ACL,
         Authorization::{GetSecurityInfo, SE_FILE_OBJECT},
@@ -19,11 +22,12 @@ use windows_sys::Win32::{
         TokenOwner, TokenUser, WinBuiltinAdministratorsSid, WinLocalSystemSid,
     },
     Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
+        BY_HANDLE_FILE_INFORMATION, DELETE, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_REPARSE_POINT,
         FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_SHARE_DELETE,
         FILE_SHARE_READ, FILE_SHARE_WRITE, GetFileInformationByHandle,
     },
     System::{
+        IO::IO_STATUS_BLOCK,
         SystemServices::ACCESS_ALLOWED_ACE_TYPE,
         Threading::{GetCurrentProcess, OpenProcessToken},
     },
@@ -146,6 +150,7 @@ impl Directory {
         let staging = self.path.join(STAGING);
         let mut file = entry_options()
             .write(true)
+            .access_mode(GENERIC_WRITE | DELETE)
             .create_new(true)
             .open(&staging)
             .map_err(|error| publication_error("create staging file", error))?;
@@ -161,10 +166,10 @@ impl Directory {
                 .flush()
                 .map_err(|error| publication_error("flush staging file", error))?;
             drop(output);
-            drop(file);
-            fs::rename(staging, self.path.join(name))
+            rename_in_place(&file, name)
                 .map_err(|error| publication_error("atomically rename staging file", error))
         })();
+        drop(file);
         if result.is_err() {
             let _ = self.remove(STAGING);
         }
@@ -205,6 +210,61 @@ impl Directory {
             Err(error) => Err(error),
         }
     }
+}
+
+fn rename_in_place(file: &File, name: &str) -> io::Result<()> {
+    // All cache names are bounded ASCII basenames. A path would ask Windows to
+    // reopen the destination directory, conflicting with our pinned directory handles.
+    if name.is_empty()
+        || name.len() > 64
+        || !name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-'))
+        || matches!(name, "." | "..")
+        || name.ends_with('.')
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "Expected a cache basename",
+        ));
+    }
+    let filename: Vec<u16> = name.encode_utf16().collect();
+    let offset = std::mem::offset_of!(FILE_RENAME_INFORMATION, FileName);
+    let length = offset + filename.len() * size_of::<u16>();
+    // usize alignment covers the pointer-aligned Windows header. Include the
+    // complete header as well as storage for the flexible filename array.
+    let capacity = length.max(size_of::<FILE_RENAME_INFORMATION>());
+    let mut buffer = vec![0usize; capacity.div_ceil(size_of::<usize>())];
+    let mut status = IO_STATUS_BLOCK::default();
+    // SAFETY: buffer is aligned and large enough for the header and filename.
+    // The file is live, synchronous, and was opened with DELETE access. A null
+    // RootDirectory and a simple name request a rename within its existing parent.
+    // Both buffers remain live for the synchronous call. No access checks are bypassed.
+    unsafe {
+        let information = buffer.as_mut_ptr().cast::<FILE_RENAME_INFORMATION>();
+        (*information).Anonymous.ReplaceIfExists = true;
+        (*information).FileNameLength = u32::try_from(filename.len() * size_of::<u16>())
+            .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
+        ptr::copy_nonoverlapping(
+            filename.as_ptr(),
+            buffer.as_mut_ptr().cast::<u8>().add(offset).cast::<u16>(),
+            filename.len(),
+        );
+        let result = NtSetInformationFile(
+            file.as_raw_handle(),
+            &mut status,
+            information.cast(),
+            u32::try_from(capacity)
+                .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?,
+            FileRenameInformation,
+        );
+        if result < 0 {
+            return Err(io::Error::from_raw_os_error(
+                RtlNtStatusToDosError(result) as i32
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn publication_error(operation: &str, error: io::Error) -> io::Error {
@@ -530,6 +590,15 @@ mod tests {
                 .len(),
             13
         );
+        // A second instance retains another set of ancestor handles throughout
+        // replacement. This must not prevent atomic publication.
+        let other = Directory::open(&custom, false).unwrap();
+        other.write("0000.entry", b"new", b"record").unwrap();
+        assert_eq!(
+            fs::read(custom.join(NAMESPACE).join("0000.entry")).unwrap(),
+            b"newrecord"
+        );
+        drop(other);
         directory.clean().unwrap();
         assert!(!custom.join(NAMESPACE).join("0000.entry").exists());
     }
