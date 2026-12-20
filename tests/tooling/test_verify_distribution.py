@@ -1,6 +1,8 @@
 """Offline regression tests for release bundle verification."""
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -71,8 +73,10 @@ class VerificationTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "local tag"): verify.verify_bundle(root)
 
     def test_incompatible_target(self):
-        with patch.object(verify, "detect_target", return_value="aarch64-apple-darwin"), patch("sys.argv", ["verify", "x86_64-apple-darwin"]):
+        output = io.StringIO()
+        with patch.object(verify, "detect_target", return_value="aarch64-apple-darwin"), patch("sys.argv", ["verify", "x86_64-apple-darwin"]), redirect_stdout(output):
             self.assertEqual(verify.main(), 1)
+        self.assertIn("Explicit target x86_64-apple-darwin is incompatible with aarch64-apple-darwin", output.getvalue())
 
 
 if __name__ == "__main__":
