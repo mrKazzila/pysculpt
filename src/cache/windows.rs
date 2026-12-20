@@ -330,6 +330,16 @@ impl User {
             if result != 0 {
                 return Err(io::Error::from_raw_os_error(result as i32));
             }
+            // SAFETY: GetSecurityInfo returned owner and ACL pointers into descriptor,
+            // which remains alive throughout validation.
+            self.check_descriptor(owner, acl)
+        }
+    }
+
+    /// The pointers must refer to a valid Windows security descriptor kept alive by the caller.
+    unsafe fn check_descriptor(&self, owner: PSID, acl: *mut ACL) -> io::Result<()> {
+        // SAFETY: callers supply valid descriptor pointers and retain their allocation.
+        unsafe {
             let user = (*self.user.as_ptr().cast::<TOKEN_USER>()).User.Sid;
             if owner.is_null() {
                 return Err(io::Error::other("Cache directory has no owner SID"));
@@ -337,7 +347,14 @@ impl User {
             if acl.is_null() {
                 return Err(io::Error::other("Cache directory has a null DACL"));
             }
-            if EqualSid(owner, user) == 0 {
+            // SYSTEM and Administrators already have trusted write access in the DACL.
+            // An elevated token can use Administrators as its default object owner.
+            // Accept that owner only when it also matches this process's TokenOwner.
+            let default_owner = (*self.default_owner.as_ptr().cast::<TOKEN_OWNER>()).Owner;
+            let trusted_default_owner = EqualSid(owner, default_owner) != 0
+                && (IsWellKnownSid(owner, WinBuiltinAdministratorsSid) != 0
+                    || IsWellKnownSid(owner, WinLocalSystemSid) != 0);
+            if EqualSid(owner, user) == 0 && !trusted_default_owner {
                 let default_owner = (*self.default_owner.as_ptr().cast::<TOKEN_OWNER>()).Owner;
                 return Err(io::Error::other(format!(
                     "Cache owner differs from TokenUser (matches TokenOwner={}, Administrators={}, SYSTEM={})",
@@ -392,6 +409,82 @@ impl Drop for SecurityDescriptor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use windows_sys::Win32::Security::{
+        Authorization::{
+            ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW,
+        },
+        GetSecurityDescriptorDacl, GetSecurityDescriptorOwner,
+    };
+
+    fn check_sddl(user: &User, sddl: &str) -> io::Result<()> {
+        let text: Vec<u16> = sddl.encode_utf16().chain(Some(0)).collect();
+        let mut descriptor = SecurityDescriptor(ptr::null_mut());
+        // SAFETY: text is NUL terminated; the writable output receives a LocalFree allocation.
+        if unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                text.as_ptr(),
+                1,
+                &mut descriptor.0,
+                ptr::null_mut(),
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        let mut owner = ptr::null_mut();
+        let mut acl = ptr::null_mut();
+        let mut present = 0;
+        let mut defaulted = 0;
+        // SAFETY: the parsed descriptor and all output pointers are valid.
+        unsafe {
+            if GetSecurityDescriptorOwner(descriptor.0, &mut owner, &mut defaulted) == 0
+                || GetSecurityDescriptorDacl(descriptor.0, &mut present, &mut acl, &mut defaulted)
+                    == 0
+            {
+                return Err(io::Error::last_os_error());
+            }
+            user.check_descriptor(owner, acl)
+        }
+    }
+
+    fn default_owner_sid(user: &User) -> String {
+        let mut text = ptr::null_mut();
+        // SAFETY: the token information retains the valid SID, and Windows allocates text.
+        unsafe {
+            let sid = (*user.default_owner.as_ptr().cast::<TOKEN_OWNER>()).Owner;
+            assert_ne!(ConvertSidToStringSidW(sid, &mut text), 0);
+            let mut len = 0;
+            while *text.add(len) != 0 {
+                len += 1;
+            }
+            let result = String::from_utf16(std::slice::from_raw_parts(text, len)).unwrap();
+            LocalFree(text.cast());
+            result
+        }
+    }
+
+    #[test]
+    fn token_default_owner_with_trusted_inherited_dacl_is_accepted() {
+        let user = User::current().unwrap();
+        let owner = default_owner_sid(&user);
+        check_sddl(&user, &format!("O:{owner}D:(A;ID;FA;;;BA)(A;ID;FA;;;SY)")).unwrap();
+    }
+
+    #[test]
+    fn default_owner_does_not_allow_untrusted_inherited_access() {
+        let user = User::current().unwrap();
+        let owner = default_owner_sid(&user);
+        let error = check_sddl(&user, &format!("O:{owner}D:(A;ID;FA;;;WD)")).unwrap_err();
+        assert!(error.to_string().contains("untrusted SID"), "{error}");
+    }
+
+    #[test]
+    fn untrusted_owner_is_rejected_even_with_trusted_dacl() {
+        let user = User::current().unwrap();
+        let error = check_sddl(&user, "O:WDD:(A;;FA;;;BA)(A;;FA;;;SY)").unwrap_err();
+        assert!(error.to_string().contains("owner differs"), "{error}");
+    }
 
     #[test]
     fn fresh_custom_cache_reports_the_exact_initialization_failure() {
