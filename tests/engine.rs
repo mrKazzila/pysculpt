@@ -963,3 +963,115 @@ fn separators_inside_lambda_headers_and_comprehension_targets_keep_their_cost() 
         );
     }
 }
+
+#[test]
+fn from_import_reports_the_local_name_of_a_single_binding() {
+    let scope = structure(
+        "from math import sqrt
+from math import sqrt as root
+from math import sqrt, floor
+",
+    );
+
+    let names: Vec<_> = scope.elements.iter().map(|e| e.name.as_deref()).collect();
+    assert_eq!(names, [Some("sqrt"), Some("root"), None]);
+}
+
+#[test]
+fn type_alias_diagnostic_highlights_the_declaration_name() {
+    let source = "type Pair[T] = tuple[T, T]\n";
+    let scope = structure(source);
+
+    assert_eq!(&source[scope.elements[0].diagnostic.clone()], "type Pair");
+}
+
+#[test]
+fn only_unary_plus_or_minus_on_numbers_count_as_literals() {
+    let scope = structure(
+        "SIGNED = -1
+NEGATED_NAME = -other
+INVERTED = ~1
+",
+    );
+
+    assert_eq!(categories(&scope), [Some(M::Constants), None, None]);
+}
+
+#[test]
+fn dictionary_constants_require_literal_keys_and_values_without_unpacking() {
+    let scope = structure(
+        "PLAIN = {'key': 1}
+UNPACKED = {**{'key': 1}}
+COMPUTED_KEY = {key: 1}
+COMPUTED_VALUE = {'key': value}
+",
+    );
+
+    assert_eq!(categories(&scope), [Some(M::Constants), None, None, None]);
+}
+
+#[test]
+fn literal_constant_names_require_an_uppercase_letter_and_no_lowercase_letters() {
+    let scope = structure(
+        "MAX_2 = 1
+Mixed = 2
+lowercase = 3
+_ = 4
+",
+    );
+
+    assert_eq!(categories(&scope), [Some(M::Constants), None, None, None]);
+}
+
+#[test]
+fn nested_enum_preserves_members_outside_a_literal_ignore_tuple() {
+    let scope = structure(
+        "from enum import Enum
+class Outer:
+    class State(Enum):
+        _ignore_ = ('scratch', 'helper')
+        scratch = 1
+        helper = 2
+        ACTIVE = 3
+",
+    );
+
+    let nested_enum = &scope.classes[0].classes[0];
+    assert_eq!(
+        categories(nested_enum),
+        [None, None, None, Some(C::EnumMembers)]
+    );
+}
+
+#[test]
+fn explicit_object_base_keeps_a_class_in_the_regular_category() {
+    let scope = structure("class Plain(object): pass\n");
+
+    assert_eq!(categories(&scope), [Some(M::Classes)]);
+}
+
+#[test]
+fn agreeing_special_bases_are_recognized_and_conflicting_bases_are_ambiguous() {
+    let scope = structure(
+        "from enum import Enum, IntEnum
+class SameKind(IntEnum, Enum):
+    ACTIVE = 1
+class Conflicting(ValueError, Enum):
+    FAILURE = 'failure'
+",
+    );
+
+    assert_eq!(categories(&scope), [Some(M::Imports), Some(M::Enums), None]);
+}
+
+#[test]
+fn main_guard_requires_both_the_module_name_and_main_literal() {
+    let scope = structure(
+        "if __name__ == '__main__': pass
+if __name__ == 'other': pass
+if '__main__' == alias: pass
+",
+    );
+
+    assert_eq!(categories(&scope), [Some(M::MainGuard), None, None]);
+}
