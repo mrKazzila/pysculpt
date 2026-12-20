@@ -14,6 +14,7 @@ This directory holds Rust integration tests and Python tooling regression tests.
 | [m2_category_identity.rs](m2_category_identity.rs) | Category identity regression cases. |
 | [m4.rs](m4.rs) | M4 regression cases. |
 | [style_guide.rs](style_guide.rs) | Style guide rules. |
+| [acceptance/](acceptance/README.md) | Independent release-binary black-box checks. |
 | [tooling/](tooling/README.md) | Release tooling tests. |
 
 ## Usage

@@ -1,8 +1,8 @@
-"""Independent release tests for the M4 pyproject initialization amendment.
-Usage: python3 -B demo/m4_pyproject.py target/release/pysculpt[.exe] -v
+"""Independent release tests for the pyproject initialization amendment.
+Usage: python3 -B tests/acceptance/pyproject_init.py target/release/pysculpt[.exe] -v
 """
 from concurrent.futures import ThreadPoolExecutor
-import hashlib
+from helpers import text_snapshot as snapshot
 import json
 import os
 from pathlib import Path
@@ -16,12 +16,6 @@ import unittest
 
 BINARY = Path(sys.argv.pop(1)).resolve(strict=True)
 SOURCE = 'def run(): pass\nclass Service:\n    def _p(self): pass\n    def work(self): pass\n'
-
-
-def snapshot(root):
-    return {str(p.relative_to(root)): (p.lstat().st_mode, os.readlink(p) if p.is_symlink()
-            else hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None)
-            for p in root.rglob('*')}
 
 
 def call(root, *args, **kwargs):

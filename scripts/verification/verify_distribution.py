@@ -31,13 +31,13 @@ def verify_smoke(binary, version=VERSION, *, compatibility=False):
     assert "check" in subprocess.check_output([binary, "--help"], text=True, timeout=30)
     if compatibility:
         # Portable core scenarios have no platform/permission-based skips.
-        run(sys.executable, "-B", ROOT / "demo/m4_regression.py", binary,
-            "M4.test_clean_and_empty", "M4.test_both_rules_and_filters",
-            "M4.test_processing_errors_and_counts", "M4.test_argument_failures",
-            "M4.test_unicode_bom_and_newlines")
+        run(sys.executable, "-B", ROOT / "tests/acceptance/cli_contract.py", binary,
+            "CliContract.test_clean_and_empty", "CliContract.test_both_rules_and_filters",
+            "CliContract.test_processing_errors_and_counts", "CliContract.test_argument_failures",
+            "CliContract.test_unicode_bom_and_newlines")
         return
-    for suite in ("m4_regression", "m4_pyproject"):
-        run(sys.executable, "-B", ROOT / "demo" / f"{suite}.py", binary)
+    for suite in ("cli_contract", "pyproject_init"):
+        run(sys.executable, "-B", ROOT / "tests/acceptance" / f"{suite}.py", binary)
 
 
 def verify_cli(binary):
@@ -56,7 +56,7 @@ def verify_cli(binary):
         assert result.returncode == 2 and report["summary"]["checked_files"] == 1, report
         assert report["summary"]["failed_files"] == 1, report
     if os.name == "posix":
-        run(sys.executable, "-B", ROOT / "demo/m3_completion.py", binary)
+        run(sys.executable, "-B", ROOT / "tests/acceptance/discovery_and_ordering.py", binary)
     if sys.platform in {"darwin", "linux"}:
         verify_deadline(binary)
 

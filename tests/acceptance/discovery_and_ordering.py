@@ -1,4 +1,4 @@
-"""Remaining M3 black-box acceptance checks; pass rebuilt release binary."""
+"""Remaining black-box acceptance checks; pass rebuilt release binary."""
 
 import hashlib
 import os

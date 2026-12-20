@@ -111,9 +111,15 @@ Report only checks actually performed, including skips and environmental
 limitations. Before preparing or updating a PR, read and follow the current
 [PR template](.github/pull_request_template.md).
 
-The public repository must work without private maintainer tooling. Keep CI
-dependencies tracked; do not access or modify `.maintainer/` unless requested.
+Keep all CI dependencies tracked and available in a clean checkout.
 
 Do not commit, push, create or merge PRs, change release versions or tags, or run
 publication workflows without explicit authorization. Route security findings
 through [SECURITY.md](.github/SECURITY.md), not public issues.
+
+## Acceptance test organization
+
+Independent Python black-box tests live in [tests/acceptance/](tests/acceptance/README.md).
+Keep their scenarios, independent oracles, and platform skips intact. Shared
+helpers and all dependencies of CI and distribution verification must be tracked
+and available in a clean checkout.

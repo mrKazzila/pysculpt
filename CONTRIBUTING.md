@@ -33,8 +33,8 @@ cargo test --locked --all-features
 cargo build --locked --release
 cargo +1.98.0 test --locked --all-features
 cargo +1.98.0 build --locked --release
-python3 -B demo/m4_regression.py ./target/release/pysculpt -v
-python3 -B demo/m4_pyproject.py ./target/release/pysculpt -v
+python3 -B tests/acceptance/cli_contract.py ./target/release/pysculpt -v
+python3 -B tests/acceptance/pyproject_init.py ./target/release/pysculpt -v
 ```
 
 Optionally, use Just as a local command runner. Run `just` or
@@ -51,7 +51,7 @@ Just is not required to build or install pysculpt; direct Cargo commands and CI
 remain unchanged.
 
 The Python contract suite requires Python 3.11+. On Windows use the `.exe` path.
-Historical acceptance scripts live in `demo/`; preserve their
+Independent Python acceptance scripts live in [tests/acceptance/](tests/acceptance/README.md); preserve their
 expectations and report explicit platform skips. Permission-mode tests are POSIX
 only; Windows symlink creation may require Developer Mode or elevated privileges.
 

@@ -1,4 +1,4 @@
-"""Independent M3 black-box stress checks. Run with the rebuilt release binary."""
+"""Independent black-box stress checks. Run with the rebuilt release binary."""
 
 import itertools
 import random

@@ -1,6 +1,6 @@
 """Independent configuration acceptance against a rebuilt release binary.
 
-Run: python3 -B demo/m3_config.py ./target/release/pysculpt [--show-output]
+Run: python3 -B tests/acceptance/configuration.py ./target/release/pysculpt [--show-output]
 """
 
 import argparse

@@ -31,3 +31,7 @@ whitespace and Rust formatting; the pre-push hook checks changed Rust code with
 Clippy and tests, and runs tooling tests for relevant Python changes. Formatting
 uses the working tree, so the hook asks you to stage or stash unstaged edits to
 staged Rust files first. CI remains the authoritative check for shared branches.
+
+`just test-acceptance` runs portable release contracts; pass a binary path on
+Windows (including `.exe`). `just test-acceptance-posix` runs the POSIX suites.
+Both require an existing release build. See [acceptance tests](../tests/acceptance/README.md).

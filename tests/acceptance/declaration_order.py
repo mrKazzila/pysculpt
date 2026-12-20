@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Independent, read-only black-box acceptance suite for pysculpt M2.
-Run: python3 demo/pysculpt_m2_acceptance.py /path/to/target/release/pysculpt
+"""Independent, read-only black-box acceptance suite for pysculpt.
+Run: python3 tests/acceptance/declaration_order.py /path/to/target/release/pysculpt
 Uses only Python's standard library. No target Python source is executed.
 """
 import argparse

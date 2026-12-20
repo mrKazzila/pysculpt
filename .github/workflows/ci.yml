@@ -29,16 +29,16 @@ jobs:
         run: |
           binary=target/release/pysculpt
           if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
-          python -B demo/m4_regression.py "$binary" -v
-          python -B demo/m4_pyproject.py "$binary" -v
-      - name: Historical release acceptance
+          python -B tests/acceptance/cli_contract.py "$binary" -v
+          python -B tests/acceptance/pyproject_init.py "$binary" -v
+      - name: POSIX release acceptance
         if: runner.os != 'Windows'
         run: |
-          python -B demo/m2_edges.py -v
-          python -B demo/pysculpt_m2_acceptance.py ./target/release/pysculpt
-          python -B demo/m3_config.py ./target/release/pysculpt
-          python -B demo/m3_independent.py ./target/release/pysculpt
-          python -B demo/m3_completion.py ./target/release/pysculpt
+          python -B tests/acceptance/release_edges.py -v
+          python -B tests/acceptance/declaration_order.py ./target/release/pysculpt
+          python -B tests/acceptance/configuration.py ./target/release/pysculpt
+          python -B tests/acceptance/configuration_matrix.py ./target/release/pysculpt
+          python -B tests/acceptance/discovery_and_ordering.py ./target/release/pysculpt
       - if: runner.os == 'Linux'
         run: cargo fmt --all -- --check
       - if: runner.os == 'Linux'

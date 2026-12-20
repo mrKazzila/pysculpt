@@ -1,4 +1,4 @@
-"""Release-only probes. Run with python3 -B demo/m2_edges.py [-v]."""
+"""Release-only probes. Run with python3 -B tests/acceptance/release_edges.py [-v]."""
 import os
 from pathlib import Path
 import pty
@@ -8,10 +8,10 @@ import subprocess
 import tempfile
 import unittest
 
-from m2_measure import snapshot
+from helpers import snapshot
 
 
-BINARY = Path(__file__).resolve().parents[1] / 'target/release/pysculpt'
+BINARY = Path(__file__).resolve().parents[2] / 'target/release/pysculpt'
 
 
 class Release(unittest.TestCase):

@@ -38,7 +38,7 @@ venv prefix, installed metadata version and executable location. Local installs
 use only the selected wheel, without an index or dependencies; its path and SHA256
 are printed. Ambient uv configuration and index/interpreter overrides are ignored.
 
-For every installed executable the existing portable M4 scenarios check version
+For every installed executable the existing portable CLI contract scenarios check version
 and help, clean structural checks, PSC001 and PSC002, exit codes 0/1/2, JSON
 contract/counters, and unchanged source snapshots. These core scenarios do not
 skip for missing platform privileges. The final JSON matrix distinguishes PASS,
@@ -79,3 +79,7 @@ add successful analysis/category/range checks for the gaps above, plus malformed
 modern syntax rejection. Python 3.15 coverage follows the pinned parser contract
 and will need review when the parser is upgraded; it is not a promise about a
 future CPython grammar.
+
+Distribution checks invoke the public [acceptance suites](../../tests/acceptance/README.md)
+against packaged binaries. All verification dependencies must be tracked and
+available in a clean checkout.

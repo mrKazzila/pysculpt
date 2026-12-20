@@ -61,3 +61,18 @@ test-msrv:
 [group('quality')]
 [doc('Verify formatting, run Clippy and tests, and build the release binary')]
 quality: fmt-check lint test build-release
+
+[group('quality')]
+[doc('Run portable acceptance checks against an existing release binary (Python 3.11+)')]
+test-acceptance binary='target/release/pysculpt':
+    python3 -B tests/acceptance/cli_contract.py {{quote(binary)}} -v
+    python3 -B tests/acceptance/pyproject_init.py {{quote(binary)}} -v
+
+[group('quality')]
+[doc('Run POSIX acceptance checks against target/release/pysculpt')]
+test-acceptance-posix:
+    python3 -B tests/acceptance/release_edges.py -v
+    python3 -B tests/acceptance/declaration_order.py target/release/pysculpt
+    python3 -B tests/acceptance/configuration.py target/release/pysculpt
+    python3 -B tests/acceptance/configuration_matrix.py target/release/pysculpt
+    python3 -B tests/acceptance/discovery_and_ordering.py target/release/pysculpt

@@ -1,7 +1,7 @@
 """Portable release CLI contract tests; Python's JSON/TOML parsers are independent.
-Run: python3 -B demo/m4_regression.py target/release/pysculpt[.exe]
+Run: python3 -B tests/acceptance/cli_contract.py target/release/pysculpt[.exe]
 """
-import hashlib
+from helpers import text_snapshot as snapshot
 import json
 import os
 from pathlib import Path
@@ -13,15 +13,9 @@ import tomllib
 import unittest
 
 BINARY = Path(sys.argv.pop(1)).resolve(strict=True)
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 SOURCE = "def run(): pass\nclass Service:\n    def _helper(self): pass\n    def work(self): pass\n"
 NAMES = {'PSC001': 'class-member-order', 'PSC002': 'module-member-order'}
-
-
-def snapshot(root):
-    return {str(p.relative_to(root)): (p.lstat().st_mode, os.readlink(p) if p.is_symlink()
-            else hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None)
-            for p in root.rglob('*')}
 
 
 def call(root, *args):
@@ -76,7 +70,7 @@ def contract(report):
         position(error, True)
 
 
-class M4(unittest.TestCase):
+class CliContract(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix='pysculpt-m4-')
         self.addCleanup(temp.cleanup)
