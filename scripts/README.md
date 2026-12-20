@@ -1,17 +1,12 @@
 # Tooling scripts
 
-## Purpose
-
-These scripts build, assemble, and verify release artifacts. Run commands from the repository root; prefer `just` recipes when they cover the task.
-
-## Contents
+GitHub Actions uses these scripts to build, assemble, and verify release artifacts.
 
 | Directory | Responsibility |
 | --- | --- |
 | [build/](build/README.md) | Build native archives and Python wheels. |
-| [release/](release/README.md) | Package artifacts and manage release commands. |
-| [verification/](verification/README.md) | Check distributions, release runs, and worker deadlines. |
+| [release/](release/README.md) | Package artifacts, assemble bundles, and render release notes. |
+| [verification/](verification/README.md) | Check release bundles and exercise packaged binaries. |
 
-## Usage
-
-From the repository root, use `just --list` to discover recipes. For example, `just build-release` builds the Rust binary, and `just test-tooling` runs the tooling tests. Release recipes are available only when the optional, ignored `just/local.just` exists.
+For local development, use [Just](../just/README.md). Run `just build-release`
+to build the Rust binary or `just test-tooling` to test the tracked Python helpers.

@@ -8,9 +8,9 @@ These offline Python regression tests cover release preparation and distribution
 
 | Test file | Coverage |
 | --- | --- |
-| [test_release.py](test_release.py) | Versions, changelog, metadata, tag safeguards, and dispatch. |
+| [test_release.py](test_release.py) | Version parsing, changelog sections, metadata, and release notes. |
 | [test_verify_distribution.py](test_verify_distribution.py) | Platform selection, bundle validation, and error paths. |
 
 ## Usage
 
-With Python 3.11+, run `just test-tooling` or `python3 -B -m unittest discover -s tests/tooling -p 'test_*.py'` from the repository root. Tests use fixtures and mocks; they do not tag, push, publish, or require release artifacts.
+With Python 3.11+, run `just test-tooling` or `python3 -B -m unittest discover -s tests/tooling -p 'test_*.py'` from the repository root. Tests use offline fixtures and mocks.

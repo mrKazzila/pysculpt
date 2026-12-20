@@ -8,11 +8,10 @@ Just provides the repository-root interface for common build and quality command
 
 | File | Recipes |
 | --- | --- |
-| [main.just](main.just) | Imports build, quality, and optional personal recipes. |
+| [main.just](main.just) | Imports build, quality, and hook recipes. |
 | [build.just](build.just) | Rust builds, runs, and documentation. |
 | [quality.just](quality.just) | Rust checks and tests, plus Python tooling tests. |
 | [hooks.just](hooks.just) | Install, remove, and inspect the repository Git hooks. |
-| `local.just` (optional, ignored) | Personal release recipes when present. |
 
 ## Usage
 

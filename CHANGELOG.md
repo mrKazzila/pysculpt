@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — Unreleased
+## 0.1.0 — 2026-12-16
 
 - Read-only Python structural linting with PSC001 and PSC002, including nested
   classes and recognized Enums, powered by pinned Ruff parser crates.

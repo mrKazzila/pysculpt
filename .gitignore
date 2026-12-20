@@ -32,6 +32,3 @@ rustc-ice-*.txt
 /bundle/
 __pycache__/
 *.pyc
-
-# Personal Just recipes
-/just/local.just
