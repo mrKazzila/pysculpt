@@ -10,6 +10,7 @@ mod worker;
 
 use clap::{CommandFactory, Parser};
 use cli::{Cli, Command, OutputFormat, Rule};
+use reporter::TextOutput;
 use std::{
     io::{self, Write},
     process::ExitCode,
@@ -23,7 +24,7 @@ fn run() -> io::Result<ExitCode> {
         worker::run()?;
         return Ok(ExitCode::SUCCESS);
     }
-    let (paths, color, output_format, config, select, ignore) = match Cli::parse().command {
+    let (paths, color, output_format, quiet, config, select, ignore) = match Cli::parse().command {
         Command::Completions { shell } => {
             clap_complete::aot::generate(shell, &mut Cli::command(), "pysculpt", &mut io::stdout());
             return Ok(ExitCode::SUCCESS);
@@ -57,11 +58,20 @@ fn run() -> io::Result<ExitCode> {
             paths,
             color,
             output_format,
+            quiet,
             config,
             select,
             ignore,
-        } => (paths, color, output_format, config, select, ignore),
+        } => (paths, color, output_format, quiet, config, select, ignore),
     };
+    if quiet && matches!(output_format, OutputFormat::Json) {
+        Cli::command()
+            .error(
+                clap::error::ErrorKind::ArgumentConflict,
+                "--quiet cannot be used with --output-format json",
+            )
+            .exit();
+    }
     let cwd = match std::env::current_dir().and_then(|path| path.canonicalize()) {
         Ok(cwd) => cwd,
         Err(error) => {
@@ -89,14 +99,15 @@ fn run() -> io::Result<ExitCode> {
         }
     };
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(300);
+    let text = TextOutput { color, quiet };
     let result = runner::check(
         discovery::discover(&cwd, &paths, &config.exclusions, deadline),
         &config,
         deadline,
-        matches!(output_format, OutputFormat::Text).then_some(color),
+        matches!(output_format, OutputFormat::Text).then_some(text),
     )?;
     match output_format {
-        OutputFormat::Text => reporter::report(&result, color)?,
+        OutputFormat::Text => reporter::report(&result, text)?,
         OutputFormat::Json => json_reporter::report(&result)?,
     }
     Ok(ExitCode::from(result.exit_code()))

@@ -116,6 +116,305 @@ fn recursive_discovery_and_explicit_overrides() {
 const CLASS: &str = "class Service:\n    def _validate(self): pass\n    def pay(self): pass\n";
 const MODULE: &str = "from enum import Enum\nclass Order: pass\nclass Status(Enum): pass\n";
 
+const QUIET_CLASS: &str = "bad.py\n  [Service] PSC001\n  3:5 pay (public methods) before _validate (protected methods, 2)\n";
+
+#[test]
+fn quiet_flags_and_explicit_text_have_the_same_output() {
+    let p = Project::new();
+    p.put("bad.py", CLASS);
+    for args in [
+        &["check", "--quiet"][..],
+        &["check", "-q"],
+        &["check", "--quiet", "--output-format", "text"],
+    ] {
+        assert_eq!(p.run(args, 1), (QUIET_CLASS.into(), String::new()));
+    }
+    let (help, _) = p.run(&["check", "--help"], 0);
+    assert!(help.contains("-q, --quiet"));
+    assert!(help.contains("Print compact diagnostics grouped by file and scope."));
+    for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
+        let (script, err) = p.run(&["completions", shell], 0);
+        assert!(script.contains("quiet"), "{shell}");
+        assert!(err.is_empty());
+    }
+}
+
+#[test]
+fn quiet_success_has_no_output_for_empty_or_clean_projects() {
+    let p = Project::new();
+    assert_eq!(p.run(&["check", "-q"], 0), (String::new(), String::new()));
+    p.put("clean.py", "pass\n");
+    assert_eq!(p.run(&["check", "-q"], 0), (String::new(), String::new()));
+}
+
+#[test]
+fn quiet_groups_in_file_and_source_order_without_excerpts_or_summaries() {
+    let p = Project::new();
+    p.put(
+        "a.py",
+        concat!(
+            "from enum import Enum\n",
+            "class Outer:\n",
+            "    def _base(self): pass\n",
+            "    def start(self): pass\n",
+            "    def stop(self): pass\n",
+            "    class Config:\n",
+            "        def _prepare(self): pass\n",
+            "        def load(self): pass\n",
+            "    class Status(Enum):\n",
+            "        def ready(self): pass\n",
+            "        ON = 1\n",
+            "    def finish(self): pass\n",
+            "class Mode(Enum): pass\n",
+            "class Other:\n",
+            "    def _setup(self): pass\n",
+            "    def run(self): pass\n",
+            "import os\n",
+        ),
+    );
+    p.put("clean.py", "pass\n");
+    p.put(
+        "雪.py",
+        "class Café:\n    def _préparer(self): pass\n    def vérifier(self): pass\n",
+    );
+
+    let (compact, err) = p.run(&["check", "雪.py", ".", "--quiet", "--color", "never"], 1);
+    let expected = concat!(
+        "a.py\n",
+        "  [Outer] PSC001\n",
+        "  4:5 start (public methods) before _base (protected methods, 3)\n",
+        "  5:5 stop (public methods) before _base (protected methods, 3)\n",
+        "  6:5 Config (nested classes) before _base (protected methods, 3)\n",
+        "  [Outer.Config] PSC001\n",
+        "  8:9 load (public methods) before _prepare (protected methods, 7)\n",
+        "  [Outer] PSC001\n",
+        "  9:5 Status (nested classes) before _base (protected methods, 3)\n",
+        "  [Outer.Status] PSC001\n",
+        "  11:9 ON (enum members) before ready (public methods, 10)\n",
+        "  [Outer] PSC001\n",
+        "  12:5 finish (public methods) before _base (protected methods, 3)\n",
+        "  [<module>] PSC002\n",
+        "  13:1 Mode (enums) before Outer (classes, 2)\n",
+        "  [Other] PSC001\n",
+        "  16:5 run (public methods) before _setup (protected methods, 15)\n",
+        "  [<module>] PSC002\n",
+        "  17:1 os (imports) before Outer (classes, 2)\n",
+        "雪.py\n",
+        "  [Café] PSC001\n",
+        "  3:5 vérifier (public methods) before _préparer (protected methods, 2)\n",
+    );
+    assert_eq!(compact, expected);
+    assert!(err.is_empty());
+
+    let (text, err) = p.run(&["check", "--color", "never"], 1);
+    assert!(err.is_empty());
+    assert!(text.contains("  |     def start(self): pass\n  |     ^^^^^^^^^\n"));
+    assert!(text.ends_with("Checked 3 Python files.\nFound 11 violations.\n"));
+    let (json, err) = p.run(&["check", "--output-format", "json"], 1);
+    assert!(err.is_empty());
+    let json: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(json["schema_version"], 1);
+    assert_eq!(json["summary"]["violation_count"], 11);
+    assert_eq!(json["errors"], serde_json::json!([]));
+    let mut previous = None;
+    let mut expected_compact = String::new();
+    let mut expected_text_lines = Vec::new();
+    for violation in json["violations"].as_array().unwrap() {
+        use std::fmt::Write as _;
+        let path = violation["path"].as_str().unwrap();
+        let scope = violation["scope"].as_str();
+        let rule = violation["rule_id"].as_str().unwrap();
+        let name = |role: &str| violation[role]["name"].as_str().unwrap();
+        let category = |role: &str| {
+            violation[role]["category"]
+                .as_str()
+                .unwrap()
+                .replace('-', " ")
+        };
+        let line = violation["element"]["line"].as_u64().unwrap();
+        let column = violation["element"]["column"].as_u64().unwrap();
+        let preceding = violation["preceding"]["line"].as_u64().unwrap();
+        if previous.is_none_or(|(last, _, _)| last != path) {
+            writeln!(expected_compact, "{path}").unwrap();
+        }
+        if previous != Some((path, scope, rule)) {
+            writeln!(
+                expected_compact,
+                "  [{}] {rule}",
+                scope.unwrap_or("<module>")
+            )
+            .unwrap();
+        }
+        previous = Some((path, scope, rule));
+        writeln!(
+            expected_compact,
+            "  {line}:{column} {} ({}) before {} ({}, {preceding})",
+            name("element"),
+            category("element"),
+            name("preceding"),
+            category("preceding"),
+        )
+        .unwrap();
+
+        let message = violation["message"].as_str().unwrap();
+        let scope = scope.map_or_else(String::new, |scope| format!(" [{scope}]"));
+        expected_text_lines.push(format!("{path}:{line}:{column}: {rule} {message}{scope}"));
+    }
+    assert_eq!(compact, expected_compact);
+    assert_eq!(
+        text.lines()
+            .filter(|line| line.contains(": PSC00"))
+            .collect::<Vec<_>>(),
+        expected_text_lines,
+    );
+}
+
+#[test]
+fn quiet_and_json_conflict_before_loading_config() {
+    let p = Project::new();
+    p.put("pysculpt.toml", "[invalid");
+    for flag in ["--quiet", "-q"] {
+        let (out, err) = p.run(&["check", "--output-format=json", flag], 2);
+        assert!(out.is_empty());
+        assert!(err.contains("--quiet cannot be used with --output-format json"));
+    }
+}
+
+#[test]
+fn quiet_respects_rule_selection_and_custom_order() {
+    let p = config_project();
+    p.put("pysculpt.toml", CLASS_CONFIG);
+    let (out, err) = p.run(&["check", "-q", "--select", "PSC002"], 1);
+    assert_eq!(
+        out,
+        "case.py\n  [<module>] PSC002\n  2:1 Service (classes) before run (public functions, 1)\n"
+    );
+    assert!(err.is_empty());
+    assert_eq!(
+        p.run(&["check", "--quiet", "--select", "PSC001"], 0),
+        (String::new(), String::new())
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn quiet_escapes_control_characters_in_paths_and_declarations() {
+    let p = Project::new();
+    p.put(
+        "bad\n\x1b.py",
+        "if\t__name__ == '__main__': pass\nimport os\n",
+    );
+    let (out, err) = p.run(&["check", "-q"], 1);
+    assert_eq!(
+        out,
+        "bad\\n\\u{1b}.py\n  [<module>] PSC002\n  2:1 os (imports) before if\\t__name__ == '__main__' (main guard, 1)\n"
+    );
+    assert!(err.is_empty());
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn quiet_auto_color_honors_no_color_on_a_terminal() {
+    use std::{io::Read, os::fd::FromRawFd, ptr};
+
+    let p = Project::new();
+    p.put("bad.py", CLASS);
+    for (mode, no_color, colored) in [
+        ("auto", None, true),
+        ("auto", Some("1"), false),
+        ("always", Some("1"), true),
+        ("never", None, false),
+    ] {
+        let (mut master, mut slave) = (-1, -1);
+        // SAFETY: The output pointers are writable and the optional arguments are null.
+        let result = unsafe {
+            libc::openpty(
+                &mut master,
+                &mut slave,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                ptr::null_mut(),
+            )
+        };
+        assert_eq!(result, 0, "{}", std::io::Error::last_os_error());
+        // SAFETY: openpty succeeded and returned two distinct owned descriptors.
+        let (mut master, slave) =
+            unsafe { (fs::File::from_raw_fd(master), fs::File::from_raw_fd(slave)) };
+        let mut command = Command::new(env!("CARGO_BIN_EXE_pysculpt"));
+        command
+            .current_dir(p.root())
+            .args(["check", "--quiet", "--color", mode])
+            .env("TERM", "xterm")
+            .stdout(slave);
+        if let Some(value) = no_color {
+            command.env("NO_COLOR", value);
+        } else {
+            command.env_remove("NO_COLOR");
+        }
+        let output = command.output().unwrap();
+        drop(command);
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stderr.is_empty());
+        let mut stdout = Vec::new();
+        if let Err(error) = master.read_to_end(&mut stdout) {
+            // Linux reports EIO when the slave closes.
+            assert_eq!(error.raw_os_error(), Some(libc::EIO));
+        }
+        let stdout = String::from_utf8(stdout).unwrap();
+        assert!(stdout.contains("PSC001"));
+        assert_eq!(stdout.contains("\x1b[1;31mPSC001\x1b[0m"), colored);
+    }
+}
+
+#[test]
+fn quiet_preserves_stderr_for_configuration_and_processing_errors() {
+    let p = Project::new();
+    let (out, err) = p.run(&["check", "missing.py", "--quiet"], 2);
+    assert!(out.is_empty());
+    assert!(err.starts_with("missing.py: Discovery error:"));
+
+    p.put("syntax.py", "if !\n");
+    let (out, err) = p.run(&["check", "syntax.py", "--quiet"], 2);
+    assert!(out.is_empty());
+    assert!(err.starts_with("syntax.py:1:4: Parse error:"));
+
+    p.put("invalid.toml", "[invalid");
+    let args = ["check", "--config", "invalid.toml"];
+    let (_, default_err) = p.run(&args, 2);
+    let (out, err) = p.run(&[&args[..], &["--quiet"]].concat(), 2);
+    assert!(out.is_empty());
+    assert!(err.contains("invalid.toml"));
+    assert_eq!(err, default_err);
+
+    p.put("bad.py", CLASS);
+    p.put("encoding.py", "# coding: latin-1\n");
+    fs::File::create(p.root().join("oversized.py"))
+        .unwrap()
+        .set_len(pysculpt::MAX_SOURCE_BYTES as u64 + 1)
+        .unwrap();
+    for mode in ["auto", "always", "never"] {
+        let (_, default_err) = p.run(&["check", ".", "missing.py", "--color", mode], 2);
+        let (out, err) = p.run(&["check", ".", "missing.py", "--color", mode, "--quiet"], 2);
+        let expected = if mode == "always" {
+            QUIET_CLASS.replace("PSC001", "\x1b[1;31mPSC001\x1b[0m")
+        } else {
+            QUIET_CLASS.into()
+        };
+        assert_eq!(out, expected);
+        assert_eq!(err, default_err);
+        assert_eq!(err.lines().count(), 4);
+        for kind in [
+            "Encoding error",
+            "Discovery error",
+            "File error",
+            "Parse error",
+        ] {
+            assert!(err.contains(kind), "{err}");
+        }
+        assert_eq!(err.contains("\x1b["), mode == "always");
+    }
+}
+
 #[test]
 fn paths_are_normalized_deduplicated_and_sorted() {
     let p = Project::new();

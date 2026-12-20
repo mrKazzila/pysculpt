@@ -39,6 +39,13 @@ pub enum Command {
         #[arg(long, value_enum, default_value_t = OutputFormat::Text)]
         output_format: OutputFormat,
 
+        #[arg(
+            short,
+            long,
+            help = "Print compact diagnostics grouped by file and scope."
+        )]
+        quiet: bool,
+
         /// Use this TOML configuration instead of searching from the working directory.
         #[arg(long, value_name = "FILE", value_hint = ValueHint::FilePath)]
         config: Option<PathBuf>,

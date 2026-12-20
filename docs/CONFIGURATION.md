@@ -6,6 +6,7 @@
 pysculpt check .
 pysculpt check src/ tests/
 pysculpt check src/service.py --color never
+pysculpt check . --quiet --color never
 pysculpt check . --output-format json
 pysculpt check . --config pysculpt.toml
 pysculpt check . --select PSC001
@@ -25,10 +26,18 @@ initialization modes work beside malformed project configuration. See
 
 ### Output and exit codes
 
-Text mode writes violations and counts to stdout, processing errors to stderr.
-`--color auto|always|never` controls text colors. JSON mode emits one document on
-stdout, including configuration and processing failures, with no text summary or
-terminal colors. It contains `schema_version: 1`, `summary`, `violations` and
+Text mode writes violations and counts to stdout and processing errors to stderr.
+`--color auto|always|never` controls text colors.
+
+Use `-q` or `--quiet` for compact text output. Each file path appears once, and
+diagnostic lines appear under their qualified scope and rule. Module-level
+diagnostics use `<module>`. Quiet mode omits source excerpts and summaries, so a
+successful check is silent, including when there are no Python files. Processing
+errors still go to stderr. Quiet mode accepts `--output-format text` and conflicts
+with `--output-format json`.
+
+JSON mode emits one document on stdout, including configuration and processing
+failures, without a text summary or terminal colors. It contains `schema_version: 1`, `summary`, `violations` and
 `errors`. See the [JSON contract and schema](JSON_OUTPUT.md) for field meanings,
 positions and argument-error exceptions.
 
