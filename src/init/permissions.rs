@@ -42,7 +42,7 @@ pub(super) fn preserve(original: &File, replacement: &File, metadata: &Metadata)
 }
 
 #[cfg(target_os = "linux")]
-fn has_acl(file: &File) -> io::Result<bool> {
+pub(crate) fn has_acl(file: &File) -> io::Result<bool> {
     use std::{os::fd::AsRawFd, ptr};
     // SAFETY: the live fd and NUL-terminated name are valid. A zero-length query
     // only returns the attribute size and does not dereference the null buffer.
@@ -66,7 +66,7 @@ fn has_acl(file: &File) -> io::Result<bool> {
 }
 
 #[cfg(target_os = "macos")]
-fn has_acl(file: &File) -> io::Result<bool> {
+pub(crate) fn has_acl(file: &File) -> io::Result<bool> {
     use std::{
         ffi::{c_int, c_void},
         os::fd::AsRawFd,
@@ -108,7 +108,7 @@ fn has_acl(file: &File) -> io::Result<bool> {
 }
 
 #[cfg(all(unix, not(any(target_os = "linux", target_os = "macos"))))]
-fn has_acl(_file: &File) -> io::Result<bool> {
+pub(crate) fn has_acl(_file: &File) -> io::Result<bool> {
     Err(io::Error::other(
         "permission preservation for init --pyproject is supported on Linux, macOS and Windows; use --stdout on this platform",
     ))

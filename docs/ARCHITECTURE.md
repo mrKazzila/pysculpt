@@ -63,6 +63,22 @@ remain separate from rendering.
 
 The text reporter writes diagnostics and counts to stdout and errors to stderr. Diagnostic text uses a bounded 8 KiB buffer, explicitly flushed after every file, including on interactive terminals. Terminal detection and automatic color selection use the underlying stdout. Summary output and stderr remain separate. Any write or explicit flush failure, including a broken pipe, stops checking and returns exit 2 with an execution error on stderr when available. A closed stdout descriptor follows the runtime's descriptor handling; on platforms that reopen it to the null device, output is discarded with the normal check status. There is no guarantee of a complete diagnostic or summary after an output failure. Public JSON output is unchanged. It shows short source lines and underlines single-line spans when printable ASCII and space indentation make alignment unambiguous. Syntax or encoding failures skip that file. Missing inputs and discovery failures contribute to the error count independently of the failed-file count.
 
+The binary can reuse complete per-file results from a bounded on-disk cache.
+Lookup follows the verified source open and bounded read. The key hashes the
+original bytes with the discovered path, effective ranks, selected rules, record
+format and executable digest. The cache stores rule and category keys, declaration
+names and byte spans. The runner rebuilds locations and excerpts, and applies the
+same reporting budget and ordering in both paths. Publication uses a single
+staging file and atomic replacement under a writer lock. Each key probes up to
+four adjacent violation slots, preserving the fixed storage bound while reducing collision
+evictions. Publication combines the header and payload into one buffered write.
+Successful results with no enabled violations use a separate checksummed index
+of at most 8,192 complete cache keys. It is read once and updated at cache drop,
+merging the latest on-disk keys while holding the existing writer lock. Its
+format has a separate magic value and bounded read. The index stores no source
+or diagnostic records. See the
+[cache contract](CONFIGURATION.md#persistent-cache) for paths and limits.
+
 ## Diagnostic contract
 
 Text violations use one line in the form `path:line:column: RULE message [scope]`. The message names both categories and both declarations where named. Module scope uses the file path. Text processing errors identify their kind and path on stderr.

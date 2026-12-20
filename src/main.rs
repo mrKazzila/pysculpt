@@ -1,3 +1,4 @@
+mod cache;
 mod cli;
 mod config;
 mod discovery;
@@ -24,46 +25,68 @@ fn run() -> io::Result<ExitCode> {
         worker::run()?;
         return Ok(ExitCode::SUCCESS);
     }
-    let (paths, color, output_format, quiet, config, select, ignore) = match Cli::parse().command {
-        Command::Completions { shell } => {
-            clap_complete::aot::generate(shell, &mut Cli::command(), "pysculpt", &mut io::stdout());
-            return Ok(ExitCode::SUCCESS);
-        }
-        Command::InstallCompletions { shell, yes } => {
-            install_completions::run(shell, yes)?;
-            return Ok(ExitCode::SUCCESS);
-        }
-        Command::Rules => {
-            for rule in Rule::ALL {
-                let m = rule.metadata();
-                writeln!(
-                    io::stdout().lock(),
-                    "{} — {}: {}",
-                    m.id,
-                    m.name,
-                    m.description
-                )?;
+    let (paths, color, output_format, quiet, config, select, ignore, no_cache, cache_dir) =
+        match Cli::parse().command {
+            Command::Completions { shell } => {
+                clap_complete::aot::generate(
+                    shell,
+                    &mut Cli::command(),
+                    "pysculpt",
+                    &mut io::stdout(),
+                );
+                return Ok(ExitCode::SUCCESS);
             }
-            return Ok(ExitCode::SUCCESS);
-        }
-        Command::Explain { rule } => {
-            write!(io::stdout().lock(), "{}", rule.metadata().explanation)?;
-            return Ok(ExitCode::SUCCESS);
-        }
-        Command::Init { stdout, pyproject } => {
-            init::run(stdout, pyproject)?;
-            return Ok(ExitCode::SUCCESS);
-        }
-        Command::Check {
-            paths,
-            color,
-            output_format,
-            quiet,
-            config,
-            select,
-            ignore,
-        } => (paths, color, output_format, quiet, config, select, ignore),
-    };
+            Command::InstallCompletions { shell, yes } => {
+                install_completions::run(shell, yes)?;
+                return Ok(ExitCode::SUCCESS);
+            }
+            Command::Rules => {
+                for rule in Rule::ALL {
+                    let m = rule.metadata();
+                    writeln!(
+                        io::stdout().lock(),
+                        "{} — {}: {}",
+                        m.id,
+                        m.name,
+                        m.description
+                    )?;
+                }
+                return Ok(ExitCode::SUCCESS);
+            }
+            Command::Explain { rule } => {
+                write!(io::stdout().lock(), "{}", rule.metadata().explanation)?;
+                return Ok(ExitCode::SUCCESS);
+            }
+            Command::Init { stdout, pyproject } => {
+                init::run(stdout, pyproject)?;
+                return Ok(ExitCode::SUCCESS);
+            }
+            Command::Clean { cache_dir } => {
+                cache::clean(cache_dir.as_deref())?;
+                return Ok(ExitCode::SUCCESS);
+            }
+            Command::Check {
+                paths,
+                color,
+                output_format,
+                quiet,
+                config,
+                select,
+                ignore,
+                no_cache,
+                cache_dir,
+            } => (
+                paths,
+                color,
+                output_format,
+                quiet,
+                config,
+                select,
+                ignore,
+                no_cache,
+                cache_dir,
+            ),
+        };
     if quiet && matches!(output_format, OutputFormat::Json) {
         Cli::command()
             .error(
@@ -100,9 +123,13 @@ fn run() -> io::Result<ExitCode> {
     };
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(300);
     let text = TextOutput { color, quiet };
+    let cache = (!no_cache)
+        .then(|| cache::Cache::open(cache_dir.as_deref(), &config))
+        .flatten();
     let result = runner::check(
         discovery::discover(&cwd, &paths, &config.exclusions, deadline),
         &config,
+        cache.as_ref(),
         deadline,
         matches!(output_format, OutputFormat::Text).then_some(text),
     )?;

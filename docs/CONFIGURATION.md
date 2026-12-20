@@ -47,6 +47,43 @@ positions and argument-error exceptions.
 | 1 | Enabled structural violations. |
 | 2 | Argument, configuration or processing errors; takes priority over violations. |
 
+## Persistent cache
+
+Checks use a private cache when one is available. Each invocation still validates
+configuration, discovers files, and opens and reads the original source bytes.
+A hit skips the parser worker and structural analysis for that file. Both clean
+results and structural violations are reusable. Processing failures are checked
+again on the next run.
+
+| Platform | Default cache base |
+| --- | --- |
+| macOS | `~/Library/Caches/pysculpt/` |
+| Linux | `$XDG_CACHE_HOME/pysculpt/` or `~/.cache/pysculpt/` |
+| Windows | `%LOCALAPPDATA%/pysculpt/cache/` |
+
+Use `pysculpt check . --no-cache` to disable reads and writes for one invocation.
+Use `pysculpt check . --cache-dir DIR` to choose another base.
+`pysculpt clean` clears the default cache. Use `pysculpt clean --cache-dir DIR`
+for a custom one. Cleanup only touches reserved cache entries within the private
+pysculpt namespace under that base.
+
+Results depend on the exact source bytes, the discovered file path, the effective
+class and module orders and selected rules, the analyzer executable, and the cache
+record format. Renaming or moving a file causes a miss. Text, quiet, JSON and color
+settings share entries. Source excerpts are rebuilt from the bytes read during
+the current invocation.
+
+The cache keeps up to 16,384 violation slots of up to 32 KiB each, a clean-result
+index holding up to 8,192 keys (256 KiB plus 40 bytes), and one staging file.
+Clean results are collected in bounded memory and published once as the cache
+closes. Concurrent publishers merge their keys under the writer lock. A warm
+run that adds no clean keys leaves that index untouched. An interrupted process
+can lose pending cache additions. A full clean index evicts keys in hash order.
+Each lookup probes at most four adjacent slots to retain colliding results.
+A full probe sequence evicts its first slot. Files whose records exceed the per-entry
+limit are checked again. Invalid records and unsafe or inaccessible directories
+cause ordinary uncached checks. Use a user-controlled local cache directory.
+
 ## Initialization
 
 Select the format explicitly; existing files never select a mode automatically.

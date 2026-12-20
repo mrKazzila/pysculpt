@@ -82,6 +82,13 @@ pysculpt check . --quiet --color never
 Quiet mode groups violations by file and scope. Processing errors go to stderr.
 A clean check produces no output.
 
+## Local cache
+
+Repeated checks reuse completed results for unchanged files when a private user
+cache is available. Use `pysculpt check . --no-cache` to bypass it or
+`pysculpt clean` to clear it. See [Persistent cache](docs/CONFIGURATION.md#persistent-cache)
+for platform locations, custom directories and invalidation.
+
 ## Configuration
 
 Built-in defaults apply without a configuration file. To create a complete
