@@ -5,6 +5,8 @@ The [machine-readable schema](json-schema-v1.json) describes the version 1 shape
 A completed check emits one UTF-8 JSON object and a trailing newline on stdout.
 Colors are ignored, including --color always. Text summaries and diagnostic
 stderr output are not mixed into JSON. No timestamps or durations are included.
+Persistent cache hits use the same schema, diagnostic ordering, and exit status
+as uncached checks. Use `--no-cache` to disable cache reads and writes.
 
 ## Fields
 
@@ -74,6 +76,8 @@ requested reporter, including configuration failures. Clap argument failures
 (unknown flags, invalid rule IDs, missing option values), help and version occur
 before dispatch and retain ordinary CLI text behavior. JSON is not promised for
 them even if --output-format json occurs in argv.
+`--quiet` and `--output-format json` are mutually exclusive. Passing both reports
+a usage error on stderr, produces no JSON document, and exits 2.
 
 Crashes, termination, broken stdout pipes and OS failures outside normal control
 can prevent a complete document. JSON does not imply safe automatic reordering.
@@ -81,5 +85,16 @@ can prevent a complete document. JSON does not imply safe automatic reordering.
 ## Clean result
 
 ```json
-{"schema_version":1,"summary":{"discovered_files":1,"checked_files":1,"failed_files":0,"violation_count":0,"error_count":0},"violations":[],"errors":[]}
+{
+  "schema_version": 1,
+  "summary": {
+    "discovered_files": 1,
+    "checked_files": 1,
+    "failed_files": 0,
+    "violation_count": 0,
+    "error_count": 0
+  },
+  "violations": [],
+  "errors": []
+}
 ```

@@ -81,7 +81,7 @@ or diagnostic records. See the
 
 ## Diagnostic contract
 
-Text violations use one line in the form `path:line:column: RULE message [scope]`. The message names both categories and both declarations where named. Module scope uses the file path. Text processing errors identify their kind and path on stderr.
+Default text violations use a header in the form `path:line:column: RULE message [scope]`. The message names both categories and both declarations where named. Module scope uses the file path. Quiet text groups violations by file and scope and omits excerpts and summaries. Both text modes report processing errors on stderr.
 
 JSON check output is one stdout object with integer schema_version (initially 1), violations and errors arrays, including on configuration failure. Each violation has rule_id, rule_name, path, scope (dotted class name or null for module), message, element and preceding. Each element contains name (nullable), category (style-guide key), range ({start,end} byte offsets), line and column. Use the diagnostic span for both records. Errors carry kind (discovery, read, encoding, parse, file, configuration or execution), path, message and nullable range, line and column. A parse error suppresses violations for that file only. Counts follow directly from the arrays.
 

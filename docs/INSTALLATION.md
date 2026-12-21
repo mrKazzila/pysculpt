@@ -31,10 +31,6 @@ Choose the archive for your system and download its `.sha256` file from the
 | Linux ARM64, glibc 2.28+ | `aarch64-unknown-linux-gnu` |
 | Windows x86-64 | `x86_64-pc-windows-msvc` |
 
-These are the v0.1.0 release targets. macOS ARM64 is locally verified;
-Linux and Windows runtime verification remains pending. A generated artifact
-alone does not prove platform compatibility.
-
 From the download directory, run `sha256sum -c ARCHIVE.sha256` on Linux or
 `shasum -a 256 -c ARCHIVE.sha256` on macOS, replacing `ARCHIVE` with the full
 archive filename. On Windows, compare `Get-FileHash ARCHIVE.zip -Algorithm SHA256`
@@ -81,4 +77,5 @@ pysculpt completions fish | source
 ```
 
 The generated script completes subcommands, options, fixed values such as rule
-IDs, and file paths.
+IDs, and file paths. After upgrading, rerun `pysculpt install-completions` to
+pick up commands and options such as `clean`, `--quiet`, and `--cache-dir`.

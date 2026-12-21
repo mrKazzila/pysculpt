@@ -49,7 +49,7 @@ positions and argument-error exceptions.
 
 ## Persistent cache
 
-Checks use a private cache when one is available. Each invocation still validates
+Checks use a private cache by default when one is available. Each invocation still validates
 configuration, discovers files, and opens and reads the original source bytes.
 A hit skips the parser worker and structural analysis for that file. Both clean
 results and structural violations are reusable. Processing failures are checked
@@ -62,10 +62,12 @@ again on the next run.
 | Windows | `%LOCALAPPDATA%/pysculpt/cache/` |
 
 Use `pysculpt check . --no-cache` to disable reads and writes for one invocation.
-Use `pysculpt check . --cache-dir DIR` to choose another base.
+Use `pysculpt check . --cache-dir DIR` to choose another base. A relative path
+is resolved from the working directory.
 `pysculpt clean` clears the default cache. Use `pysculpt clean --cache-dir DIR`
 for a custom one. Cleanup only touches reserved cache entries within the private
-pysculpt namespace under that base.
+pysculpt namespace under that base. An absent cache is a successful no-op.
+An unsafe cache directory can cause cleanup to exit 2.
 
 Results depend on the exact source bytes, the discovered file path, the effective
 class and module orders and selected rules, the analyzer executable, and the cache
