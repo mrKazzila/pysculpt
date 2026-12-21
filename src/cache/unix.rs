@@ -191,3 +191,102 @@ fn child(dir: &File, name: impl rustix::path::Arg + Copy, create: bool) -> io::R
         result => Ok(result?),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        fs as stdfs,
+        os::unix::fs::{PermissionsExt, symlink},
+    };
+
+    #[test]
+    fn unsafe_namespace_permissions_and_nonempty_owner_are_rejected() {
+        let root = tempfile::tempdir().unwrap();
+        let base = root.path().canonicalize().unwrap();
+        drop(Directory::open(&base, true).unwrap());
+        let namespace = base.join(NAMESPACE);
+        for mode in [0o701, 0o750, 0o770] {
+            stdfs::set_permissions(&namespace, stdfs::Permissions::from_mode(mode)).unwrap();
+            let rejected = Directory::open(&base, true).is_err();
+            stdfs::set_permissions(&namespace, stdfs::Permissions::from_mode(0o700)).unwrap();
+            assert!(rejected, "{mode:o}");
+        }
+        stdfs::write(namespace.join(OWNER), b"not an owner marker").unwrap();
+        assert!(Directory::open(&base, true).is_err());
+    }
+
+    #[test]
+    fn entries_require_private_regular_files_with_one_link() {
+        let root = tempfile::tempdir().unwrap();
+        let base = root.path().canonicalize().unwrap();
+        let directory = Directory::open(&base, true).unwrap();
+        directory.write("entry", b"head", b"body").unwrap();
+        let entry = base.join(NAMESPACE).join("entry");
+        assert_eq!(stdfs::read(&entry).unwrap(), b"headbody");
+        let opened = directory.read("entry").unwrap();
+        // Reads must neither block on a substituted FIFO nor leak private entries into children.
+        assert!(fs::fcntl_getfl(&opened).unwrap().contains(OFlags::NONBLOCK));
+        assert!(
+            rustix::io::fcntl_getfd(&opened)
+                .unwrap()
+                .contains(rustix::io::FdFlags::CLOEXEC)
+        );
+        drop(opened);
+        stdfs::set_permissions(&entry, stdfs::Permissions::from_mode(0o640)).unwrap();
+        assert!(directory.read("entry").is_err());
+        stdfs::set_permissions(&entry, stdfs::Permissions::from_mode(0o600)).unwrap();
+        let link = base.join("hardlink");
+        stdfs::hard_link(&entry, &link).unwrap();
+        assert!(directory.read("entry").is_err());
+        stdfs::remove_file(link).unwrap();
+        assert!(directory.read("entry").is_ok());
+        let symbolic = base.join(NAMESPACE).join("symbolic");
+        symlink(&entry, &symbolic).unwrap();
+        assert!(directory.read("symbolic").is_err());
+        stdfs::create_dir(base.join(NAMESPACE).join("directory")).unwrap();
+        assert!(directory.read("directory").is_err());
+    }
+
+    #[test]
+    fn unsafe_ancestors_and_symlinks_fall_back_without_creating_a_cache() {
+        let root = tempfile::tempdir().unwrap();
+        let base = root.path().canonicalize().unwrap();
+        let parent = base.join("shared");
+        stdfs::create_dir(&parent).unwrap();
+        stdfs::set_permissions(&parent, stdfs::Permissions::from_mode(0o770)).unwrap();
+        assert!(Directory::open(&parent, true).is_err());
+        let result = Directory::open(&parent.join("child"), true);
+        stdfs::set_permissions(&parent, stdfs::Permissions::from_mode(0o700)).unwrap();
+        assert!(result.is_err());
+        assert!(!parent.join("child").exists());
+        // The sticky exception applies only to root-owned system directories.
+        stdfs::set_permissions(&parent, stdfs::Permissions::from_mode(0o1770)).unwrap();
+        let result = Directory::open(&parent.join("child"), true);
+        stdfs::set_permissions(&parent, stdfs::Permissions::from_mode(0o700)).unwrap();
+        assert!(result.is_err());
+        assert!(!parent.join("child").exists());
+        symlink(&parent, base.join("link")).unwrap();
+        assert!(Directory::open(&base.join("link"), true).is_err());
+        let absent = base.join("absent");
+        assert!(Directory::open(&absent, false).is_err());
+        assert!(!absent.exists());
+    }
+
+    #[test]
+    fn stale_staging_symlink_is_replaced_without_touching_its_target() {
+        let root = tempfile::tempdir().unwrap();
+        let base = root.path().canonicalize().unwrap();
+        let directory = Directory::open(&base, true).unwrap();
+        let outside = base.join("unrelated-to-cache.txt");
+        stdfs::write(&outside, b"preserve this file").unwrap();
+        symlink(&outside, base.join(NAMESPACE).join(STAGING)).unwrap();
+        directory.write("entry", b"head", b"body").unwrap();
+        assert_eq!(stdfs::read(outside).unwrap(), b"preserve this file");
+        assert_eq!(
+            stdfs::read(base.join(NAMESPACE).join("entry")).unwrap(),
+            b"headbody"
+        );
+        assert!(!base.join(NAMESPACE).join(STAGING).exists());
+    }
+}

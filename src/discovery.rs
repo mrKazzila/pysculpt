@@ -517,4 +517,47 @@ mod tests {
             "Source changed after discovery",
         );
     }
+
+    #[test]
+    fn discovery_budget_counts_errors_and_includes_exact_limit() {
+        let future = Instant::now() + std::time::Duration::from_secs(60);
+        let mut errors = DiscoveryErrors::default();
+        errors.insert((PathBuf::from("unreadable.py"), "not readable".into()));
+        for total in [32_767, 32_768, 32_769] {
+            assert_eq!(
+                DiscoveryLimit::check(total - 1, &errors, future).is_ok(),
+                total < 32_768
+            );
+        }
+        assert!(matches!(
+            DiscoveryLimit::check(0, &errors, Instant::now()),
+            Err(DiscoveryLimit::Deadline)
+        ));
+    }
+
+    #[test]
+    fn discovery_error_accounting_accepts_exact_budget_and_deduplicates() {
+        let entry = (PathBuf::from("unreadable.py"), "not readable".to_owned());
+        let cost =
+            std::mem::size_of::<(PathBuf, String)>() + entry.0.capacity() + entry.1.capacity();
+        let documented_budget = 32 * 1024 * 1024;
+        for remaining in [cost - 1, cost, cost + 1] {
+            let mut errors = DiscoveryErrors {
+                bytes: documented_budget - remaining,
+                ..Default::default()
+            };
+            errors.insert(entry.clone());
+            assert_eq!(errors.full, remaining < cost);
+            assert_eq!(errors.entries.len(), usize::from(remaining >= cost));
+            assert_eq!(
+                errors.bytes,
+                documented_budget - remaining + if remaining >= cost { cost } else { 0 }
+            );
+        }
+        let mut errors = DiscoveryErrors::default();
+        errors.insert(entry.clone());
+        errors.insert(entry);
+        assert_eq!(errors.entries.len(), 1);
+        assert_eq!(errors.bytes, cost);
+    }
 }

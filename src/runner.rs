@@ -475,4 +475,72 @@ mod tests {
         let x = lines.location(text.len() - 1);
         assert_eq!((x.line, x.column), (3, 1));
     }
+
+    #[test]
+    fn diagnostic_budget_charges_each_record_and_accepts_exact_capacity() {
+        use super::*;
+        let base = tempfile::tempdir().unwrap();
+        let config = crate::config::resolve(base.path(), None, None, None)
+            .ok()
+            .unwrap();
+        let text = "def before(): pass\nimport os\n";
+        let lines = Lines::new(text);
+        for scope in [None, Some("Container.Nested")] {
+            for include_excerpts in [false, true] {
+                let context = CheckContext {
+                    config: &config,
+                    cache: None,
+                    deadline: Instant::now() + std::time::Duration::from_secs(60),
+                    include_excerpts,
+                };
+                let record = || Diagnostic {
+                    path: PathBuf::from("case.py"),
+                    rule: "PSC002",
+                    scope: scope.map(str::to_owned),
+                    excerpt: None,
+                    preceding: lines.declaration_at(
+                        "public-functions",
+                        Some("before".into()),
+                        0..10,
+                    ),
+                    offending: lines.declaration_at("imports", Some("os".into()), 19..28),
+                };
+                let cost = std::mem::size_of::<Diagnostic>()
+                    + "case.py".len()
+                    + scope.map_or(0, str::len)
+                    + "before".len()
+                    + "os".len()
+                    + "import os".len();
+                for available in [cost - 1, cost, cost + 1, cost * 2] {
+                    let mut remaining = available;
+                    let mut records = Vec::new();
+                    let result = append_records(
+                        &context,
+                        &mut records,
+                        &mut remaining,
+                        &lines,
+                        [record(), record()],
+                    );
+                    assert_eq!(records.len(), (available / cost).min(2));
+                    assert_eq!(remaining, available % cost);
+                    assert_eq!(result.is_ok(), available >= 2 * cost);
+                }
+                let expired = CheckContext {
+                    deadline: Instant::now(),
+                    ..context
+                };
+                let mut unlimited = usize::MAX;
+                assert!(
+                    append_records(
+                        &expired,
+                        &mut Vec::new(),
+                        &mut unlimited,
+                        &lines,
+                        [record()]
+                    )
+                    .is_err()
+                );
+            }
+        }
+    }
 }

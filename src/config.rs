@@ -331,3 +331,29 @@ pub fn resolve(
         exclusions: config.exclusions,
     })
 }
+
+#[cfg(test)]
+mod hardening_tests {
+    use super::*;
+
+    #[test]
+    fn configuration_size_limit_is_inclusive_for_reads_and_parsing() {
+        let base = tempfile::tempdir().unwrap();
+        let path = base.path().join("pysculpt.toml");
+        for size in [1_048_575usize, 1_048_576, 1_048_577] {
+            let source = format!("#{}", " ".repeat(size - 1));
+            assert_eq!(read_source(source.as_bytes()).is_ok(), size <= 1_048_576);
+            let result = parse(&source, &path);
+            assert_eq!(
+                result.is_ok(),
+                size <= 1_048_576,
+                "{}",
+                result
+                    .as_ref()
+                    .err()
+                    .map(ToString::to_string)
+                    .unwrap_or_default()
+            );
+        }
+    }
+}

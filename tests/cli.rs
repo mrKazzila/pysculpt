@@ -352,14 +352,16 @@ fn quiet_auto_color_honors_no_color_on_a_terminal() {
             command.env_remove("NO_COLOR");
         }
         let output = command.output().unwrap();
-        drop(command);
         assert_eq!(output.status.code(), Some(1));
         assert!(output.stderr.is_empty());
+        // Keep the slave alive while draining: macOS discards unread output on close.
+        let flags = rustix::fs::fcntl_getfl(&master).unwrap();
+        rustix::fs::fcntl_setfl(&master, flags | rustix::fs::OFlags::NONBLOCK).unwrap();
         let mut stdout = Vec::new();
         if let Err(error) = master.read_to_end(&mut stdout) {
-            // Linux reports EIO when the slave closes.
-            assert_eq!(error.raw_os_error(), Some(libc::EIO));
+            assert_eq!(error.kind(), std::io::ErrorKind::WouldBlock);
         }
+        drop(command);
         let stdout = String::from_utf8(stdout).unwrap();
         assert!(stdout.contains("PSC001"));
         assert_eq!(stdout.contains("\x1b[1;31mPSC001\x1b[0m"), colored);
@@ -776,6 +778,7 @@ fn unreadable_config_is_a_reading_error() {
     if fs::read(&config).is_err() {
         assert_config_error(&p, &["check"], &["reading", "pysculpt.toml"]);
     }
+    fs::set_permissions(&config, fs::Permissions::from_mode(0o600)).unwrap();
 }
 
 #[test]
@@ -1177,4 +1180,103 @@ fn single_recursive_check_can_discover_more_than_ten_thousand_files() {
     assert_eq!(report["summary"]["discovered_files"], 10_001);
     assert_eq!(report["summary"]["checked_files"], 10_001);
     assert_eq!(report["errors"], serde_json::json!([]));
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[test]
+fn corrupt_cache_falls_back_and_unsafe_cleanup_reports_failure() {
+    let p = Project::new();
+    p.put("case.py", CLASS);
+    let expected = p.run(
+        &["check", "case.py", "--no-cache", "--output-format", "json"],
+        1,
+    );
+    let args = &[
+        "check",
+        "case.py",
+        "--cache-dir",
+        "cache",
+        "--output-format",
+        "json",
+    ];
+    assert_eq!(p.run(args, 1), expected);
+    assert_eq!(p.run(args, 1), expected);
+    let namespace = p.root().join("cache/.pysculpt-check-cache");
+    let entries: Vec<_> = fs::read_dir(&namespace)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "entry"))
+        .collect();
+    assert!(!entries.is_empty());
+    for entry in entries {
+        fs::write(entry, b"corrupt").unwrap();
+    }
+    assert_eq!(p.run(args, 1), expected);
+    fs::write(namespace.join("pysculpt-owner"), b"not an owner marker").unwrap();
+    assert_eq!(p.run(args, 1), expected);
+    let (_, error) = p.run(&["clean", "--cache-dir", "cache"], 2);
+    assert!(!error.is_empty());
+    assert_eq!(
+        fs::read(namespace.join("pysculpt-owner")).unwrap(),
+        b"not an owner marker"
+    );
+}
+
+#[test]
+fn json_failures_preserve_counters_before_and_after_discovery() {
+    let p = Project::new();
+    p.put("pysculpt.toml", "unknown = true\n");
+    let args = &["check", "--no-cache", "--output-format", "json"];
+    let (out, err) = p.run(args, 2);
+    assert!(err.is_empty());
+    let report: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        report["summary"],
+        serde_json::json!({"discovered_files": 0, "checked_files": 0, "failed_files": 0, "violation_count": 0, "error_count": 1})
+    );
+    assert_eq!(report["errors"][0]["kind"], "configuration");
+    fs::remove_file(p.root().join("pysculpt.toml")).unwrap();
+    p.put("good.py", "x = 1\n");
+    p.put("bad.py", "class Broken:\n");
+    let (out, err) = p.run(args, 2);
+    assert!(err.is_empty());
+    let report: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        report["summary"],
+        serde_json::json!({"discovered_files": 2, "checked_files": 1, "failed_files": 1, "violation_count": 0, "error_count": 1})
+    );
+    assert_eq!(report["violations"], serde_json::json!([]));
+    assert_eq!(report["errors"][0]["kind"], "parse");
+}
+
+#[test]
+fn cli_source_size_limit_accepts_exact_capacity() {
+    let p = Project::new();
+    for size in [
+        pysculpt::MAX_SOURCE_BYTES - 1,
+        pysculpt::MAX_SOURCE_BYTES,
+        pysculpt::MAX_SOURCE_BYTES + 1,
+    ] {
+        let mut bytes = vec![b' '; size];
+        bytes[0] = b'#';
+        p.put("comment.py", bytes);
+        let accepted = size <= pysculpt::MAX_SOURCE_BYTES;
+        let (out, err) = p.run(
+            &[
+                "check",
+                "comment.py",
+                "--no-cache",
+                "--output-format",
+                "json",
+            ],
+            if accepted { 0 } else { 2 },
+        );
+        assert!(err.is_empty());
+        let report: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(report["summary"]["checked_files"], usize::from(accepted));
+        assert_eq!(report["summary"]["failed_files"], usize::from(!accepted));
+        if !accepted {
+            assert_eq!(report["errors"][0]["kind"], "file");
+        }
+    }
 }

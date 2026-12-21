@@ -1075,3 +1075,91 @@ if '__main__' == alias: pass
 
     assert_eq!(categories(&scope), [Some(M::MainGuard), None, None]);
 }
+
+#[test]
+fn binding_writes_preserve_uncertainty_without_entering_child_scopes() {
+    let cases = [
+        ("if enabled:\n    class Holder:\n        E = object\n", true),
+        ("if enabled:\n    from other import Enum as E\n", false),
+        ("E: object\n", true),
+        ("E: object = object\n", false),
+        ("values = [x for x in (E := values)]\n", false),
+        (
+            "try:\n    work()\nexcept Exception as E:\n    pass\n",
+            false,
+        ),
+        ("match value:\n    case E:\n        pass\n", false),
+        (
+            "match value:\n    case {'tag': 1} as E:\n        pass\n",
+            false,
+        ),
+        ("match value:\n    case [*E]:\n        pass\n", false),
+        (
+            "match value:\n    case {'tag': tag, **E}:\n        pass\n",
+            false,
+        ),
+        ("values = [x for x in items if (E := value)]\n", false),
+    ];
+    for (writes, recognized) in cases {
+        let source = format!(
+            "from enum import Enum as E\ndef before(): pass\n{writes}class Result(E):\n    A = 1\n"
+        );
+        let scope = structure(&source);
+        assert_eq!(
+            scope.elements.last().unwrap().category,
+            recognized.then_some(M::Enums),
+            "{writes}"
+        );
+        assert_eq!(
+            scope.classes.last().unwrap().elements[0].category,
+            Some(if recognized {
+                C::EnumMembers
+            } else {
+                C::Constants
+            }),
+            "{writes}"
+        );
+        let violations = validate(&scope, &CanonicalOrder::default());
+        assert_eq!(violations.len(), usize::from(recognized), "{writes}");
+    }
+}
+
+#[test]
+fn source_size_limit_is_inclusive() {
+    let documented_limit = 8 * 1024 * 1024;
+    for size in [documented_limit - 1, documented_limit, documented_limit + 1] {
+        let mut bytes = vec![b' '; size];
+        bytes[0] = b'#';
+        let result = analyze("comment.py", &bytes);
+        if size <= documented_limit {
+            assert!(result.unwrap().elements.is_empty());
+        } else {
+            assert!(
+                matches!(result, Err(ProcessingError::Limit(message)) if message.contains("8 MiB"))
+            );
+        }
+    }
+}
+
+#[test]
+fn significant_token_budget_and_indentation_depth_are_inclusive() {
+    for count in [65_535, 65_536, 65_537] {
+        let source = "pass\n".repeat(count);
+        assert_eq!(
+            analyze("tokens.py", source.as_bytes()).is_ok(),
+            count <= 65_536
+        );
+    }
+    for depth in [31usize, 32, 33] {
+        let mut source = String::new();
+        for level in 0..depth {
+            source.push_str(&format!("{}if enabled:\n", "    ".repeat(level)));
+        }
+        source.push_str(&format!("{}pass\n", "    ".repeat(depth)));
+        assert_eq!(analyze("depth.py", source.as_bytes()).is_ok(), depth <= 32);
+        if depth <= 32 {
+            source.push_str(&source.clone());
+            assert!(analyze("dedent.py", source.as_bytes()).is_ok());
+        }
+    }
+}

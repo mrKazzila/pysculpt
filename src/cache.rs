@@ -413,7 +413,8 @@ impl Item<String> {
     }
 }
 
-#[cfg(all(test, any(target_os = "linux", target_os = "macos", windows)))]
+#[cfg(test)]
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
 mod tests {
     use super::*;
 
@@ -510,5 +511,188 @@ mod tests {
         cache.identity = Cache::identity(&config, blake3::hash(b"analyzer B")).unwrap();
         let changed = cache.key(&path, bytes);
         assert!(cache.load(changed, bytes, &config).is_none());
+    }
+
+    #[test]
+    fn entry_buffer_accepts_exact_capacity_and_rejects_overflow() {
+        let capacity = 32 * 1024 - HEADER;
+        for size in [capacity - 1, capacity, capacity + 1] {
+            let mut buffer = EntryBuffer(Vec::new());
+            assert_eq!(buffer.write_all(&vec![0; size]).is_ok(), size <= capacity);
+            if size <= capacity {
+                assert_eq!(buffer.0.len(), size);
+                assert!(buffer.write_all(&[0, 0]).is_err());
+                assert_eq!(buffer.0.len(), size);
+            }
+        }
+        let mut buffer = EntryBuffer(Vec::new());
+        buffer.write_all(&vec![0; capacity - 1]).unwrap();
+        buffer.write_all(&[1]).unwrap();
+        assert!(buffer.write_all(&[2]).is_err());
+        assert_eq!(buffer.0.len(), capacity);
+    }
+
+    fn clean_file(bytes: &[u8]) -> File {
+        let mut file = tempfile::tempfile().unwrap();
+        file.write_all(bytes).unwrap();
+        use std::io::{Seek, SeekFrom};
+        file.seek(SeekFrom::Start(0)).unwrap();
+        file
+    }
+
+    #[test]
+    fn clean_index_accepts_capacity_and_rejects_oversized_or_partial_records() {
+        for count in [8191usize, 8192, 8193] {
+            let mut payload = Vec::new();
+            for i in 0..count {
+                let mut key = [0; 32];
+                key[..8].copy_from_slice(&(i as u64).to_le_bytes());
+                payload.extend_from_slice(&key);
+            }
+            // Construct the on-disk format independently of merge_clean.
+            let mut bytes = b"PSCZERO1".to_vec();
+            bytes.extend_from_slice(blake3::hash(&payload).as_bytes());
+            bytes.extend_from_slice(&payload);
+            let keys = read_clean(Some(clean_file(&bytes)));
+            assert_eq!(keys.len(), if count <= 8192 { count } else { 0 });
+            if count == 8192 {
+                bytes.extend_from_slice(&[0; 32]);
+                assert!(read_clean(Some(clean_file(&bytes))).is_empty());
+            }
+        }
+        for size in [0, 7, 8, 39, 41, 71] {
+            assert!(read_clean(Some(clean_file(&vec![0; size]))).is_empty());
+        }
+        for size in 8..40 {
+            let mut short = b"PSCZERO1".to_vec();
+            short.resize(size, 0);
+            assert!(read_clean(Some(clean_file(&short))).is_empty());
+        }
+        let valid = merge_clean(None, &[7; 32]);
+        for position in [0, 8, 40] {
+            let mut corrupted = valid.clone();
+            corrupted[position] ^= 1;
+            assert!(read_clean(Some(clean_file(&corrupted))).is_empty());
+        }
+    }
+
+    #[test]
+    fn clean_merge_retains_exact_capacity_and_evicts_only_overflow() {
+        let mut additions = Vec::new();
+        for i in 0..8193u64 {
+            let mut key = [0; 32];
+            key[..8].copy_from_slice(&i.to_be_bytes());
+            additions.extend_from_slice(&key);
+            if i >= 8190 {
+                let bytes = merge_clean(None, &additions);
+                let keys = read_clean(Some(clean_file(&bytes)));
+                assert_eq!(keys.len(), ((i + 1) as usize).min(8192));
+                assert_eq!(
+                    keys.first().unwrap()[..8],
+                    (i.saturating_sub(8191)).to_be_bytes()
+                );
+                assert_eq!(keys.last().unwrap()[..8], i.to_be_bytes());
+            }
+        }
+    }
+
+    fn violation_row() -> Row<String> {
+        Row {
+            rule: "PSC001".into(),
+            scope: Some("Container.Nested".into()),
+            preceding: Item {
+                category: "private-methods".into(),
+                name: Some("__hidden".into()),
+                range: 0..1,
+            },
+            offending: Item {
+                category: "public-methods".into(),
+                name: Some("visible".into()),
+                range: 2..3,
+            },
+        }
+    }
+
+    #[test]
+    fn invalid_cached_diagnostics_fall_back_instead_of_becoming_hits() {
+        let base = tempfile::tempdir().unwrap();
+        let config = crate::config::resolve(base.path(), None, None, None)
+            .ok()
+            .unwrap();
+        let text = "a b é";
+        let payload = |row| serde_json::to_vec(&vec![row]).unwrap();
+        assert!(matches!(
+            Cache::decode(text.as_bytes(), &config, &payload(violation_row())),
+            Some(Hit::Violations { .. })
+        ));
+        let mut adjacent = violation_row();
+        adjacent.preceding.range = 0..2;
+        assert!(Cache::decode(text.as_bytes(), &config, &payload(adjacent)).is_some());
+        for name in ["*", "package.child", "éclair"] {
+            let item = Item {
+                category: "imports".to_owned(),
+                name: Some(name.into()),
+                range: 0..1,
+            };
+            assert!(item.restore(text, &Lines::new(text), "imports").is_some());
+        }
+        for scope in [
+            "",
+            ".Nested",
+            "Container.",
+            "A..B",
+            "1Invalid",
+            "A.bad-name",
+        ] {
+            let mut row = violation_row();
+            row.scope = Some(scope.into());
+            assert!(
+                Cache::decode(text.as_bytes(), &config, &payload(row)).is_none(),
+                "{scope}"
+            );
+        }
+        for range in [0..0, 0..3, 3..4, 4..5, 6..7] {
+            let mut row = violation_row();
+            row.preceding.range = range;
+            assert!(Cache::decode(text.as_bytes(), &config, &payload(row)).is_none());
+        }
+        for name in ["", "1bad", "bad-name", "bad.name", "*"] {
+            let mut row = violation_row();
+            row.offending.name = Some(name.into());
+            assert!(Cache::decode(text.as_bytes(), &config, &payload(row)).is_none());
+        }
+    }
+
+    #[test]
+    fn distinct_slots_and_four_colliding_entries_remain_reusable() {
+        for primary in [None, Some(0u16), Some(0x3fff)] {
+            let root = tempfile::tempdir().unwrap();
+            let base = root.path().canonicalize().unwrap();
+            let config = crate::config::resolve(&base, None, None, None)
+                .ok()
+                .unwrap();
+            let cache = Cache::open(Some(&base), &config).unwrap();
+            let text = "a b";
+            let lines = Lines::new(text);
+            let record = violation_row().restore(text, &lines, &config).unwrap();
+            let keys: Vec<_> = (0..if primary.is_some() { 4u8 } else { 6u8 })
+                .map(|i| {
+                    let mut key = [0; 32];
+                    key[..2].copy_from_slice(&primary.unwrap_or(u16::from(i) * 10).to_le_bytes());
+                    key[2] = i;
+                    blake3::Hash::from_bytes(key)
+                })
+                .collect();
+            for &key in &keys {
+                assert!(cache.load(key, text.as_bytes(), &config).is_none());
+                cache.store(key, std::slice::from_ref(&record));
+            }
+            for &key in &keys {
+                assert!(matches!(
+                    cache.load(key, text.as_bytes(), &config),
+                    Some(Hit::Violations { .. })
+                ));
+            }
+        }
     }
 }
