@@ -253,19 +253,26 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let base = root.path().canonicalize().unwrap();
         let parent = base.join("shared");
+        let child = parent.join("child");
         stdfs::create_dir(&parent).unwrap();
         stdfs::set_permissions(&parent, stdfs::Permissions::from_mode(0o770)).unwrap();
         assert!(Directory::open(&parent, true).is_err());
-        let result = Directory::open(&parent.join("child"), true);
+        let result = Directory::open(&child, true);
         stdfs::set_permissions(&parent, stdfs::Permissions::from_mode(0o700)).unwrap();
         assert!(result.is_err());
-        assert!(!parent.join("child").exists());
-        // The sticky exception applies only to root-owned system directories.
+        assert!(!child.exists());
+        // A root-owned sticky directory is allowed as an ancestor only.
         stdfs::set_permissions(&parent, stdfs::Permissions::from_mode(0o1770)).unwrap();
-        let result = Directory::open(&parent.join("child"), true);
+        assert!(Directory::open(&parent, true).is_err());
+        let result = Directory::open(&child, true);
         stdfs::set_permissions(&parent, stdfs::Permissions::from_mode(0o700)).unwrap();
-        assert!(result.is_err());
-        assert!(!parent.join("child").exists());
+        if geteuid().as_raw() == 0 {
+            drop(result.unwrap());
+            assert!(child.join(NAMESPACE).is_dir());
+        } else {
+            assert!(result.is_err());
+            assert!(!child.exists());
+        }
         symlink(&parent, base.join("link")).unwrap();
         assert!(Directory::open(&base.join("link"), true).is_err());
         let absent = base.join("absent");
