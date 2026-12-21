@@ -110,3 +110,36 @@ pub(super) fn limit() -> io::Result<Limit> {
         "Parser worker memory limits are unavailable on this platform",
     ))
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inherited_memory_ceiling_is_preserved_in_an_isolated_process() {
+        const CHILD: &str = "PYSCULPT_TEST_MEMORY_CEILING";
+        if std::env::var_os(CHILD).is_none() {
+            let status = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "worker::memory::tests::inherited_memory_ceiling_is_preserved_in_an_isolated_process"])
+                .env(CHILD, "1")
+                .status().unwrap();
+            assert!(status.success());
+            return;
+        }
+        use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
+        // Leave 64 MiB above the process's existing mappings; no large allocation is needed.
+        let inherited = initial_address_space().unwrap() + 64 * 1024 * 1024;
+        setrlimit(
+            Resource::As,
+            Rlimit {
+                current: Some(inherited),
+                maximum: Some(inherited),
+            },
+        )
+        .unwrap();
+        let _limit = limit().unwrap();
+        let actual = getrlimit(Resource::As);
+        assert_eq!(actual.current, Some(inherited));
+        assert_eq!(actual.maximum, Some(inherited));
+    }
+}

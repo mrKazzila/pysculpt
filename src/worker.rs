@@ -204,4 +204,67 @@ mod tests {
             (io::ErrorKind::TimedOut, Err(Errno::SRCH)),
         );
     }
+
+    #[test]
+    fn request_fields_accept_exact_limit_and_reject_truncation_or_overflow() {
+        for length in [7u32, 8, 9] {
+            let mut input = length.to_le_bytes().to_vec();
+            input.extend(std::iter::repeat_n(b'x', length as usize));
+            let result = read_field(&mut input.as_slice(), 8);
+            if length <= 8 {
+                assert_eq!(result.unwrap(), vec![b'x'; length as usize]);
+            } else {
+                assert_eq!(result.unwrap_err().kind(), io::ErrorKind::InvalidData);
+            }
+        }
+        let mut input = 8u32.to_le_bytes().to_vec();
+        input.extend_from_slice(b"short");
+        assert_eq!(
+            read_field(&mut input.as_slice(), 8).unwrap_err().kind(),
+            io::ErrorKind::UnexpectedEof
+        );
+    }
+
+    #[test]
+    fn invalid_response_closes_the_protocol_instead_of_reusing_a_damaged_stream() {
+        let mut worker =
+            Worker::spawn(Command::new("sh").args(["-c", "printf 'invalid'; exec sleep 60"]))
+                .unwrap();
+        let request = Request {
+            module_name: "test.py".into(),
+            source: Vec::new(),
+        };
+        let error = worker
+            .exchange(request, Duration::from_secs(2))
+            .unwrap_err();
+        assert!(error.to_string().contains("Parser worker failed"));
+        assert!(matches!(
+            worker.responses.recv_timeout(Duration::from_secs(2)),
+            Err(RecvTimeoutError::Disconnected)
+        ));
+    }
+
+    #[test]
+    fn successful_exchange_consumes_one_worker_request() {
+        let response = serde_json::to_string(&pysculpt::analyze("test.py", b"")).unwrap();
+        let mut worker = Worker::spawn(Command::new("sh").args([
+            "-c",
+            "printf '%s' \"$1\"; exec sleep 60",
+            "worker-fixture",
+            &response,
+        ]))
+        .unwrap();
+        let (analysis, bytes) = worker
+            .exchange(
+                Request {
+                    module_name: "test.py".into(),
+                    source: Vec::new(),
+                },
+                Duration::from_secs(2),
+            )
+            .unwrap();
+        assert!(analysis.unwrap().elements.is_empty());
+        assert!(bytes.is_empty());
+        assert_eq!(worker.remaining, 127);
+    }
 }
