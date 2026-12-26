@@ -1,0 +1,35 @@
+name: Release / Retry infrastructure failures
+on:
+  # Required completion observer: default-branch code only, no source checkout
+  # or artifacts from the originating run; repository/workflow checked via API.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows: ['Release / Build artifacts']
+    types: [completed]
+permissions: {}
+concurrency:
+  group: release-retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    name: Classify and recover runner allocation failures
+    if: github.repository == 'mrKazzila/pysculpt'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 190
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      - name: Checkout trusted controller
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          # workflow_run GITHUB_SHA is the default branch commit, never the
+          # originating run's head SHA. Do not download originating artifacts.
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Classify, selectively rerun and observe the shared attempt budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONTROLLER_ATTEMPT: ${{ github.run_attempt }}
+        run: python3 -B -m scripts.ci.release_retry

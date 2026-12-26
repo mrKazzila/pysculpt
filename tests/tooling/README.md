@@ -12,6 +12,8 @@ These offline Python regression tests cover release preparation and distribution
 | [test_release.py](test_release.py) | Version parsing, changelog sections, metadata, and release notes. |
 | [test_verify_distribution.py](test_verify_distribution.py) | Platform selection, bundle validation, and error paths. |
 | [test_verify_python.py](test_verify_python.py) | Interpreter isolation, exact version selection, and complete matrix failure reporting. |
+| [test_release_retry.py](test_release_retry.py) | Trusted run/job identities, conservative allocation evidence, selective recovery, duplicate/stale events and the shared attempt budget. |
+| [test_testpypi.py](test_testpypi.py) | Feature toggle, production dependency gate, registry reconciliation, propagation, hashes and isolated installation failures. |
 
 ## Usage
 
