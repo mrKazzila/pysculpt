@@ -18,7 +18,7 @@ may be closed without review. Repeated abuse may lead to contribution restrictio
 
 ## Technical requirements
 
-Build with Rust 1.98.0 or later. Keep the parser pins and lockfile consistent.
+Use the minimum Rust version declared in Cargo.toml or a newer toolchain. Keep the parser pins and lockfile consistent.
 Read docs/ARCHITECTURE.md and docs/RULES.md before changing analysis;
 docs/references/STYLEGUIDE.md is normative for structural categories and defaults.
 Keep rendering, CLI arguments, configuration and filesystem traversal outside the
@@ -31,8 +31,10 @@ cargo fmt --all -- --check
 cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked --all-features
 cargo build --locked --release
-cargo +1.98.0 test --locked --all-features
-cargo +1.98.0 build --locked --release
+msrv=$(python3 -B scripts/ci/msrv.py)
+cargo +"$msrv" test --locked --all-features
+cargo +"$msrv" build --locked --release
+python3 -B -m unittest discover -s tests/tooling -p 'test_*.py'
 python3 -B tests/acceptance/cli_contract.py ./target/release/pysculpt -v
 python3 -B tests/acceptance/pyproject_init.py ./target/release/pysculpt -v
 ```
@@ -42,13 +44,12 @@ Optionally, use Just as a local command runner. Run `just` or
 from the repository root, including when invoked from a subdirectory.
 `just quality` runs the first four checks above without modifying source files;
 `just test-tooling` runs the Python tooling regression tests;
-`just test-msrv` reads the Rust version from `Cargo.toml`. The MSRV release build
-and Python contract suites remain separate checks. `just build`, `just check`,
+`just test-msrv` uses the declared Rust version for tests and a release build.
+The Python contract suites remain separate checks. `just build`, `just check`,
 `just test-cli` and `just doc` provide focused development commands; `just fmt`
 explicitly formats source files. Forward CLI arguments with, for example,
 `just run --help` or `just run-release check "path with spaces/example.py"`.
-Just is not required to build or install pysculpt; direct Cargo commands and CI
-remain unchanged.
+You can build, install, and run CI checks without Just.
 
 The Python contract suite requires Python 3.11+. On Windows use the `.exe` path.
 Independent Python acceptance scripts live in [tests/acceptance/](tests/acceptance/README.md); preserve their
@@ -58,3 +59,37 @@ only; Windows symlink creation may require Developer Mode or elevated privileges
 Do not treat passing local checks as evidence of unexecuted platform jobs.
 Release publication requires a separate owner decision; the artifact workflow
 only prepares downloadable CI artifacts.
+
+## GitHub Actions
+
+`CI / Checks` runs on pull requests to `main`, pushes to `main`, and manual
+dispatches. Its reusable entry point also gates release artifact builds.
+Locally, run `just check-workflows audit-workflows audit-dependencies check-dependencies`
+with actionlint 1.7.12, zizmor 1.33.1, cargo-deny 0.22.3, and cargo-shear 1.14.1.
+Zizmor runs its standard offline audits. The reusable release calls keep the
+same-commit `./.github/workflows/…` syntax understood by actionlint. Cargo Deny
+rejects unapproved licenses and sources and surfaces semver-incompatible
+transitive duplicates for review.
+
+After a standalone pull request run has reported `Check All`, configure the
+ruleset targeting `main` to **Require status checks to pass**. Select
+**Check All** from GitHub Actions. Keep existing protection in place until the
+new check is selectable, then remove superseded required CI contexts. Apply the
+same migration to classic branch protection if it is in use. Confirm a fresh
+PR reports the direct `Check All` check before making it the sole required CI
+context. The reusable release caller and the optional comparison have separate
+check identities.
+
+`CI / Compare with main` builds the exact PR base and head independently on Linux
+and uploads observation-only results. The [comparison tooling](scripts/ci/)
+includes the corpus revisions and methodology. Once the publisher workflow is
+on the default branch, GitHub can run it after completed comparisons, including
+fork PRs approved to run by repository policy. The comment reports data supplied
+by the PR workflow. The comparison and its publisher stay outside the required
+gate. GitHub-hosted CI uses fresh builds and publishes no reusable build caches.
+
+If enabling Renovate, install the GitHub App for this repository and check for
+overlapping dependency-update bots first. Enable GitHub vulnerability alerts to
+use Renovate's separate security update path. Review grouped weekly PRs normally.
+Validate configuration changes with
+`npx --yes --package renovate@45.54.3 -- renovate-config-validator --strict .github/renovate.json5`.

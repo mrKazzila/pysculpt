@@ -53,8 +53,10 @@ jobs:
           python-version: '3.12'
       - name: Install stable Rust
         run: rustup toolchain install stable --profile minimal
-      - run: rustup default stable
-      - run: rustc --version --verbose
+      - name: Select stable Rust
+        run: rustup default stable
+      - name: Print Rust toolchain
+        run: rustc --version --verbose
       - name: Run Rust tests
         run: cargo test --locked --all-features
       - name: Build release binary
