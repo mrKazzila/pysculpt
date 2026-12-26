@@ -1,6 +1,7 @@
 """Publish bounded comparison data from a completed pull-request workflow."""
 
 import hashlib
+import html
 import io
 import json
 import math
@@ -14,9 +15,15 @@ import zipfile
 MARKER = "<!-- pysculpt-ci-comparison -->"
 PERCENT_KEYS = ("cold_seconds", "warm_seconds", "cold_rss_kib", "warm_rss_kib", "warm_instructions")
 STATUSES = {"timeout", "crash", "unexpected_exit", "malformed_output", "processing_error",
-            "warmup_failed", "unstable_output"}
+            "warmup_failed", "unstable_output", "unchanged_errors", "new_errors",
+            "errors_resolved", "changed_errors", "workload_changed"}
 ZIP_LIMIT = 128 * 1024
 REPORT_LIMIT = 64 * 1024
+
+
+STATUS_LABELS = {"unchanged_errors": "Unchanged errors", "new_errors": "New errors",
+                 "errors_resolved": "Errors resolved", "changed_errors": "Changed errors",
+                 "malformed_output": "Invalid output", "timeout": "Timeout", "crash": "Crash"}
 
 
 def gh(endpoint, *options, data=None):
@@ -68,7 +75,7 @@ def validate_identity(run, repo_id, workflow_id, event_run):
 
 
 def validate_pull(report, run, pull, repo_id):
-    if (type(report["schema_version"]) is not int or report["schema_version"] != 1
+    if (type(report["schema_version"]) is not int or report["schema_version"] not in (1, 2)
             or positive_id(report["run_id"]) != run["id"]
             or positive_id(report["attempt"]) != run["run_attempt"]
             or positive_id(report["pr"]) != pull["number"]
@@ -91,15 +98,92 @@ def count(value, minimum=0):
     return value
 
 
-def render(report, run_id, repository):
+def validate_publication(report):
+    """Validate each wire version separately before rendering untrusted data."""
+    version = report["schema_version"]
+    if type(version) is not int or version not in (1, 2):
+        raise ValueError("unsupported publication schema")
+    common = {"schema_version", "base_sha", "head_sha", "pr", "run_id", "attempt", "projects"}
+    expected = common if version == 1 else common | {"outcome"}
+    if version == 2 and report.get("outcome") == "skipped":
+        expected |= {"reason"}
+    if set(report) != expected:
+        raise ValueError("invalid publication fields")
+    for key in ("base_sha", "head_sha"):
+        sha(report[key])
+    for key in ("pr", "run_id", "attempt"):
+        positive_id(report[key])
+    if version == 2:
+        if report["outcome"] == "skipped":
+            if report["reason"] != "documentation_only" or report["projects"] != []:
+                raise ValueError("invalid intentional skip")
+            return
+        if report["outcome"] != "completed":
+            raise ValueError("invalid publication outcome")
     projects = report["projects"]
     if not isinstance(projects, list) or not 1 <= len(projects) <= 30:
         raise ValueError("invalid comparison project list")
+    legacy = {"timeout", "crash", "unexpected_exit", "malformed_output", "processing_error",
+              "warmup_failed", "unstable_output"}
+    statuses = legacy if version == 1 else STATUSES
+    fields = {"name", "revision", "delta_percent", "statuses", "diagnostics", "checked_files_delta"}
+    for project in projects:
+        required = fields if version == 1 else fields | {"failed_files", "processing_error_counts", "processing_error_examples"}
+        if not isinstance(project, dict) or set(project) != required:
+            raise ValueError("invalid project fields")
+        values = project["statuses"]
+        if (not isinstance(values, list) or any(not isinstance(value, str) for value in values)
+                or len(values) != len(set(values)) or set(values) - statuses):
+            raise ValueError("invalid project status")
+        if not isinstance(project["delta_percent"], dict) or set(project["delta_percent"]) != set(PERCENT_KEYS):
+            raise ValueError("invalid metric fields")
+        if version == 2:
+            errors = project["processing_error_counts"]
+            if (project["diagnostics"] is None) != (errors is None):
+                raise ValueError("inconsistent completed diagnostics")
+            if errors is not None and (not isinstance(errors, dict) or set(errors) != {"base", "head", "unchanged", "added", "removed", "changed"}):
+                raise ValueError("invalid processing-error counts")
+            error_statuses = {"unchanged_errors", "new_errors", "errors_resolved", "changed_errors"}
+            expected_status = set()
+            if errors is not None:
+                for value in errors.values():
+                    count(value)
+                if errors["changed"] or (errors["added"] and errors["removed"]):
+                    expected_status = {"changed_errors"}
+                elif errors["added"]:
+                    expected_status = {"new_errors"}
+                elif errors["removed"]:
+                    expected_status = {"errors_resolved"}
+                elif errors["base"]:
+                    expected_status = {"unchanged_errors"}
+            if set(values) & error_statuses != expected_status:
+                raise ValueError("inconsistent processing-error status")
+            if "processing_error" in values:
+                raise ValueError("legacy processing status in v2")
+            if (errors is None or expected_status & {"new_errors", "errors_resolved", "changed_errors"}) and any(value is not None for value in project["delta_percent"].values()):
+                raise ValueError("incomparable performance metrics")
+
+
+def render(report, run_id, repository):
+    validate_publication(report)
+    if report.get("outcome") == "skipped":
+        if report["schema_version"] != 2 or report.get("reason") != "documentation_only" or report["projects"] != []:
+            raise ValueError("invalid intentional skip")
+        return (MARKER + "\n### pysculpt comparison\n\n"
+                "Intentionally skipped: documentation-only changes. "
+                "Apply the `benchmark-force` label to run comparison.\n\n"
+                f"[Full comparison artifacts](https://github.com/{repository}/actions/runs/{run_id})")
+    if report.get("schema_version", 1) == 2 and report.get("outcome") != "completed":
+        raise ValueError("invalid comparison outcome")
+    projects = report["projects"]
+    if not isinstance(projects, list) or not 1 <= len(projects) <= 30:
+        raise ValueError("invalid comparison project list")
+    file_header = "Failed files BASE / HEAD" if report.get("schema_version", 1) == 2 else "Checked files Δ"
     lines = [
         MARKER, "### pysculpt comparison", "",
         f"BASE `{sha(report['base_sha'])}` · HEAD `{sha(report['head_sha'])}`",
         "", "Measurements and diagnostic counts were produced by the PR comparison run.",
-        "", "| Project | Added / removed / changed / unchanged | Checked files Δ | Cold time | Warm time | Cold RSS | Warm RSS | Instructions | Status |",
+        "", f"| Project | Added / removed / changed / unchanged | {file_header} | Cold time | Warm time | Cold RSS | Warm RSS | Instructions | Status |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---|",
     ]
     for item in projects:
@@ -119,16 +203,54 @@ def render(report, run_id, repository):
             raise ValueError("invalid diagnostics summary")
         checked = item["checked_files_delta"]
         checked = "Unavailable" if checked is None else f"{count(checked, -10**9):+d}"
+        if report.get("schema_version", 1) == 2:
+            failed = item["failed_files"]
+            if not isinstance(failed, list) or len(failed) != 2:
+                raise ValueError("invalid failed-file counts")
+            checked = " / ".join("Unavailable" if v is None else str(count(v)) for v in failed)
+            errors = item["processing_error_counts"]
+            if errors is not None:
+                if not isinstance(errors, dict) or set(errors) != {"base", "head", "unchanged", "added", "removed", "changed"}:
+                    raise ValueError("invalid processing-error counts")
+                for value in errors.values():
+                    count(value)
+                if (errors["base"] != errors["unchanged"] + errors["removed"] + errors["changed"]
+                        or errors["head"] != errors["unchanged"] + errors["added"] + errors["changed"]):
+                    raise ValueError("inconsistent processing-error counts")
         statuses = item["statuses"]
         if not isinstance(statuses, list) or len(statuses) > len(STATUSES) or set(statuses) - STATUSES:
             raise ValueError("invalid project status")
         lines.append("| " + " | ".join([
             f"{name} (`{revision}`)",
             "Unavailable" if diagnostics is None else " / ".join(str(count(value)) for value in diagnostics),
-            checked, *metrics, ", ".join(sorted(set(statuses))) or "OK",
+            checked, *metrics, ", ".join(STATUS_LABELS.get(s, s.replace("_", " ")) for s in sorted(set(statuses))) or "OK",
         ]) + " |")
+    for item in projects:
+        errors = item.get("processing_error_counts")
+        if errors and (errors["base"] or errors["head"]):
+            lines += ["", item["name"] + " processing errors: " + ", ".join(
+                f"{key} {count(value)}" for key, value in errors.items()) + ". See detailed JSON."]
+        examples = item.get("processing_error_examples", [])
+        if not isinstance(examples, list) or len(examples) > 3:
+            raise ValueError("invalid processing-error examples")
+        for example in examples:
+            if not isinstance(example, dict) or set(example) != {"path", "kind", "message", "line", "column"}:
+                raise ValueError("invalid processing-error example")
+            for key in ("path", "kind", "message"):
+                if key == "path" and example[key] is None:
+                    continue
+                if not isinstance(example[key], str) or len(example[key]) > 160:
+                    raise ValueError("invalid processing-error text")
+            for key in ("line", "column"):
+                if example[key] is not None:
+                    count(example[key], 1)
+            text = html.escape(json.dumps(example, ensure_ascii=True)).replace("|", "&#124;").replace("`", "&#96;")
+            lines.append("- <code>" + text + "</code>")
     lines += ["", f"[Full comparison artifacts](https://github.com/{repository}/actions/runs/{run_id})"]
-    return "\n".join(lines)
+    body = "\n".join(lines)
+    if len(body) > 60000:
+        raise ValueError("comparison comment exceeds the rendering limit")
+    return body
 
 
 def publish(event, repository):

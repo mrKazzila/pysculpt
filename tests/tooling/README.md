@@ -8,6 +8,7 @@ These offline Python regression tests cover release preparation and distribution
 
 | Test file | Coverage |
 | --- | --- |
+| [test_publisher_compat.py](test_publisher_compat.py) | Real v1/v2 producer wire fixtures, explicit skips, error statuses, malformed records and artifact/identity checks. |
 | [test_ci.py](test_ci.py) | Strict mandatory gate, independent macOS workflow, release dependencies, shared platform coverage, comparison and publisher. |
 | [test_release.py](test_release.py) | Version parsing, changelog sections, metadata, and release notes. |
 | [test_verify_distribution.py](test_verify_distribution.py) | Platform selection, bundle validation, and error paths. |
