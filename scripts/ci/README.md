@@ -39,7 +39,7 @@ violation at the same path, scope, and declaration spans changes rule. Report
 schema errors, unexpected exits, crashes, and timeouts are recorded separately.
 Timing deltas require the same file counts and processing errors on both sides.
 Completed checks with matching errors retain their measurements and display the
-processing-error status. There are no blocking regression thresholds.
+Unchanged errors status. There are no blocking regression thresholds.
 
 To run locally on Linux with Git, GNU time, and Python 3.11+, build both
 revisions with `cargo build --locked --release` in separate checkouts or target
@@ -117,3 +117,97 @@ and actual build failures. Select the affected job's rerun control, or use
 confirming its current identity. Use a broader failed-job rerun only after
 reviewing all failures. Retry the original artifact run, not the controller or
 publication workflows. Publication still needs its separate owner decision.
+
+## Benchmark cache policy
+
+The scope job compares the exact base and head trees using NUL-delimited Git
+paths. Only README.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md and Markdown under
+docs/ outside explanations/ and references/ can skip. Embedded rule explanations
+and normative reference changes run. Mixed, empty, unknown, runtime, build and benchmark changes run.
+Applying the `benchmark-force` PR label triggers a new run, including for forks.
+Skipped runs upload a version 2 publication record and publish an explicit skip
+comment; they do not produce timing results. Check All is independent.
+
+Each corpus matrix job restores an exact repository-identity and revision key.
+The cache holds an object pack and identity/digest manifest, not a working tree
+or pysculpt cache. Restore validates the digest, commit, Git objects and clean
+checkout. Missing or invalid objects cause a new shallow fetch of the exact SHA.
+The measurement job restores the same packs from short-lived run artifacts,
+validates them again and checks both binaries against one fresh checkout. Adding
+a corpus.json entry automatically adds a matrix job. Repository code and project
+dependencies are never executed or installed. Inter-job artifact transfer adds
+cost which must be included in hosted acceptance measurements.
+
+The BASE binary key contains the exact source SHA (covering tracked Cargo/build
+configuration), Cargo.lock digest, rustc verbose identity including host triple,
+Cargo version, OS, architecture, runner ImageOS/ImageVersion, release profile,
+default features, and allowlisted Cargo/Rust/compiler/linker environment. There are no binary
+fallback keys. A matching identity manifest and SHA-256 digest are required
+before execution. A miss or invalid entry builds with locked release resolution.
+HEAD always builds from the exact PR head in a separate target directory.
+Cargo registry downloads, sources, index and Git databases have platform/lock
+keys and platform fallback keys; compilation outputs are never shared. No
+credentials or Cargo configuration are cached.
+
+Only manual `CI / Prepare benchmark cache` runs on main save shared caches.
+They check out the main execution SHA and cannot select a PR commit. PR workflows
+use restore-only actions. The release pipeline does not use these caches.
+Preparation is manual because hosted cost/benefit has not been measured. No
+previous benchmark results are cached, and cache availability is optional.
+
+GitHub cache access is branch scoped: fork PRs can restore base/default-branch
+caches, while main cannot restore PR merge-ref caches. Entries are immutable;
+unused entries can expire after seven days and storage pressure can evict older
+entries. See [GitHub cache scope and eviction](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching).
+Never rely on a cache remaining available. Bump the v1 key namespace for a cache
+format change. Repository/revision changes invalidate only that corpus; exact
+build input changes invalidate BASE binaries.
+
+Version 2 reports compare processing-error multisets independently from lint
+findings, including duplicates, normalized paths, kind, message and coordinates.
+Same-file removed/added identities are paired deterministically as changed
+errors. Simultaneous new and resolved identities are retained under Changed
+errors. The detailed JSON includes all identities and file counters; publication
+contains bounded counters. File-count or error-identity differences suppress
+performance percentages. Incomplete runs retain timeout, crash, invalid-output
+or instability statuses. Version 1 publication records remain supported.
+
+## Optimization measurements
+
+The supplied original hosted observation was approximately 222 seconds: BASE
+45s, HEAD 44s, corpus/comparison 120s and other steps 13s. It is not a target or
+a newly reproduced measurement. Linux/GitHub-hosted cold and warm runs have not
+been executed from this unpushed branch. No hosted speedup is claimed.
+
+A local macOS two-commit, one-file Git fixture measured exact shallow-fetch and
+pack restore paths: miss 0.319s, hit 0.244s, corrupt-cache recovery 0.294s and
+revision-change miss 0.336s. The first snapshot occupied 394 bytes; both revision
+snapshots occupied 760 bytes. These are tiny local functional probes, exclude
+GitHub cache/artifact transfer, and do not establish production benefit.
+
+Hosted acceptance must use identical pinned corpora and record run URLs, runner
+image/compiler identity, uncached total, optimized cold/warm totals, BASE restore
+and compilation avoided, HEAD compilation, each corpus restore/fetch, cache
+sizes, Cargo restore time and trusted preparation overhead. Step durations supply
+build/cache service timings; corpus preparation prints hit, seconds and bytes.
+Include matrix queue and artifact transfer costs in total elapsed time. Compare
+net savings across multiple PR runs per preparation, and remove caching paths
+that cost more than they save. BASE and HEAD must still be freshly measured in
+three alternating cold/warm pairs on the same measurement runner. Optional
+hardware instructions remain Unavailable/null when unsupported.
+
+Locally run `just test-benchmark-tooling` for focused offline regression checks.
+GNU time's Linux measurement options are unavailable on the macOS development
+host; local probes do not validate hosted cache scope, transfer, eviction or
+full corpus benchmark timings.
+
+## Local validation record
+
+The implementation was validated with 69 offline tooling tests, Actionlint,
+Zizmor 1.33.1 offline (no findings), ShellCheck on all four shell scripts, strict
+Renovate 45.54.3 configuration validation, and git diff --check. Rust formatting,
+all-target/all-feature Clippy with warnings denied, locked all-feature tests,
+release build and the declared MSRV test/build recipe passed. The CLI contract
+suite passed 15 scenarios; pyproject initialization passed 14 with two expected
+platform skips (Linux ACL and Windows DACL cases on macOS). No release workflow,
+publication, push or repository-setting operation was performed.

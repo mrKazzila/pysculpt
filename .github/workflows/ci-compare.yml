@@ -2,13 +2,45 @@ name: CI / Compare with main
 on:
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 permissions:
   contents: read
 concurrency:
   group: ci-compare-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - id: scope
+        run: python3 -B scripts/ci/comparison_scope.py
+      - name: Upload intentional skip
+        if: steps.scope.outputs.run == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: comparison-publication-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/comparison/publication.json
+          if-no-files-found: error
+          retention-days: 14
+  corpus:
+    needs: scope
+    if: needs.scope.outputs.run == 'true'
+    # Keep same-commit reusable syntax understood by pinned actionlint.
+    uses: ./.github/workflows/ci-corpus-cache.yml # zizmor: ignore[self-repository]
   compare:
+    needs: [scope, corpus]
+    if: always() && !cancelled() && needs.scope.outputs.run == 'true'
     name: Compare release binaries
     runs-on: ubuntu-24.04
     timeout-minutes: 75
@@ -24,6 +56,17 @@ jobs:
           persist-credentials: false
       - name: Install Rust toolchain
         run: rustup toolchain install stable --profile minimal
+      - name: Restore Cargo downloads
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        continue-on-error: true
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/src
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+          key: benchmark-cargo-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: benchmark-cargo-v1-${{ runner.os }}-${{ runner.arch }}-
       - name: Create BASE worktree
         shell: bash
         run: |
@@ -31,17 +74,49 @@ jobs:
           [[ "$(git rev-parse HEAD)" == "$HEAD_SHA" ]]
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           git worktree add --detach "$RUNNER_TEMP/base-source" "$BASE_SHA"
+      - name: Compute BASE cache identity
+        id: base-key
+        run: echo "key=$(python3 -B scripts/ci/build_cache.py key "$RUNNER_TEMP/base-source" "$BASE_SHA" "$RUNNER_TEMP/base-target/release")" >> "$GITHUB_OUTPUT"
+      - name: Restore trusted BASE binary
+        id: base-restore
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        continue-on-error: true
+        with:
+          path: |
+            ${{ runner.temp }}/base-target/release/pysculpt
+            ${{ runner.temp }}/base-target/release/identity.json
+          key: ${{ steps.base-key.outputs.key }}
+      - name: Validate BASE binary
+        id: base-cache
+        env:
+          RESTORED_KEY: ${{ steps.base-restore.outputs.cache-matched-key }}
+          EXPECTED_KEY: ${{ steps.base-key.outputs.key }}
+        run: |
+          if [[ "$RESTORED_KEY" == "$EXPECTED_KEY" ]]; then
+            echo "valid=$(python3 -B scripts/ci/build_cache.py verify "$RUNNER_TEMP/base-source" "$BASE_SHA" "$RUNNER_TEMP/base-target/release")" >> "$GITHUB_OUTPUT"
+          else
+            echo "valid=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build BASE release binary
+        if: steps.base-cache.outputs.valid != 'true'
         working-directory: ${{ runner.temp }}/base-source
         run: cargo +stable build --locked --release --target-dir "$RUNNER_TEMP/base-target"
       - name: Build HEAD release binary
         run: cargo +stable build --locked --release --target-dir "$RUNNER_TEMP/head-target"
+      - name: Restore corpus snapshots from this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: corpus-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/corpus-cache
       - name: Generate comparison report
         run: |
           python3 -B scripts/ci/compare.py \
             --base "$RUNNER_TEMP/base-target/release/pysculpt" --base-sha "$BASE_SHA" \
             --head "$RUNNER_TEMP/head-target/release/pysculpt" --head-sha "$HEAD_SHA" \
             --pr "$PR_NUMBER" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
+            --corpus-cache "$RUNNER_TEMP/corpus-cache" \
             --rust-version "$(rustc +stable --version)" --output "$RUNNER_TEMP/comparison"
           tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/comparison/comparison.md" > /dev/null
       - name: Upload comparison report
