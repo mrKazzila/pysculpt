@@ -52,6 +52,25 @@ its bot comment. Artifacts remain data throughout publication. The comment
 uses bounded numeric fields and validated project labels from the PR's
 report. The linked run retains the detailed artifacts for 14 days.
 
+## Publisher schema rollout
+
+The trusted default-branch publisher accepts completed schema v1 reports and
+schema v2 completed or intentionally skipped reports. Each version is validated
+separately; unknown versions, statuses, outcomes, fields and invalid counters
+are rejected before publication. v2 supports failed-file BASE/HEAD counters,
+processing-error summaries and bounded escaped examples. v1 retains its checked
+file delta column. Artifact digests, workflow/run/attempt/PR identities, stale
+comment protection and pre-write rechecks remain required.
+
+Land the publisher compatibility PR first, independently of the benchmark
+optimization. After its merge to main, synchronize ci/benchmark-optimization
+with that main commit, resolve publisher validation differences in favor of the
+strict version-specific validation, and rerun the producer/publisher fixtures
+and tooling checks before the optimization PR proceeds. Before that merge, do
+not synchronize or enable the v2 producer: workflow_run uses trusted main code.
+Use a Draft PR for the compatibility change until review and required CI finish.
+No schema negotiation flag or publication-error suppression is needed.
+
 ## Release runner recovery
 
 `Release / Retry infrastructure failures` observes completed `Release / Build

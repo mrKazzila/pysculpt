@@ -232,7 +232,7 @@ class ComparisonTests(unittest.TestCase):
             summary = dict(project, diagnostics=None, checked_files_delta=None,
                            delta_percent=metrics, statuses=[])
             encoded = json.dumps(dict(metadata, projects=[summary]))
-            report = json.loads(encoded)
+            report = dict(json.loads(encoded), schema_version=1, pr=43, run_id=13, attempt=2)
             artifact = compare.markdown([project], [summary], metadata)
             comment = publisher.render(report, 13, "owner/repo")
             for rendered in (artifact, comment):
