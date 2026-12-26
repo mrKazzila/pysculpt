@@ -1,4 +1,5 @@
 """Offline corpus-cache regression tests."""
+import os
 import tempfile
 from pathlib import Path
 import unittest
@@ -70,6 +71,9 @@ class ErrorTests(unittest.TestCase):
 
 
 class RealGitTests(unittest.TestCase):
+    # Hooks export repository-local Git variables; fixtures must use their own repos.
+    @patch.dict(os.environ, {k: v for k, v in os.environ.items()
+                             if not k.startswith("GIT_")}, clear=True)
     def test_roundtrip_corruption_and_revision(self):
         import subprocess
         with tempfile.TemporaryDirectory() as directory:
