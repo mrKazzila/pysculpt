@@ -120,6 +120,23 @@ class ComparisonTests(unittest.TestCase):
             command = [sys.executable, "-c", "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"]
             self.assertEqual(compare.execute(command, directory, None)[0], "crash")
 
+    def test_completed_processing_errors_are_measured_and_flagged(self):
+        def run_sample(binary, root, cache, config, scratch, env):
+            result = {"status": "processing_error", "seconds": 2, "rss_kib": 1234}
+            output = (dict.fromkeys(compare.COUNTERS, 0), compare.Counter(), ["matching error"])
+            return result, output
+
+        with tempfile.TemporaryDirectory() as directory, patch.object(compare, "sample", run_sample):
+            root = Path(directory)
+            report = compare.measure({"name": "Fixture", "revision": HEAD}, root,
+                                     {"base": Path("base"), "head": Path("head")},
+                                     root / "config", root, {}, None)
+        summary = compare.publication(report)
+        self.assertEqual(summary["statuses"], ["processing_error"])
+        self.assertEqual(summary["delta_percent"]["warm_seconds"], 0)
+        report["runs"]["head"]["processing_errors"] = ["different error"]
+        self.assertIsNone(compare.publication(report)["delta_percent"]["warm_seconds"])
+
     def test_incomplete_measurement_is_unavailable(self):
         self.assertIsNone(compare.median([1, 2]))
         self.assertIsNone(compare.median([1, 2, None]))

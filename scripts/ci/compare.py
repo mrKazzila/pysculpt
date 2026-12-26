@@ -17,6 +17,7 @@ import time
 ITERATIONS = 3
 TIMEOUT = 90
 COUNTERS = ("discovered_files", "checked_files", "failed_files", "violation_count", "error_count")
+COMPLETED = {"ok", "processing_error"}
 MEASURES = ("cold_seconds", "warm_seconds", "cold_rss_kib", "warm_rss_kib", "warm_instructions")
 
 
@@ -181,25 +182,25 @@ def measure(project, root, binaries, config, scratch, env, perf):
                         if role in diagnostics and diagnostics[role] != parsed:
                             runs[role]["issues"].append("diagnostic output varied between runs")
                         diagnostics[role] = parsed
-                    if phase == "cold" and result["status"] != "ok":
+                    if phase == "cold" and result["status"] not in COMPLETED:
                         runs[role]["warm"].append({"status": "warmup_failed"})
                         break
                 else:
-                    if result["status"] == "ok":
+                    if result["status"] in COMPLETED:
                         runs[role]["warm_instructions"].append(
                             instructions(perf, binaries[role], root, cache, config, env))
     for role, run in runs.items():
         run["samples"] = {}
         for phase in ("cold", "warm"):
             for key, unit in (("seconds", "seconds"), ("rss_kib", "rss_kib")):
-                values = [sample.get(key) if sample["status"] == "ok" else None
+                values = [sample.get(key) if sample["status"] in COMPLETED else None
                           for sample in run[phase]]
                 run["samples"][f"{phase}_{unit}"] = median(values)
         run["samples"]["warm_instructions"] = median(run["warm_instructions"])
         if role in diagnostics:
             run["counts"], _, run["processing_errors"] = diagnostics[role]
     comparable = all(role in diagnostics and not runs[role]["issues"]
-                     and all(item["status"] in ("ok", "processing_error")
+                     and all(item["status"] in COMPLETED
                              for item in runs[role]["cold"] + runs[role]["warm"]
                              if item["status"] != "warmup_failed")
                      for role in binaries)
@@ -219,8 +220,12 @@ def median(values):
 
 def publication(project):
     base, head = (project["runs"][role] for role in ("base", "head"))
-    delta = {key: percent(base["samples"][key], head["samples"][key]) for key in MEASURES}
     diag = project["diagnostics"]
+    same_workload = (diag is not None
+                     and all(count == 0 for count in project["file_count_delta"].values())
+                     and base["processing_errors"] == head["processing_errors"])
+    delta = {key: percent(base["samples"][key], head["samples"][key]) if same_workload else None
+             for key in MEASURES}
     statuses = {sample["status"] for run in (base, head) for phase in ("cold", "warm")
                 for sample in run[phase]} - {"ok"}
     if base["issues"] or head["issues"]:

@@ -23,7 +23,9 @@ processing errors, file counters, and summaries. The Markdown and job summary
 show percentage deltas from BASE. Rule IDs are reported as changed when a
 violation at the same path, scope, and declaration spans changes rule. Report
 schema errors, unexpected exits, crashes, and timeouts are recorded separately.
-There are no blocking regression thresholds.
+Timing deltas require the same file counts and processing errors on both sides.
+Completed checks with matching errors retain their measurements and display the
+processing-error status. There are no blocking regression thresholds.
 
 To run locally on Linux with Git, GNU time, and Python 3.11+, build both
 revisions with `cargo build --locked --release` in separate checkouts or target
