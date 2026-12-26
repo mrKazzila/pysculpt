@@ -43,3 +43,13 @@ class BinaryTests(unittest.TestCase):
                 self.assertNotEqual(digest(identity), digest(changed))
             (root / "pysculpt").write_bytes(b"corrupt")
             self.assertFalse(valid(root, identity))
+
+
+class ScopeTests(unittest.TestCase):
+    def test_conservative_skip_and_force(self):
+        from scripts.ci.comparison_scope import eligible
+        self.assertTrue(eligible([b"README.md", b"docs/guide.md"]))
+        for path in (b"src/lib.rs", b"Cargo.lock", b"scripts/ci/compare.py", b"unknown", b"docs/config.json"):
+            self.assertFalse(eligible([b"README.md", path]))
+        self.assertFalse(eligible([b"README.md"], True))
+        self.assertFalse(eligible([]))
