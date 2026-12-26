@@ -1,0 +1,243 @@
+"""Regression tests for the CI gate, comparison, and publisher."""
+
+import io
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+from scripts.ci import compare, msrv, publish_comparison as publisher
+
+
+ROOT = Path(__file__).resolve().parents[2]
+BASE = "a" * 40
+HEAD = "b" * 40
+
+
+def output(violations=(), errors=()):
+    return json.dumps({
+        "schema_version": 1,
+        "summary": {
+            "discovered_files": 2, "failed_files": len(errors),
+            "checked_files": 2 - len(errors),
+            "violation_count": len(violations), "error_count": len(errors),
+        },
+        "violations": list(violations), "errors": list(errors),
+    })
+
+
+def finding(path, rule="PSC001"):
+    declaration = {"name": "Member", "category": "public-methods",
+                   "range": {"start": 10, "end": 15}, "line": 2, "column": 5}
+    return {"rule_id": rule, "rule_name": "class-member-order", "path": str(path),
+            "scope": "Example", "message": "A diagnostic", "element": declaration,
+            "preceding": dict(declaration, name="Other")}
+
+
+class QualityTests(unittest.TestCase):
+    def test_msrv_manifest_formats(self):
+        for version, expected in (("1.98", "1.98.0"), ("1.98.2", "1.98.2"),
+                                  ("1", None), ("1.98.beta", None), ("1.98.0.1", None),
+                                  ("01.98", None), (None, None)):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as directory:
+                manifest = Path(directory) / "Cargo.toml"
+                manifest.write_text("[package]\n" + (
+                    f'rust-version = "{version}"\n' if version is not None else ""))
+                if expected is None:
+                    with self.assertRaises(ValueError):
+                        msrv.rust_version(manifest)
+                else:
+                    self.assertEqual(msrv.rust_version(manifest), expected)
+
+    @unittest.skipUnless(shutil.which("bash") and shutil.which("jq"), "requires Bash and jq")
+    def test_check_all_rejects_unsuccessful_dependencies(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text().split("  check_all:\n")[1]
+        self.assertIn("if: always()", ci)
+        jobs = ci.split("needs: [", 1)[1].split("]", 1)[0].split(", ")
+        command = ci.split("run: ", 1)[1].strip()
+        for result in ("success", "failure", "cancelled", "skipped"):
+            for job in jobs:
+                results = {name: {"result": result if name == job else "success"} for name in jobs}
+                with self.subTest(job=job, result=result):
+                    proc = subprocess.run(["bash", "-c", command],
+                                          env={"PATH": os.environ["PATH"],
+                                               "RESULTS": json.dumps(results)},
+                                          capture_output=True, check=False)
+                    self.assertEqual(proc.returncode == 0, result == "success")
+
+
+class ComparisonTests(unittest.TestCase):
+    def test_normalizes_and_compares_diagnostics(self):
+        root = Path("/corpus")
+        base = compare.parse_report(output([finding(root / "same.py"), finding("old.py"),
+                                            finding("changed.py")]), 1, root)[1]
+        head = compare.parse_report(output([finding("same.py"), finding("new.py"),
+                                            finding("changed.py", "PSC002")]), 1, root)[1]
+        self.assertEqual(compare.differences(base, base),
+                         {"added": [], "removed": [], "changed_rules": [], "unchanged": 3})
+        diff = compare.differences(base, head)
+        self.assertEqual([item[0] for item in diff["added"]], ["new.py"])
+        self.assertEqual([item[0] for item in diff["removed"]], ["old.py"])
+        self.assertEqual(diff["changed_rules"][0]["after"][-1], "PSC002")
+        self.assertEqual(diff["unchanged"], 1)
+
+    def test_parsing_failures_are_distinct_from_malformed_output(self):
+        error = {"kind": "parse", "path": "/corpus/bad.py", "message": "Invalid source",
+                 "range": {"start": 0, "end": 0}, "line": 1, "column": 1}
+        counts, _, errors = compare.parse_report(output(errors=[error]), 2, Path("/corpus"))
+        self.assertEqual((counts["checked_files"], errors[0]["path"]), (1, "bad.py"))
+        invalid = [("not JSON", 0), (output().replace('"schema_version": 1',
+                                                   '"schema_version": 2'), 0),
+                   (output([finding("x.py")]), 0)]
+        for report, code in invalid:
+            with self.assertRaises(ValueError):
+                compare.parse_report(report, code, Path("/corpus"))
+
+    @unittest.skipUnless(sys.platform != "win32", "requires POSIX process groups")
+    def test_timeout_and_unexpected_exit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            command = [sys.executable, "-c", "import time; time.sleep(20)"]
+            status, code, _, _, _ = compare.execute(command, directory, None, timeout=0.1)
+            self.assertEqual((status, code), ("timeout", None))
+            command = [sys.executable, "-c", "raise SystemExit(42)"]
+            status, code, _, _, _ = compare.execute(command, directory, None)
+            self.assertEqual((status, code), ("unexpected_exit", 42))
+            command = [sys.executable, "-c", "import os, signal; os.kill(os.getpid(), signal.SIGKILL)"]
+            self.assertEqual(compare.execute(command, directory, None)[0], "crash")
+
+    def test_incomplete_measurement_is_unavailable(self):
+        self.assertIsNone(compare.median([1, 2]))
+        self.assertIsNone(compare.median([1, 2, None]))
+        self.assertEqual(compare.median([10, 4, 5]), 5)
+        self.assertIsNone(compare.percent(None, 2))
+
+    def test_measures_cold_then_warm_and_keeps_caches_separate(self):
+        seen = set()
+
+        def run_sample(binary, root, cache, config, scratch, env):
+            marker = cache / "populated"
+            if not marker.exists():
+                self.assertNotIn(cache, seen)
+                seen.add(cache)
+                marker.touch()
+                elapsed = 2
+            else:
+                elapsed = 1
+            return {"status": "ok", "seconds": elapsed, "rss_kib": None}, compare.parse_report(
+                output(), 0, root)
+
+        with tempfile.TemporaryDirectory() as directory, patch.object(compare, "sample", run_sample):
+            root = Path(directory)
+            report = compare.measure({}, root, {"base": Path("base"), "head": Path("head")},
+                                     root / "config", root, {}, None)
+        self.assertEqual(len(seen), 2 * compare.ITERATIONS)
+        self.assertEqual(report["runs"]["base"]["samples"]["cold_seconds"], 2)
+        self.assertEqual(report["runs"]["base"]["samples"]["warm_seconds"], 1)
+        self.assertIsNone(report["runs"]["head"]["samples"]["warm_rss_kib"])
+        self.assertEqual(report["file_count_delta"]["checked_files"], 0)
+
+
+class PublisherTests(unittest.TestCase):
+    def setUp(self):
+        self.run = {"id": 13, "run_attempt": 2, "workflow_id": 41, "repository": {"id": 99},
+                    "path": ".github/workflows/ci-compare.yml", "event": "pull_request",
+                    "status": "completed", "conclusion": "success", "head_sha": HEAD,
+                    "head_branch": "patch", "head_repository": {"id": 10}, "pull_requests": []}
+        self.pull = {"number": 43, "state": "open",
+                     "head": {"ref": "patch", "sha": HEAD, "repo": {"id": 10}},
+                     "base": {"ref": "main", "sha": BASE, "repo": {"id": 99}}}
+        self.report = {"schema_version": 1, "base_sha": BASE, "head_sha": HEAD,
+                       "pr": 43, "run_id": 13, "attempt": 2}
+
+    def test_fork_run_and_stale_or_mismatched_metadata(self):
+        publisher.validate_identity(self.run, 99, 41, self.run)
+        publisher.validate_pull(self.report, self.run, self.pull, 99)
+        for key, value in (("run_id", 9), ("attempt", 1), ("pr", 51), ("base_sha", HEAD),
+                           ("head_sha", BASE)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                publisher.validate_pull(dict(self.report, **{key: value}), self.run, self.pull, 99)
+        for key, value in (("id", 1), ("workflow_id", 42), ("event", "workflow_dispatch"),
+                           ("path", ".github/workflows/other.yml"), ("conclusion", "failure")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                publisher.validate_identity(dict(self.run, **{key: value}), 99, 41, self.run)
+        with self.assertRaises(ValueError):
+            publisher.validate_pull(self.report, dict(self.run, head_repository={"id": 11}),
+                                    self.pull, 99)
+
+    def test_archive_allows_only_bounded_publication_data(self):
+        def archive(name, content):
+            stream = io.BytesIO()
+            with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_DEFLATED) as entries:
+                entries.writestr(name, content)
+            return stream.getvalue()
+
+        self.assertEqual(publisher.read_artifact(archive("publication.json", "{}")), {})
+        for name, raw in (("../publication.json", "{}"),
+                          ("publication.json", " " * (1 + publisher.REPORT_LIMIT))):
+            with self.assertRaises(ValueError):
+                publisher.read_artifact(archive(name, raw))
+
+    def test_rejects_comment_injection_and_invalid_measurements(self):
+        project = {"name": "A project", "revision": HEAD, "statuses": [],
+                   "diagnostics": [0, 0, 0, 3], "checked_files_delta": 0,
+                   "delta_percent": dict.fromkeys(publisher.PERCENT_KEYS)}
+        report = dict(self.report, projects=[project])
+        self.assertIn("A project", publisher.render(report, 13, "owner/repo"))
+        for key, value in (("name", "@someone"), ("statuses", ["<script>"]),
+                           ("delta_percent", dict.fromkeys(publisher.PERCENT_KEYS, float("nan")))):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                publisher.render(dict(report, projects=[dict(project, **{key: value})]),
+                                 13, "owner/repo")
+
+    def test_creates_then_updates_one_comment(self):
+        project = {"name": "A project", "revision": HEAD, "statuses": [],
+                   "diagnostics": [0, 0, 0, 3], "checked_files_delta": 0,
+                   "delta_percent": dict.fromkeys(publisher.PERCENT_KEYS)}
+        report = dict(self.report, projects=[project])
+        stream = io.BytesIO()
+        with zipfile.ZipFile(stream, "w") as archive:
+            archive.writestr("publication.json", json.dumps(report))
+        content = stream.getvalue()
+        artifact = {"name": "comparison-publication-13-2", "id": 24, "expired": False,
+                    "size_in_bytes": len(content)}
+        run = dict(self.run, run_number=13)
+        root = "repos/owner/repo"
+        comments = []
+        writes = []
+        responses = {
+            f"{root}/actions/runs/13": run,
+            f"{root}/actions/workflows/ci-compare.yml": {"id": 41},
+            f"{root}/actions/runs/13/artifacts?name=comparison-publication-13-2&per_page=100":
+                {"total_count": 1, "artifacts": [artifact]},
+            f"{root}/pulls/43": self.pull,
+            f"{root}/issues/43/comments": [comments],
+        }
+
+        def request(endpoint, *options, data=None):
+            if endpoint == f"{root}/actions/artifacts/24/zip":
+                return content
+            if data is not None:
+                writes.append((endpoint, options))
+                comments[:] = [{"id": 123, "user": {"login": "github-actions[bot]"},
+                                "body": data["body"]}]
+                return b"{}"
+            return json.dumps(responses[endpoint]).encode()
+
+        event = {"action": "completed", "workflow_run": run,
+                 "repository": {"id": 99, "full_name": "owner/repo"}}
+        with patch.object(publisher, "gh", request):
+            publisher.publish(event, "owner/repo")
+            publisher.publish(event, "owner/repo")
+            artifact["expired"] = True
+            with self.assertRaises(ValueError):
+                publisher.publish(event, "owner/repo")
+        self.assertEqual(writes, [
+            (f"{root}/issues/43/comments", ("-X", "POST", "--input", "-")),
+            (f"{root}/issues/comments/123", ("-X", "PATCH", "--input", "-")),
+        ])

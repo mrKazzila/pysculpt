@@ -1,0 +1,62 @@
+name: CI / Compare with main
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-compare-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    name: Compare release binaries
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Checkout HEAD
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install stable --profile minimal
+      - name: Create BASE worktree
+        shell: bash
+        run: |
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$(git rev-parse HEAD)" == "$HEAD_SHA" ]]
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/base-source" "$BASE_SHA"
+      - name: Build BASE release binary
+        working-directory: ${{ runner.temp }}/base-source
+        run: cargo +stable build --locked --release --target-dir "$RUNNER_TEMP/base-target"
+      - name: Build HEAD release binary
+        run: cargo +stable build --locked --release --target-dir "$RUNNER_TEMP/head-target"
+      - name: Generate comparison report
+        run: |
+          python3 -B scripts/ci/compare.py \
+            --base "$RUNNER_TEMP/base-target/release/pysculpt" --base-sha "$BASE_SHA" \
+            --head "$RUNNER_TEMP/head-target/release/pysculpt" --head-sha "$HEAD_SHA" \
+            --pr "$PR_NUMBER" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
+            --output "$RUNNER_TEMP/comparison"
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/comparison/comparison.md" > /dev/null
+      - name: Upload comparison report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: comparison-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/comparison/comparison.json
+            ${{ runner.temp }}/comparison/comparison.md
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload publication data
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: comparison-publication-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/comparison/publication.json
+          if-no-files-found: error
+          retention-days: 14
