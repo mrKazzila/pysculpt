@@ -17,9 +17,12 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Start preparation timer
+        run: python3 -B scripts/ci/cache_report.py start --start "$RUNNER_TEMP/cache-start.json"
       - run: rustup toolchain install stable --profile minimal
       - name: Restore Cargo downloads
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: cargo-restore
+        uses: actions/cache/restore@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1 (Node.js 24)
         continue-on-error: true
         with:
           path: |
@@ -34,7 +37,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.sha }}
         run: echo "key=$(python3 -B scripts/ci/build_cache.py key . "$BASE_SHA" "$RUNNER_TEMP/base-target/release")" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - uses: actions/cache/restore@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1 (Node.js 24)
         continue-on-error: true
         id: restore
         with:
@@ -48,13 +51,15 @@ jobs:
           BASE_SHA: ${{ github.sha }}
         run: echo "valid=$(python3 -B scripts/ci/build_cache.py verify . "$BASE_SHA" "$RUNNER_TEMP/base-target/release")" >> "$GITHUB_OUTPUT"
       - name: Build and seal
+        id: build
         if: steps.valid.outputs.valid != 'true'
         env:
           BASE_SHA: ${{ github.sha }}
         run: |
           cargo +stable build --locked --release --target-dir "$RUNNER_TEMP/base-target"
           python3 -B scripts/ci/build_cache.py seal . "$BASE_SHA" "$RUNNER_TEMP/base-target/release"
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - id: save
+        uses: actions/cache/save@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1 (Node.js 24)
         if: steps.restore.outputs.cache-hit != 'true'
         with:
           path: |
@@ -62,7 +67,8 @@ jobs:
             ${{ runner.temp }}/base-target/release/identity.json
           key: ${{ steps.key.outputs.key }}
       - name: Save Cargo downloads
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        id: cargo-save
+        uses: actions/cache/save@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1 (Node.js 24)
         with:
           path: |
             ~/.cargo/registry/cache
@@ -70,3 +76,21 @@ jobs:
             ~/.cargo/registry/index
             ~/.cargo/git/db
           key: benchmark-cargo-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+      - name: Report cache preparation
+        if: always()
+        env:
+          REPORT_REPOSITORY: ${{ github.repository }}
+          REPORT_REVISION: ${{ github.sha }}
+          CACHE_STEPS: ${{ toJSON(steps) }}
+        run: |
+          python3 -B scripts/ci/cache_report.py base \
+            --start "$RUNNER_TEMP/cache-start.json" \
+            --directory "$RUNNER_TEMP/base-target/release" \
+            --output "$RUNNER_TEMP/cache-report"
+      - name: Upload preparation report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cache-report-base-cargo
+          path: ${{ runner.temp }}/cache-report
+          retention-days: 1
