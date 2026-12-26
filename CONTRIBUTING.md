@@ -63,7 +63,16 @@ only prepares downloadable CI artifacts.
 ## GitHub Actions
 
 `CI / Checks` runs on pull requests to `main`, pushes to `main`, and manual
-dispatches. Its reusable entry point also gates release artifact builds.
+dispatches. Required jobs are formatting and Clippy, Linux and Windows tests,
+MSRV, Python tooling, workflow security, and dependency audit. `Check All` fails
+if any mandatory job fails, is cancelled, or is unexpectedly skipped.
+
+`CI / macOS` runs separately on the same events using `macos-15`. Its failures
+and cancellations remain visible but do not affect `Check All`. macOS-specific
+regressions may reach `main`, but must not pass the release quality gates:
+release artifact builds require successful reusable calls to both `CI / Checks`
+and `CI / macOS`. BASE vs HEAD comparison remains non-blocking and is not a
+release prerequisite.
 Locally, run `just check-workflows audit-workflows audit-dependencies check-dependencies`
 with actionlint 1.7.12, zizmor 1.33.1, cargo-deny 0.22.3, and cargo-shear 1.14.1.
 Zizmor runs its standard offline audits. The reusable release calls keep the
@@ -78,7 +87,20 @@ new check is selectable, then remove superseded required CI contexts. Apply the
 same migration to classic branch protection if it is in use. Confirm a fresh
 PR reports the direct `Check All` check before making it the sole required CI
 context. The reusable release caller and the optional comparison have separate
-check identities.
+check identities. Do not require `CI / macOS`, its `Test (macOS)` check, or the
+comparison checks in the `main` ruleset; requiring them would restore the runner
+availability block. Keep the GitHub Actions source restriction for `Check All`.
+
+GitHub-hosted runners may queue or become unavailable, especially macOS. A
+cancelled or unavailable runner is not evidence that tests passed. In Actions,
+open the affected run and choose **Re-run failed jobs** (or **Re-run all jobs**)
+after capacity returns. With the CLI, use `gh run rerun RUN_ID --failed`; use
+`gh run rerun RUN_ID` to retry the entire run. Retry the separate macOS run for
+PR coverage and the parent release artifact run for release validation. A new
+PR commit cancels outdated standalone macOS PR runs; reusable release calls
+have separate concurrency groups and cannot be cancelled by those PR runs.
+A manual artifact build on a branch prepares CI artifacts only; it neither
+publishes to PyPI nor creates a GitHub Release.
 
 `CI / Compare with main` builds the exact PR base and head independently on Linux
 and uploads observation-only results. The [comparison tooling](scripts/ci/)

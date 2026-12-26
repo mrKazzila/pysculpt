@@ -1,4 +1,16 @@
-# Pull request comparison
+# CI checks
+
+The mandatory `CI / Checks` gate covers Linux and Windows tests, formatting,
+Clippy, MSRV, tooling, workflow security, and dependencies. `CI / macOS` is a
+separate non-blocking PR workflow. Both use `test_platform.sh` for locked Rust
+tests, a release binary build, portable CLI acceptance tests, and POSIX tests
+on Unix. Both reusable workflows must succeed before release artifacts build.
+macOS runner unavailability can delay releases while regular PR work proceeds.
+macOS-specific regressions may reach `main`, but cannot pass release gates.
+See [contributor guidance](../../CONTRIBUTING.md#github-actions) for reruns and
+recommended Rulesets. Comparison remains observation-only.
+
+## Pull request comparison
 
 The comparison builds the PR's exact base and head SHAs with locked Cargo
 resolution and separate build directories. Both binaries check the same
