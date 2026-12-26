@@ -71,3 +71,23 @@ test-acceptance-posix:
     python3 -B tests/acceptance/configuration.py target/release/pysculpt
     python3 -B tests/acceptance/configuration_matrix.py target/release/pysculpt
     python3 -B tests/acceptance/discovery_and_ordering.py target/release/pysculpt
+
+[group('quality')]
+[doc('Validate GitHub Actions workflows with actionlint')]
+check-workflows:
+    actionlint
+
+[group('quality')]
+[doc('Audit GitHub Actions workflow security with zizmor')]
+audit-workflows:
+    zizmor --offline .
+
+[group('quality')]
+[doc('Check locked Rust dependencies against dependency policy')]
+audit-dependencies:
+    cargo deny --locked --all-features check
+
+[group('quality')]
+[doc('Detect unused Rust dependencies')]
+check-dependencies:
+    cargo shear --deny-warnings

@@ -14,8 +14,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ci-checks-${{ !inputs.invocation && github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}-{1}', github.run_id, inputs.invocation) }}
-  cancel-in-progress: ${{ !inputs.invocation && github.event_name == 'pull_request' }}
+  group: ci-checks-${{ inputs.invocation == '' && github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}-{1}', github.run_id, inputs.invocation) }}
+  cancel-in-progress: ${{ inputs.invocation == '' && github.event_name == 'pull_request' }}
 jobs:
   lint:
     name: Lint
@@ -116,9 +116,58 @@ jobs:
       - name: Run Python tooling tests
         run: python3 -B -m unittest discover -s tests/tooling -p 'test_*.py'
 
+  workflow_security:
+    name: Audit workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.26'
+          cache: false
+      - name: Install Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install workflow quality tools
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          python3 -m pip install zizmor==1.33.1
+      - name: Validate workflow syntax
+        run: |
+          actionlint="$(go env GOPATH)/bin/actionlint"
+          "$actionlint"
+      - name: Audit workflow security
+        run: zizmor --offline .
+
+  dependencies:
+    name: Audit dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install stable --profile minimal
+      - name: Install dependency quality tools
+        run: |
+          cargo +stable install --locked cargo-deny --version 0.22.3
+          cargo +stable install --locked cargo-shear --version 1.14.1
+      - name: Audit dependency policy
+        run: cargo +stable deny --locked --all-features check
+      - name: Detect unused dependencies
+        run: cargo +stable shear --deny-warnings
+
   check_all:
     name: Check All
-    needs: [lint, test, msrv, tooling]
+    needs: [lint, test, msrv, tooling, workflow_security, dependencies]
     if: always()
     runs-on: ubuntu-24.04
     permissions: {}
