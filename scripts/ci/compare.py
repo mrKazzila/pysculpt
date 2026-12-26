@@ -14,6 +14,11 @@ import subprocess
 import tempfile
 import time
 
+try:
+    from .corpus_cache import checkout
+except ImportError:
+    from corpus_cache import checkout
+
 ITERATIONS = 3
 TIMEOUT = 90
 COUNTERS = ("discovered_files", "checked_files", "failed_files", "violation_count", "error_count")
@@ -274,6 +279,7 @@ def main():
     parser.add_argument("--attempt", type=int, required=True)
     parser.add_argument("--rust-version", help="Rust toolchain used to build both binaries")
     parser.add_argument("--corpus", type=Path, default=Path(__file__).with_name("corpus.json"))
+    parser.add_argument("--corpus-cache", type=Path)
     args = parser.parse_args()
     projects = json.loads(args.corpus.read_text())
     metadata = {key: getattr(args, key) for key in ("base_sha", "head_sha", "pr", "run_id", "attempt")}
@@ -298,13 +304,7 @@ def main():
                 parser.error("invalid corpus definition")
             print(f"Measuring {name} at {revision}", flush=True)
             root = scratch / "corpus"
-            root.mkdir()
-            for command in (
-                ["git", "init", "-q"],
-                ["git", "fetch", "--quiet", "--depth=1", f"https://github.com/{repository}.git", revision],
-                ["git", "checkout", "--quiet", "--detach", revision],
-            ):
-                subprocess.run(command, cwd=root, env=env, check=True, timeout=180)
+            checkout(repository, revision, root, args.corpus_cache or scratch / "bundles")
             reports.append(measure(project, root, binaries, config, scratch, env, perf))
             shutil.rmtree(root)
     summaries = [publication(report) for report in reports]
