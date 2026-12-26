@@ -23,3 +23,23 @@ class CorpusTests(unittest.TestCase):
                         "owner/repo", "a" * 40, root / "checkout", cache))
                 self.assertIn(("fetch", "--quiet", "--depth=1",
                                "https://github.com/owner/repo.git", "a" * 40), calls)
+
+
+class BinaryTests(unittest.TestCase):
+    def test_exact_identity_and_corruption(self):
+        import hashlib
+        import json
+        from scripts.ci.build_cache import valid, digest
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            identity = {"revision": "a", "rustc": "1", "flags": ""}
+            (root / "pysculpt").write_bytes(b"binary")
+            (root / "identity.json").write_text(json.dumps({
+                "identity": identity, "sha256": hashlib.sha256(b"binary").hexdigest()}))
+            self.assertTrue(valid(root, identity))
+            for key in identity:
+                changed = dict(identity, **{key: "different"})
+                self.assertFalse(valid(root, changed))
+                self.assertNotEqual(digest(identity), digest(changed))
+            (root / "pysculpt").write_bytes(b"corrupt")
+            self.assertFalse(valid(root, identity))
