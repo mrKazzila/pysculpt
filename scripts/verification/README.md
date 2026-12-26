@@ -83,3 +83,8 @@ future CPython grammar.
 Distribution checks invoke the public [acceptance suites](../../tests/acceptance/README.md)
 against packaged binaries. All verification dependencies must be tracked and
 available in a clean checkout.
+
+Optional TestPyPI checks run in the manual publication workflow after approved
+bundle verification. They compare the exact five-wheel inventory and SHA256
+hashes, download all staged wheels, and smoke-test the Linux x86_64 installation.
+See [publication and activation](../release/README.md#publication-and-optional-testpypi-staging).

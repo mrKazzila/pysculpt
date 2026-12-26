@@ -3,6 +3,7 @@ from copy import deepcopy
 import json
 import os
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -218,6 +219,59 @@ class RetryTests(unittest.TestCase):
                 retry.main()
             recover.assert_not_called()
             self.assertIn("controller reruns", summary.read_text())
+
+    def test_tagged_push_and_annotated_tag_identity(self):
+        api = GitHub(run(event="push", head_branch="v0.2.0"))
+        pages = api.pages
+        get = api.get
+        def tag_pages(path, key=None):
+            if path.startswith("git/matching-refs/"):
+                return [{"ref": "refs/tags/v0.2.0", "object": {"type": "tag", "sha": "b" * 40}}]
+            return pages(path, key)
+        def tag_get(path):
+            if path == "git/tags/" + "b" * 40:
+                return {"object": {"type": "commit", "sha": "a" * 40}}
+            return get(path)
+        with patch.object(api, "pages", tag_pages), patch.object(api, "get", tag_get):
+            self.recover(api)
+        self.assertEqual(api.requests, [100])
+        api = GitHub(run(event="push", head_branch="main"))
+        with self.assertRaisesRegex(ValueError, "trigger"):
+            self.recover(api)
+
+    def test_allowlist_tracks_all_release_matrix_targets(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / ".github/workflows/release-artifacts.yml").read_text()
+        matrix = workflow.split("        include:\n", 1)[1].split("    runs-on:", 1)[0]
+        names = {}
+        for entry in matrix.split("          - os: ")[1:]:
+            lines = entry.splitlines()
+            values = [lines[0]] + [line.split(": ", 1)[1] for line in lines[1:] if line.strip()]
+            names[f"Build artifacts ({', '.join(values)})"] = values[0]
+        self.assertEqual(retry.TARGETS, names)
+
+    def test_controller_trust_and_serialization_contract(self):
+        root = Path(__file__).resolve().parents[2]
+        workflow = (root / ".github/workflows/release-retry.yml").read_text()
+        for required in ("types: [completed]", "workflows: ['Release / Build artifacts']",
+                         "group: release-retry-${{ github.event.workflow_run.id }}",
+                         "cancel-in-progress: false", "ref: ${{ github.sha }}",
+                         "persist-credentials: false", "permissions: {}"):
+            self.assertIn(required, workflow)
+        for forbidden in ("workflow_dispatch:", "download-artifact", "secrets:", "head_sha }}"):
+            self.assertNotIn(forbidden, workflow)
+        self.assertEqual(len(re.findall(r"actions: write", workflow)), 1)
+
+    def test_rest_pagination_and_selective_post(self):
+        api = retry.API(retry.REPOSITORY)
+        with patch.object(retry.subprocess, "check_output", return_value='[{"jobs": [{"id": 1}]}, {"jobs": [{"id": 2}]}]') as command:
+            self.assertEqual(api.pages("actions/runs/42/jobs", "jobs"), [{"id": 1}, {"id": 2}])
+            self.assertIn("--paginate", command.call_args.args[0])
+        result = type("Result", (), {"returncode": 0, "stdout": "HTTP/2.0 201 Created", "stderr": ""})()
+        with patch.object(retry.subprocess, "run", return_value=result) as command:
+            api.rerun(100)
+            self.assertEqual(command.call_args.args[0], ["gh", "api", "--include", "--method", "POST",
+                             f"repos/{retry.REPOSITORY}/actions/jobs/100/rerun"])
 
 
 if __name__ == "__main__":

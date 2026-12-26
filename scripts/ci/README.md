@@ -51,3 +51,50 @@ artifact digest, and current open PR identities before creating or updating
 its bot comment. Artifacts remain data throughout publication. The comment
 uses bounded numeric fields and validated project labels from the PR's
 report. The linked run retains the detailed artifacts for 14 days.
+
+## Release runner recovery
+
+`Release / Retry infrastructure failures` observes completed `Release / Build
+artifacts` runs. Its definition must exist on the default branch before GitHub
+can start it. Only trusted default-branch controller code runs with
+`actions: write`; it neither checks out the originating commit nor downloads
+its artifacts. It never invokes a publication workflow.
+
+All five native build targets are eligible. Recovery requires the exact GitHub
+Actions failure annotation `The job was not acquired by Runner of type hosted
+even after multiple attempts`, no other failure annotation, no assigned runner,
+and no executed steps. Repository, workflow, check suite, job, source ref, commit,
+event and attempt identities must match. Only tagged pushes and manual artifact
+builds qualify. Deleted or moved refs fail closed. Successes, build/test/audit/
+acceptance/checksum/provenance failures, unknown messages, and workflow-wide
+cancellations require no automatic action. Missing logs alone prove nothing.
+
+The controller waits 45 seconds, rechecks current state and evidence, and uses
+the REST job rerun endpoint. GitHub reruns that job and its dependents with the
+original commit, ref and inputs; unrelated successes are retained. Confirmed
+failures are selected in ascending job-ID order, one per rerun. The entire run
+has three total attempts, including the initial attempt, so multiple affected
+targets share two recovery opportunities. Unrelated failures remain visible.
+
+Controllers are serialized per original run. Stale events and active runs cannot
+request a retry. An uncertain POST is never repeated; manually rerunning the
+controller also refuses to issue requests. The summary records classifications,
+evidence, decisions, remaining attempts, API responses and observed release
+status. A retry request is not a successful release.
+
+Do not rely on a `GITHUB_TOKEN` rerun producing another `workflow_run` controller.
+The same controller polls both recovery attempts for up to three hours. This is
+an observation limit, not a queue deadline: it never cancels the artifact run or
+changes GitHub's native allocation/abandonment handling. If observation ends,
+the controller is unavailable, the annotation changes, or the budget is spent,
+manual inspection is required. GitHub runner capacity is not guaranteed.
+See GitHub's [rerun semantics](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)
+and [token event restrictions](https://docs.github.com/en/actions/concepts/security/github_token).
+
+For manual recovery, first inspect the original run and controller summary and
+wait for any active run/controller to finish. Check the original job annotations
+and actual build failures. Select the affected job's rerun control, or use
+`gh api --method POST repos/mrKazzila/pysculpt/actions/jobs/JOB_ID/rerun` after
+confirming its current identity. Use a broader failed-job rerun only after
+reviewing all failures. Retry the original artifact run, not the controller or
+publication workflows. Publication still needs its separate owner decision.

@@ -102,6 +102,12 @@ have separate concurrency groups and cannot be cancelled by those PR runs.
 A manual artifact build on a branch prepares CI artifacts only; it neither
 publishes to PyPI nor creates a GitHub Release.
 
+Release builds also have [conservative runner allocation recovery](scripts/ci/README.md#release-runner-recovery)
+with a shared three-attempt limit. Ordinary compilation/test failures remain
+blocking. The manual publisher supports [optional TestPyPI staging](scripts/release/README.md#publication-and-optional-testpypi-staging),
+disabled until the owner configures its Trusted Publisher, environment and
+repository variable. Staging does not remove production environment approval.
+
 `CI / Compare with main` builds the exact PR base and head independently on Linux
 and uploads observation-only results. The [comparison tooling](scripts/ci/)
 includes the corpus revisions and methodology. Once the publisher workflow is
