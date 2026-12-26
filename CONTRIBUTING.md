@@ -114,7 +114,12 @@ includes the corpus revisions and methodology. Once the publisher workflow is
 on the default branch, GitHub can run it after completed comparisons, including
 fork PRs approved to run by repository policy. The comment reports data supplied
 by the PR workflow. The comparison and its publisher stay outside the required
-gate. GitHub-hosted CI uses fresh builds and publishes no reusable build caches.
+gate. Comparison PRs restore benchmark caches but never publish them. Maintainers
+can run `CI / Prepare benchmark cache` on `main` to populate exact BASE binaries,
+Cargo downloads, and pinned corpus objects. This manual workflow avoids an extra
+build on every main push until hosted measurements establish the net benefit.
+Documentation-only comparisons may skip; apply `benchmark-force` to force a run.
+See the [cache and measurement policy](scripts/ci/README.md#benchmark-cache-policy).
 
 If enabling Renovate, install the GitHub App for this repository and check for
 overlapping dependency-update bots first. Enable GitHub vulnerability alerts to

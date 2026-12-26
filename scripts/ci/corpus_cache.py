@@ -1,10 +1,26 @@
-"""Content-addressed Git bundles; never execute corpus code."""
+"""Content-addressed Git object packs; never execute corpus code."""
 import hashlib
+import re
 from pathlib import Path
 import json
 import shutil
 import subprocess
 import tempfile
+
+
+def definitions(path):
+    projects = json.loads(path.read_text())
+    if not isinstance(projects, list) or not 1 <= len(projects) <= 30:
+        raise ValueError("invalid corpus list")
+    for project in projects:
+        if not isinstance(project, dict):
+            raise ValueError("invalid corpus entry")
+        for field, pattern in (("name", r"[A-Za-z0-9 -]{1,60}"),
+                               ("repository", r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"),
+                               ("revision", r"[a-f0-9]{40}")):
+            if not isinstance(project.get(field), str) or not re.fullmatch(pattern, project[field]):
+                raise ValueError("invalid corpus identity")
+    return projects
 
 
 def git(root, *args):
@@ -13,7 +29,7 @@ def git(root, *args):
 
 
 def checkout(repository, revision, root, cache):
-    """Restore a verified bundle into a fresh checkout, or fetch the exact SHA."""
+    """Restore a verified object pack into a fresh checkout, or fetch the exact SHA."""
     identity = hashlib.sha256(repository.encode()).hexdigest()
     bundle = cache / identity / (revision + ".pack")
     root.mkdir()
@@ -25,9 +41,11 @@ def checkout(repository, revision, root, cache):
         if manifest != {"repository": repository, "revision": revision,
                         "sha256": hashlib.sha256(data).hexdigest()}:
             raise ValueError("corpus identity mismatch")
+        (root / ".git" / "shallow").write_text(revision + "\n")
         subprocess.run(["git", "index-pack", "--stdin", "--strict"], cwd=root,
                        input=data, check=True, capture_output=True, timeout=180)
-        (root / ".git" / "shallow").write_text(revision + "\n")
+        git(root, "cat-file", "-e", revision + "^{commit}")
+        git(root, "fsck", "--full")
         hit = True
     except (OSError, ValueError, subprocess.SubprocessError):
         shutil.rmtree(root)
@@ -52,3 +70,25 @@ def checkout(repository, revision, root, cache):
             "repository": repository, "revision": revision,
             "sha256": hashlib.sha256(data).hexdigest()}))
     return hit
+
+
+def main():
+    import argparse
+    import re
+    import time
+    parser = argparse.ArgumentParser()
+    parser.add_argument("repository")
+    parser.add_argument("revision")
+    parser.add_argument("cache", type=Path)
+    args = parser.parse_args()
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.repository) or not re.fullmatch(r"[a-f0-9]{40}", args.revision):
+        parser.error("invalid corpus identity")
+    start = time.monotonic()
+    with tempfile.TemporaryDirectory() as directory:
+        hit = checkout(args.repository, args.revision, Path(directory) / "source", args.cache)
+    print(json.dumps({"hit": hit, "seconds": time.monotonic() - start,
+                      "bytes": sum(p.stat().st_size for p in args.cache.rglob("*") if p.is_file())}))
+
+
+if __name__ == "__main__":
+    main()

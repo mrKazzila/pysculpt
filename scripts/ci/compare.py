@@ -1,6 +1,7 @@
 """Run an observation-only comparison on Linux with GNU time."""
 
 import argparse
+import html
 from collections import Counter
 import json
 import os
@@ -24,6 +25,11 @@ TIMEOUT = 90
 COUNTERS = ("discovered_files", "checked_files", "failed_files", "violation_count", "error_count")
 COMPLETED = {"ok", "processing_error"}
 MEASURES = ("cold_seconds", "warm_seconds", "cold_rss_kib", "warm_rss_kib", "warm_instructions")
+
+
+STATUS_LABELS = {"unchanged_errors": "Unchanged errors", "new_errors": "New errors",
+                 "errors_resolved": "Errors resolved", "changed_errors": "Changed errors",
+                 "malformed_output": "Invalid output", "timeout": "Timeout", "crash": "Crash"}
 
 
 def normalized_path(value, root):
@@ -245,6 +251,13 @@ def median(values):
     return statistics.median(values) if len(values) == ITERATIONS and None not in values else None
 
 
+def error_examples(base, head):
+    unique = {json.dumps(item, sort_keys=True): item for item in base + head if isinstance(item, dict)}
+    return [{key: value[:160] if isinstance(value, str) else value
+             for key, value in unique[identity].items() if key in ("path", "kind", "message", "line", "column")}
+            for identity in sorted(unique)[:3]]
+
+
 def publication(project):
     base, head = (project["runs"][role] for role in ("base", "head"))
     diag = project["diagnostics"]
@@ -275,6 +288,7 @@ def publication(project):
         statuses.add("unstable_output")
     return {"name": project["name"], "revision": project["revision"],
             "delta_percent": delta, "statuses": sorted(statuses),
+            "processing_error_examples": error_examples(base.get("processing_errors", []), head.get("processing_errors", [])),
             "failed_files": [run.get("counts", {}).get("failed_files") for run in (base, head)],
             "processing_error_counts": None if errors is None else {
                 "base": errors["base"], "head": errors["head"], "unchanged": errors["unchanged"],
@@ -304,13 +318,16 @@ def markdown(projects, summaries, metadata):
         rows.append("| " + " | ".join([
             f"{project['name']} (`{project['revision'][:12]}`)", counts,
             " / ".join(str(v) if v is not None else "Unavailable" for v in summary.get("failed_files", [None, None])), *values,
-            ", ".join(summary["statuses"]) or "OK",
+            ", ".join(STATUS_LABELS.get(s, s.replace("_", " ")) for s in summary["statuses"]) or "OK",
         ]) + " |")
     for summary in summaries:
         errors = summary.get("processing_error_counts")
         if errors and (errors["base"] or errors["head"]):
             rows += ["", f"{summary['name']} processing errors: " + ", ".join(
                 f"{key} {value}" for key, value in errors.items()) + ". See detailed JSON for identities."]
+        for example in summary.get("processing_error_examples", []):
+            text = html.escape(json.dumps(example, ensure_ascii=True)).replace("|", "&#124;").replace("`", "&#96;")
+            rows.append("- <code>" + text + "</code>")
     rows += ["", f"Median of {ITERATIONS} pairs. Timeout {TIMEOUT}s per invocation.",
              "Times are wall-clock seconds, RSS is peak KiB, and hardware instructions are optional.",
              "Cold starts with an empty pysculpt cache. Warm reuses that cache. OS page caches are shared."]
@@ -368,7 +385,7 @@ def main():
         "perf_available": bool(perf), "projects": reports, "summaries": summaries,
     }, indent=2) + "\n")
     (args.output / "publication.json").write_text(json.dumps({
-        "schema_version": 2, **metadata, "projects": summaries,
+        "schema_version": 2, "outcome": "completed", **metadata, "projects": summaries,
     }) + "\n")
     (args.output / "comparison.md").write_text(markdown(projects, summaries, metadata))
 

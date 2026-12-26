@@ -8,7 +8,8 @@ import subprocess
 def eligible(paths, forced=False):
     return bool(paths) and not forced and all(
         path in (b"README.md", b"CONTRIBUTING.md", b"CODE_OF_CONDUCT.md")
-        or (path.startswith(b"docs/") and path.endswith(b".md"))
+        or (path.startswith(b"docs/") and path.endswith(b".md")
+            and not path.startswith((b"docs/explanations/", b"docs/references/")))
         for path in paths)
 
 
@@ -16,7 +17,7 @@ def main():
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
     base, head = os.environ["BASE_SHA"], os.environ["HEAD_SHA"]
     subprocess.run(["git", "fetch", "--no-tags", "--depth=1", "origin", base], check=True)
-    paths = subprocess.check_output(["git", "diff", "--name-only", "-z", base, head]).split(b"\0")[:-1]
+    paths = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", base, head]).split(b"\0")[:-1]
     forced = any(label["name"] == "benchmark-force" for label in event["pull_request"]["labels"])
     skip = eligible(paths, forced)
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
