@@ -39,7 +39,6 @@ jobs:
       matrix:
         include:
           - {os: ubuntu-24.04, platform: Linux}
-          - {os: macos-15, platform: macOS}
           - {os: windows-2025, platform: Windows}
     runs-on: ${{ matrix.os }}
     steps:
@@ -57,25 +56,9 @@ jobs:
         run: rustup default stable
       - name: Print Rust toolchain
         run: rustc --version --verbose
-      - name: Run Rust tests
-        run: cargo test --locked --all-features
-      - name: Build release binary
-        run: cargo build --locked --release
-      - name: Run portable acceptance tests
+      - name: Run platform tests and build release binary
         shell: bash
-        run: |
-          binary=target/release/pysculpt
-          if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
-          python -B tests/acceptance/cli_contract.py "$binary" -v
-          python -B tests/acceptance/pyproject_init.py "$binary" -v
-      - name: Run POSIX acceptance tests
-        if: runner.os != 'Windows'
-        run: |
-          python -B tests/acceptance/release_edges.py -v
-          python -B tests/acceptance/declaration_order.py ./target/release/pysculpt
-          python -B tests/acceptance/configuration.py ./target/release/pysculpt
-          python -B tests/acceptance/configuration_matrix.py ./target/release/pysculpt
-          python -B tests/acceptance/discovery_and_ordering.py ./target/release/pysculpt
+        run: bash scripts/ci/test_platform.sh
 
   msrv:
     name: MSRV

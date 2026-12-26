@@ -12,9 +12,14 @@ jobs:
     # Keep GitHub and actionlint-compatible same-commit reusable workflow syntax.
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
 
+  quality_macos:
+    name: Check macOS release quality
+    # Same-commit call; separation makes PR macOS optional, never release macOS.
+    uses: ./.github/workflows/ci-macos.yml # zizmor: ignore[self-repository]
+
   target:
     name: Build artifacts
-    needs: quality
+    needs: [quality, quality_macos]
     strategy:
       fail-fast: false
       matrix:

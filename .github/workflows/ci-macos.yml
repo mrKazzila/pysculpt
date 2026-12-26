@@ -1,0 +1,40 @@
+name: CI / macOS
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      invocation:
+        description: Distinguish reusable calls from standalone PR checks
+        type: string
+        default: reusable
+permissions:
+  contents: read
+concurrency:
+  group: ci-macos-${{ inputs.invocation == '' && github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}-{1}', github.run_id, inputs.invocation) }}
+  cancel-in-progress: ${{ inputs.invocation == '' && github.event_name == 'pull_request' }}
+jobs:
+  test:
+    name: Test (macOS)
+    runs-on: macos-15
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install stable Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Select stable Rust
+        run: rustup default stable
+      - name: Print Rust toolchain
+        run: rustc --version --verbose
+      - name: Run platform tests and build release binary
+        shell: bash
+        run: bash scripts/ci/test_platform.sh

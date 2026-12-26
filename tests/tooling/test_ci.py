@@ -70,7 +70,7 @@ class QualityTests(unittest.TestCase):
         self.assertIn("if: always()", ci)
         jobs = ci.split("needs: [", 1)[1].split("]", 1)[0].split(", ")
         command = ci.split("run: ", 1)[1].strip()
-        for result in ("success", "failure", "cancelled", "skipped"):
+        for result in ("success", "failure", "cancelled", "skipped", "abandoned", ""):
             for job in jobs:
                 results = {name: {"result": result if name == job else "success"} for name in jobs}
                 with self.subTest(job=job, result=result):
@@ -79,6 +79,92 @@ class QualityTests(unittest.TestCase):
                                                "RESULTS": json.dumps(results)},
                                           capture_output=True, check=False)
                     self.assertEqual(proc.returncode == 0, result == "success")
+        for results in ({}, {name: {} for name in jobs}):
+            proc = subprocess.run(["bash", "-c", command],
+                                  env={"PATH": os.environ["PATH"], "RESULTS": json.dumps(results)},
+                                  capture_output=True, check=False)
+            self.assertNotEqual(proc.returncode, 0)
+
+    def test_mandatory_gate_excludes_optional_workflows(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        gate = ci.split("  check_all:\n", 1)[1]
+        self.assertIn("needs: [lint, test, msrv, tooling, workflow_security, dependencies]", gate)
+        self.assertNotIn("macos", ci.lower())
+        self.assertNotIn("compare", gate)
+        self.assertIn("{os: ubuntu-24.04, platform: Linux}", ci)
+        self.assertIn("{os: windows-2025, platform: Windows}", ci)
+        self.assertNotIn("continue-on-error", ci)
+
+    def test_macos_is_reusable_and_release_requires_both_gates(self):
+        macos = (ROOT / ".github/workflows/ci-macos.yml").read_text()
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        release = (ROOT / ".github/workflows/release-artifacts.yml").read_text()
+        self.assertTrue(macos.startswith("name: CI / macOS\n"))
+        for trigger in ("pull_request:\n    branches: [main]", "push:\n    branches: [main]",
+                        "workflow_dispatch:", "workflow_call:"):
+            self.assertIn(trigger, macos)
+        self.assertIn("runs-on: macos-15\n", macos)
+        self.assertIn("contents: read", macos)
+        self.assertIn("persist-credentials: false", macos)
+        for workflow in (macos, ci):
+            self.assertIn("run: bash scripts/ci/test_platform.sh", workflow)
+            self.assertNotIn("continue-on-error", workflow)
+        self.assertIn("default: reusable", macos)
+        self.assertIn("group: ci-macos-", macos)
+        cancellation = macos.split("  cancel-in-progress: ", 1)[1].splitlines()[0]
+        self.assertEqual(cancellation, "${{ inputs.invocation == '' && github.event_name == 'pull_request' }}")
+        main_call = release.split("  quality:\n", 1)[1].split("  quality_macos:", 1)[0]
+        self.assertIn("uses: ./.github/workflows/ci.yml", main_call)
+        self.assertNotIn("if:", main_call)
+        macos_call = release.split("  quality_macos:\n", 1)[1].split("  target:", 1)[0]
+        self.assertIn("uses: ./.github/workflows/ci-macos.yml", macos_call)
+        self.assertNotIn("if:", macos_call)
+        self.assertNotIn("continue-on-error", release)
+        target = release.split("  target:\n", 1)[1].split("  assembly:", 1)[0]
+        self.assertIn("needs: [quality, quality_macos]", target)
+        # Default job success() must govern the build, without an always() override.
+        target_job = target.split("    steps:", 1)[0]
+        self.assertNotIn("if:", target_job)
+        for platform in ("aarch64-apple-darwin", "x86_64-apple-darwin"):
+            self.assertIn(platform, target_job)
+
+    @unittest.skipUnless(sys.platform != "win32" and shutil.which("bash"),
+                         "requires POSIX executable stubs and Bash")
+    def test_shared_platform_coverage_and_failures(self):
+        portable = ["cli_contract.py", "pyproject_init.py"]
+        posix = ["release_edges.py", "declaration_order.py", "configuration.py",
+                 "configuration_matrix.py", "discovery_and_ordering.py"]
+        with tempfile.TemporaryDirectory() as directory:
+            scratch = Path(directory)
+            # Stub executables exercise shell branching and failure propagation offline.
+            stub = (f"#!{sys.executable}\nimport os, sys\n"
+                    "from pathlib import Path\n"
+                    "name = Path(sys.argv[0]).name\n"
+                    "line = name + ' ' + ' '.join(sys.argv[1:])\n"
+                    "with open(os.environ['COMMAND_LOG'], 'a') as log: log.write(line + '\\n')\n"
+                    "sys.exit(23 if os.environ.get('FAIL_COMMAND') == line else 0)\n")
+            for executable in ("cargo", "python"):
+                path = scratch / executable
+                path.write_text(stub)
+                path.chmod(0o755)
+            for platform in ("Linux", "Windows", "macOS"):
+                binary = "target/release/pysculpt" + (".exe" if platform == "Windows" else "")
+                commands = ["cargo test --locked --all-features", "cargo build --locked --release"]
+                commands += [f"python -B tests/acceptance/{name} {binary} -v" for name in portable]
+                if platform != "Windows":
+                    commands += ["python -B tests/acceptance/release_edges.py -v"]
+                    commands += [f"python -B tests/acceptance/{name} {binary}" for name in posix[1:]]
+                for failed in (None, *commands):
+                    with self.subTest(platform=platform, failed=failed):
+                        log = scratch / "commands"
+                        log.write_text("")
+                        env = dict(os.environ, PATH=str(scratch) + os.pathsep + os.environ["PATH"],
+                                   RUNNER_OS=platform, COMMAND_LOG=str(log), FAIL_COMMAND=failed or "")
+                        proc = subprocess.run(["bash", str(ROOT / "scripts/ci/test_platform.sh")],
+                                              env=env, capture_output=True, check=False)
+                        self.assertEqual(proc.returncode, 23 if failed else 0, proc.stderr)
+                        expected = commands[:commands.index(failed) + 1] if failed else commands
+                        self.assertEqual(log.read_text().splitlines(), expected)
 
 
 class ComparisonTests(unittest.TestCase):
