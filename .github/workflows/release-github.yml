@@ -1,4 +1,4 @@
-name: Create approved GitHub draft
+name: Release / Create GitHub draft
 on:
   workflow_call:
     inputs:
@@ -10,6 +10,7 @@ permissions: {}
 
 jobs:
   draft:
+    name: Create GitHub draft
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -18,7 +19,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RUN_ID: ${{ inputs.build_run }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
           fetch-depth: 0

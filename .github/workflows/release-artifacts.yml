@@ -1,4 +1,4 @@
-name: Prepare release artifacts
+name: Release / Build artifacts
 on:
   push:
     tags: ['v*']
@@ -8,10 +8,18 @@ permissions:
 
 jobs:
   quality:
-    uses: ./.github/workflows/ci.yml
+    name: Check release quality
+    # Keep GitHub and actionlint-compatible same-commit reusable workflow syntax.
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
+
+  quality_macos:
+    name: Check macOS release quality
+    # Same-commit call; separation makes PR macOS optional, never release macOS.
+    uses: ./.github/workflows/ci-macos.yml # zizmor: ignore[self-repository]
 
   target:
-    needs: quality
+    name: Build artifacts
+    needs: [quality, quality_macos]
     strategy:
       fail-fast: false
       matrix:
@@ -32,16 +40,20 @@ jobs:
     env:
       TARGET: ${{ matrix.target }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - name: Install Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - if: runner.os != 'Linux'
+      - name: Build native artifacts
+        if: runner.os != 'Linux'
         shell: bash
         run: bash scripts/build/build_release_target.sh "$TARGET"
-      - if: runner.os == 'Linux'
+      - name: Build manylinux artifacts
+        if: runner.os == 'Linux'
         env:
           MANYLINUX: ${{ matrix.manylinux }}
         run: bash scripts/build/build_manylinux.sh "$TARGET" "$MANYLINUX"
@@ -49,13 +61,15 @@ jobs:
         run: python -m pip install uv==0.14.0
       - name: Verify the same release wheel on Python 3.9 through 3.15
         run: python -B -m scripts.verification.verify_python --dist dist
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: payload-${{ matrix.target }}
           path: dist/
           if-no-files-found: error
 
   assembly:
+    name: Verify artifacts
     needs: target
     runs-on: ubuntu-24.04
     permissions:
@@ -63,20 +77,25 @@ jobs:
       attestations: write
       id-token: write
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Download artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: payload-*
           merge-multiple: true
           path: bundle
-      - run: python3 scripts/release/assemble_release.py bundle "$GITHUB_SHA" "$GITHUB_REF"
-      - if: startsWith(github.ref, 'refs/tags/v')
+      - name: Assemble and verify distribution
+        run: python3 scripts/release/assemble_release.py bundle "$GITHUB_SHA" "$GITHUB_REF"
+      - name: Attest artifact provenance
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
         with:
           subject-checksums: bundle/SHA256SUMS
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: distribution
           path: bundle/

@@ -4,8 +4,9 @@ set -euo pipefail
 
 target=$1
 export MACOSX_DEPLOYMENT_TARGET=11.0
-rustup toolchain install 1.98.0 --profile minimal --target "$target"
-rustup default 1.98.0
+release_rust=1.98.0  # Independent release compiler; not the MSRV.
+rustup toolchain install "$release_rust" --profile minimal --target "$target"
+export RUSTUP_TOOLCHAIN="$release_rust"
 rustc --version --verbose
 if [[ "$target" == *-linux-gnu ]]; then
     python -m pip install 'maturin[patchelf]==1.10.2'

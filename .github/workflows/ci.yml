@@ -1,55 +1,163 @@
-name: CI
+name: CI / Checks
 on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
   workflow_call:
+    inputs:
+      invocation:
+        description: Distinguish multiple calls to CI within one run
+        type: string
+        default: reusable
 permissions:
   contents: read
+concurrency:
+  group: ci-checks-${{ inputs.invocation == '' && github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}-{1}', github.run_id, inputs.invocation) }}
+  cancel-in-progress: ${{ inputs.invocation == '' && github.event_name == 'pull_request' }}
 jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - name: Check formatting
+        run: cargo +stable fmt --all -- --check
+      - name: Run Clippy
+        run: cargo +stable clippy --locked --all-targets --all-features -- -D warnings
+
   test:
+    name: Test (${{ matrix.platform }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
+        include:
+          - {os: ubuntu-24.04, platform: Linux}
+          - {os: windows-2025, platform: Windows}
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - name: Install Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
       - name: Install stable Rust
-        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
-      - run: rustup default stable
-      - run: rustc --version --verbose
-      - run: cargo test --locked --all-features
-      - run: cargo build --locked --release
-      - name: Portable release contract
+        run: rustup toolchain install stable --profile minimal
+      - name: Select stable Rust
+        run: rustup default stable
+      - name: Print Rust toolchain
+        run: rustc --version --verbose
+      - name: Run platform tests and build release binary
         shell: bash
-        run: |
-          binary=target/release/pysculpt
-          if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
-          python -B tests/acceptance/cli_contract.py "$binary" -v
-          python -B tests/acceptance/pyproject_init.py "$binary" -v
-      - name: POSIX release acceptance
-        if: runner.os != 'Windows'
-        run: |
-          python -B tests/acceptance/release_edges.py -v
-          python -B tests/acceptance/declaration_order.py ./target/release/pysculpt
-          python -B tests/acceptance/configuration.py ./target/release/pysculpt
-          python -B tests/acceptance/configuration_matrix.py ./target/release/pysculpt
-          python -B tests/acceptance/discovery_and_ordering.py ./target/release/pysculpt
-      - if: runner.os == 'Linux'
-        run: cargo fmt --all -- --check
-      - if: runner.os == 'Linux'
-        run: cargo clippy --locked --all-targets --all-features -- -D warnings
+        run: bash scripts/ci/test_platform.sh
+
   msrv:
+    name: MSRV
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - run: rustup toolchain install 1.98.0 --profile minimal
-      - run: rustc +1.98.0 --version --verbose
-      - run: cargo +1.98.0 test --locked --all-features
-      - run: cargo +1.98.0 build --locked --release
+      - name: Install Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Resolve Rust toolchain
+        id: rust
+        run: |
+          version=$(python3 -B scripts/ci/msrv.py)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Install Rust toolchain, run tests and build release binary
+        env:
+          MSRV: ${{ steps.rust.outputs.version }}
+        run: |
+          test -n "$MSRV"
+          rustup toolchain install "$MSRV" --profile minimal
+          cargo +"$MSRV" test --locked --all-features
+          cargo +"$MSRV" build --locked --release
+
+  tooling:
+    name: Tooling
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Run Python tooling tests
+        run: python3 -B -m unittest discover -s tests/tooling -p 'test_*.py'
+
+  workflow_security:
+    name: Audit workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: '1.26'
+          cache: false
+      - name: Install Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Install workflow quality tools
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          python3 -m pip install zizmor==1.33.1
+      - name: Validate workflow syntax
+        run: |
+          actionlint="$(go env GOPATH)/bin/actionlint"
+          "$actionlint"
+      - name: Audit workflow security
+        run: zizmor --offline .
+
+  dependencies:
+    name: Audit dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        run: rustup toolchain install stable --profile minimal
+      - name: Install dependency quality tools
+        run: |
+          cargo +stable install --locked cargo-deny --version 0.22.3
+          cargo +stable install --locked cargo-shear --version 1.14.1
+      - name: Audit dependency policy
+        run: cargo +stable deny --locked --all-features check
+      - name: Detect unused dependencies
+        run: cargo +stable shear --deny-warnings
+
+  check_all:
+    name: Check All
+    needs: [lint, test, msrv, tooling, workflow_security, dependencies]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions: {}
+    steps:
+      - name: Require successful mandatory jobs
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$RESULTS"

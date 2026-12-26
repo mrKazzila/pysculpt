@@ -45,18 +45,13 @@ test-cli:
     cargo test --locked --test cli
 
 [group('quality')]
-[doc('Run all-feature tests with the MSRV declared in Cargo.toml')]
+[doc('Run all-feature tests and build with the MSRV declared in Cargo.toml')]
 test-msrv:
     #!/bin/sh
     set -eu
-    msrv=$(sed -n 's/^rust-version = "\([^"]*\)".*/\1/p' Cargo.toml)
-    # Rustup needs a patch version even when Cargo declares only major.minor.
-    case "$msrv" in
-        '') echo 'Missing rust-version in Cargo.toml' >&2; exit 1 ;;
-        *.*.*) ;;
-        *) msrv="$msrv.0" ;;
-    esac
+    msrv=$(python3 -B scripts/ci/msrv.py)
     cargo +"$msrv" test --locked --all-features
+    cargo +"$msrv" build --locked --release
 
 [group('quality')]
 [doc('Verify formatting, run Clippy and tests, and build the release binary')]
@@ -76,3 +71,23 @@ test-acceptance-posix:
     python3 -B tests/acceptance/configuration.py target/release/pysculpt
     python3 -B tests/acceptance/configuration_matrix.py target/release/pysculpt
     python3 -B tests/acceptance/discovery_and_ordering.py target/release/pysculpt
+
+[group('quality')]
+[doc('Validate GitHub Actions workflows with actionlint')]
+check-workflows:
+    actionlint
+
+[group('quality')]
+[doc('Audit GitHub Actions workflow security with zizmor')]
+audit-workflows:
+    zizmor --offline .
+
+[group('quality')]
+[doc('Check locked Rust dependencies against dependency policy')]
+audit-dependencies:
+    cargo deny --locked --all-features check
+
+[group('quality')]
+[doc('Detect unused Rust dependencies')]
+check-dependencies:
+    cargo shear --deny-warnings

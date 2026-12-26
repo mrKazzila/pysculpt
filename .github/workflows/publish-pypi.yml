@@ -1,9 +1,9 @@
-name: Publish approved PyPI bundle
+name: Release / Publish to PyPI
 on:
   workflow_dispatch:
     inputs:
       build_run:
-        description: Run ID of the successful tagged Prepare release artifacts workflow
+        description: Run ID of the successful tagged Release / Build artifacts workflow
         required: true
         type: string
 permissions: {}
@@ -12,6 +12,7 @@ concurrency:
 
 jobs:
   verify:
+    name: Verify artifacts
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:
@@ -23,7 +24,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RUN_ID: ${{ inputs.build_run }}
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -33,13 +35,15 @@ jobs:
           bash scripts/verification/verify_release_build.sh
           echo "artifact=approved-python-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.identity.outputs.artifact }}
           path: bundle/python/
           if-no-files-found: error
 
   publish:
+    name: Publish to PyPI
     needs: verify
     runs-on: ubuntu-24.04
     environment: pypi
@@ -47,19 +51,23 @@ jobs:
       actions: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - name: Download artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ needs.verify.outputs.artifact }}
           path: bundle/python
-      - uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e # v1.13.0
+      - name: Publish packages
+        uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e # v1.13.0
         with:
           packages-dir: bundle/python/
 
-  github-release:
+  github_release:
+    name: Create GitHub draft
     needs: publish
     permissions:
       actions: read
       contents: write
-    uses: ./.github/workflows/release-github.yml
+    # Keep GitHub and actionlint-compatible same-commit reusable workflow syntax.
+    uses: ./.github/workflows/release-github.yml # zizmor: ignore[self-repository]
     with:
       build_run: ${{ inputs.build_run }}

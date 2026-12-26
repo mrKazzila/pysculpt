@@ -1,0 +1,16 @@
+[advisories]
+version = 2
+
+[licenses]
+version = 2
+allow = ["Apache-2.0", "MIT", "Unicode-3.0", "Unicode-DFS-2016"]
+
+[bans]
+# The lockfile contains semver-incompatible transitive branches (including
+# target-specific Windows crates). Surface duplicate versions for review.
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

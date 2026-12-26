@@ -1,0 +1,17 @@
+[
+  {
+    "name": "pandas",
+    "repository": "pandas-dev/pandas",
+    "revision": "f6b3856d5baf960c829c804278301d07d730e34d"
+  },
+  {
+    "name": "Home Assistant",
+    "repository": "home-assistant/core",
+    "revision": "256ccf52ef6997511be4cf443e777f1d71282005"
+  },
+  {
+    "name": "FastAPI",
+    "repository": "fastapi/fastapi",
+    "revision": "a2041abbd9a840b67d3e0567852ac548303bbdde"
+  }
+]

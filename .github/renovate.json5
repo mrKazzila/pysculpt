@@ -1,0 +1,61 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended", "helpers:pinGitHubActionDigests"],
+  enabledManagers: ["cargo", "github-actions", "pep621", "pip_requirements", "custom.regex"],
+  automerge: false,
+  platformAutomerge: false,
+  separateMajorMinor: true,
+  schedule: ["before 6am on monday"],
+  timezone: "Etc/UTC",
+  minimumReleaseAge: "7 days",
+  internalChecksFilter: "strict",
+  vulnerabilityAlerts: {
+    enabled: true,
+    schedule: ["at any time"],
+    minimumReleaseAge: "0 days",
+    groupName: null,
+    automerge: false,
+  },
+  packageRules: [
+    {
+      matchManagers: ["cargo"],
+      matchUpdateTypes: ["minor", "patch", "digest", "pin", "pinDigest"],
+      groupName: "Rust dependencies",
+    },
+    {
+      matchManagers: ["cargo"],
+      matchPackageNames: ["ruff_python_parser", "ruff_python_ast", "ruff_source_file", "ruff_text_size"],
+      groupName: "Ruff ecosystem",
+      groupSlug: "ruff-ecosystem",
+      minimumGroupSize: 4,
+      rangeStrategy: "replace",
+    },
+    {
+      matchManagers: ["github-actions"],
+      matchUpdateTypes: ["minor", "patch", "digest", "pin", "pinDigest"],
+      groupName: "GitHub Actions",
+    },
+    {
+      matchManagers: ["pep621", "pip_requirements", "custom.regex"],
+      matchDatasources: ["pypi"],
+      matchUpdateTypes: ["minor", "patch", "digest", "pin"],
+      groupName: "Python tooling",
+    },
+  ],
+  customManagers: [
+    {
+      customType: "regex",
+      description: "Track exact Python tool pins in build and verification commands",
+      managerFilePatterns: [
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/",
+        "/^scripts/build/build_release_target\\.sh$/",
+        "/^scripts/verification/(verify_python\\.py|README\\.md)$/",
+      ],
+      matchStrings: [
+        "(?<depName>maturin|uv|zizmor)(?:\\[patchelf\\])?==(?<currentValue>\\d+(?:\\.\\d+)+)",
+      ],
+      datasourceTemplate: "pypi",
+      versioningTemplate: "pep440",
+    },
+  ],
+}

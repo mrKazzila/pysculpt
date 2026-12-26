@@ -10,12 +10,16 @@ Just provides the repository-root interface for common build and quality command
 | --- | --- |
 | [main.just](main.just) | Imports build, quality, and hook recipes. |
 | [build.just](build.just) | Rust builds, runs, and documentation. |
-| [quality.just](quality.just) | Rust checks and tests, Python tooling tests, and local/PyPI wheel compatibility matrices. |
+| [quality.just](quality.just) | Rust and Python checks, workflow and dependency audits, and wheel compatibility matrices. |
 | [hooks.just](hooks.just) | Install, remove, and inspect the repository Git hooks. |
 
 ## Usage
 
 With Just, Rust and Cargo installed, run `just --list`, `just build-release`, or `just quality` from the repository root or a subdirectory. `just quality` checks formatting, runs Clippy and Rust tests, then builds the release binary. `just test-tooling` requires Python 3.11+ and runs the Python tooling tests separately.
+
+`just test-msrv` tests and builds using the version in `Cargo.toml`.
+See [contributing](../CONTRIBUTING.md#github-actions) for CI audit recipes and
+their tool versions.
 
 With Python 3.11+ and uv, `just test-python` verifies the native local release
 wheel in `dist/python` across Python 3.9–3.15. `just test-pypi VERSION` verifies

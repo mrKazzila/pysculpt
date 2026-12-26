@@ -1,9 +1,10 @@
 # Tooling scripts
 
-GitHub Actions uses these scripts to build, assemble, and verify release artifacts.
+GitHub Actions uses these scripts to check changes and verify release artifacts.
 
 | Directory | Responsibility |
 | --- | --- |
+| [ci/](ci/) | Resolve the MSRV and compare pull requests with their base. |
 | [build/](build/README.md) | Build native archives and Python wheels. |
 | [release/](release/README.md) | Package artifacts, assemble bundles, and render release notes. |
 | [verification/](verification/README.md) | Check release bundles and exercise packaged binaries. |
