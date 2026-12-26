@@ -15,7 +15,9 @@ reports the largest resident-set high-water mark, in KiB, across the process
 and its waited-for children. It does not sum simultaneously resident memory.
 When the runner permits hardware counters, a separate warm invocation of
 `perf stat` counts instructions with child-process inheritance. Missing
-measurements are shown as unavailable. Shared-runner load, system page caches,
+measurements are shown as `Unavailable` in Markdown summaries and PR comments,
+and remain `null` in machine-readable JSON. Missing values are never zero.
+Shared-runner load, system page caches,
 and pysculpt's bounded cache can affect comparisons and warm hit rates.
 
 The JSON artifact includes the raw observations, diagnostic differences,

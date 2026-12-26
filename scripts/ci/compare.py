@@ -251,7 +251,7 @@ def markdown(projects, summaries, metadata):
     for project, summary in zip(projects, summaries, strict=True):
         diag = summary["diagnostics"]
         counts = " / ".join(map(str, diag[:3])) if diag is not None else "Unavailable"
-        values = [f"{value:+.2f}%" if value is not None else "—"
+        values = [f"{value:+.2f}%" if value is not None else "Unavailable"
                   for value in summary["delta_percent"].values()]
         rows.append("| " + " | ".join([
             f"{project['name']} (`{project['revision'][:12]}`)", counts, *values,

@@ -137,6 +137,28 @@ class ComparisonTests(unittest.TestCase):
         report["runs"]["head"]["processing_errors"] = ["different error"]
         self.assertIsNone(compare.publication(report)["delta_percent"]["warm_seconds"])
 
+    def test_missing_measurements_render_consistently_and_remain_null(self):
+        project = {"name": "Fixture", "revision": HEAD}
+        metadata = {"base_sha": BASE, "head_sha": HEAD}
+        for available in (None, 0, 12.5):
+            metrics = dict.fromkeys(publisher.PERCENT_KEYS)
+            metrics["cold_seconds"] = available
+            summary = dict(project, diagnostics=None, checked_files_delta=None,
+                           delta_percent=metrics, statuses=[])
+            encoded = json.dumps(dict(metadata, projects=[summary]))
+            report = json.loads(encoded)
+            artifact = compare.markdown([project], [summary], metadata)
+            comment = publisher.render(report, 13, "owner/repo")
+            for rendered in (artifact, comment):
+                self.assertIn("Unavailable", rendered)
+                self.assertNotIn("—", rendered)
+                if available is not None:
+                    self.assertIn(f"{available:+.2f}%", rendered)
+                else:
+                    self.assertNotIn("+0.00%", rendered)
+            self.assertIsNone(report["projects"][0]["delta_percent"]["warm_seconds"])
+            self.assertEqual(report["projects"][0]["delta_percent"]["cold_seconds"], available)
+
     def test_incomplete_measurement_is_unavailable(self):
         self.assertIsNone(compare.median([1, 2]))
         self.assertIsNone(compare.median([1, 2, None]))

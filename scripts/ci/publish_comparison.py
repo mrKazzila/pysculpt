@@ -113,18 +113,18 @@ def render(report, run_id, repository):
             if value is not None and (type(value) not in (int, float)
                                       or not -100 <= value <= 10**9 or not math.isfinite(value)):
                 raise ValueError("invalid measurement delta")
-            metrics.append("—" if value is None else f"{value:+.2f}%")
+            metrics.append("Unavailable" if value is None else f"{value:+.2f}%")
         diagnostics = item["diagnostics"]
         if diagnostics is not None and (not isinstance(diagnostics, list) or len(diagnostics) != 4):
             raise ValueError("invalid diagnostics summary")
         checked = item["checked_files_delta"]
-        checked = "—" if checked is None else f"{count(checked, -10**9):+d}"
+        checked = "Unavailable" if checked is None else f"{count(checked, -10**9):+d}"
         statuses = item["statuses"]
         if not isinstance(statuses, list) or len(statuses) > len(STATUSES) or set(statuses) - STATUSES:
             raise ValueError("invalid project status")
         lines.append("| " + " | ".join([
             f"{name} (`{revision}`)",
-            "—" if diagnostics is None else " / ".join(str(count(value)) for value in diagnostics),
+            "Unavailable" if diagnostics is None else " / ".join(str(count(value)) for value in diagnostics),
             checked, *metrics, ", ".join(sorted(set(statuses))) or "OK",
         ]) + " |")
     lines += ["", f"[Full comparison artifacts](https://github.com/{repository}/actions/runs/{run_id})"]
