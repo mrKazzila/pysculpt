@@ -104,7 +104,8 @@ class RealGitTests(unittest.TestCase):
 class PublicationTests(unittest.TestCase):
     def test_skip_is_distinct_and_bounded(self):
         from scripts.ci.publish_comparison import render
-        report = {"schema_version": 2, "outcome": "skipped", "reason": "documentation_only", "projects": []}
+        report = {"schema_version": 2, "outcome": "skipped", "reason": "documentation_only", "projects": [],
+                  "base_sha": "a" * 40, "head_sha": "b" * 40, "pr": 1, "run_id": 1, "attempt": 1}
         self.assertIn("Intentionally skipped", render(report, 1, "owner/repo"))
         for field, value in (("reason", "unknown"), ("projects", [{}]), ("schema_version", 1)):
             with self.assertRaises(ValueError):
@@ -112,8 +113,9 @@ class PublicationTests(unittest.TestCase):
 
     def test_error_status_combinations_and_workload(self):
         from scripts.ci import compare
+        from scripts.ci.publish_comparison import render
         from collections import Counter
-        error = {"path": "a", "kind": "parse", "message": "old", "line": 1}
+        error = {"path": "a", "kind": "parse", "message": "old", "line": 1, "column": None}
         other = dict(error, path="b")
         cases = [([], [], []), ([error], [error], ["unchanged_errors"]),
                  ([], [error], ["new_errors"]), ([error], [], ["errors_resolved"]),
@@ -131,6 +133,10 @@ class PublicationTests(unittest.TestCase):
                     "warm": [{"status": "processing_error" if errors else "ok"}]}
             summary = compare.publication(project)
             self.assertEqual(summary["statuses"], expected)
+            report = {"schema_version": 2, "outcome": "completed",
+                      "base_sha": "a" * 40, "head_sha": "b" * 40,
+                      "pr": 1, "run_id": 1, "attempt": 1, "projects": [summary]}
+            self.assertIn("Fixture", render(report, 1, "owner/repo"))
             if old != new:
                 self.assertIsNone(summary["delta_percent"]["warm_seconds"])
             project["file_count_delta"]["discovered_files"] = 1
