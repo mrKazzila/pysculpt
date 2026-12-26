@@ -18,6 +18,7 @@ jobs:
         run: |
           python3 -c 'import json; from pathlib import Path; from scripts.ci.corpus_cache import definitions; print("projects=" + json.dumps(definitions(Path("scripts/ci/corpus.json"))))' >> "$GITHUB_OUTPUT"
   corpus:
+    name: ${{ matrix.project.name }}
     needs: manifest
     strategy:
       fail-fast: false
@@ -30,6 +31,8 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Start preparation timer
+        run: python3 -B scripts/ci/cache_report.py start --start "$RUNNER_TEMP/cache-start.json"
       - name: Compute corpus key
         id: key
         env:
@@ -37,17 +40,22 @@ jobs:
           REVISION: ${{ matrix.project.revision }}
         run: |
           python3 -c 'import hashlib, os; print("key=benchmark-corpus-v1-" + hashlib.sha256(os.environ["REPOSITORY"].encode()).hexdigest() + "-" + os.environ["REVISION"])' >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      - id: restore
+        uses: actions/cache/restore@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1 (Node.js 24)
         continue-on-error: true
         with:
           path: ${{ runner.temp }}/corpus-cache
           key: ${{ steps.key.outputs.key }}
       - name: Validate or fetch snapshot
+        id: prepare
+        shell: bash
         env:
           REPOSITORY: ${{ matrix.project.repository }}
           REVISION: ${{ matrix.project.revision }}
-        run: python3 -B scripts/ci/corpus_cache.py "$REPOSITORY" "$REVISION" "$RUNNER_TEMP/corpus-cache" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        run: |
+          python3 -B scripts/ci/corpus_cache.py "$REPOSITORY" "$REVISION" "$RUNNER_TEMP/corpus-cache" | tee "$RUNNER_TEMP/corpus-observations.json"
+      - id: save
+        uses: actions/cache/save@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1 (Node.js 24)
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         with:
           path: ${{ runner.temp }}/corpus-cache
@@ -58,3 +66,22 @@ jobs:
           path: ${{ runner.temp }}/corpus-cache
           retention-days: 1
           compression-level: 0
+      - name: Report cache preparation
+        if: always()
+        env:
+          REPORT_NAME: ${{ matrix.project.name }}
+          REPORT_REPOSITORY: ${{ matrix.project.repository }}
+          REPORT_REVISION: ${{ matrix.project.revision }}
+          CACHE_STEPS: ${{ toJSON(steps) }}
+        run: |
+          python3 -B scripts/ci/cache_report.py corpus \
+            --start "$RUNNER_TEMP/cache-start.json" \
+            --observations "$RUNNER_TEMP/corpus-observations.json" \
+            --output "$RUNNER_TEMP/cache-report"
+      - name: Upload preparation report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cache-report-corpus-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/cache-report
+          retention-days: 1

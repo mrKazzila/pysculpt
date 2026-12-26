@@ -155,6 +155,51 @@ use restore-only actions. The release pipeline does not use these caches.
 Preparation is manual because hosted cost/benefit has not been measured. No
 previous benchmark results are cached, and cache availability is optional.
 
+### Preparation reports
+
+Corpus matrix jobs use only the project name. Each job writes a Markdown table
+to the run's Job Summaries, using the comparison report's table style and
+`Unavailable` convention. Tables show repository identity, a short pinned
+revision, lookup status, validation, local preparation, cache save outcome,
+snapshot size and preparation time. Expand **Cache identity details** for full
+revisions and matched cache keys. The preparation job also reports BASE binary
+and Cargo dependency cache results.
+
+`HIT` is an exact cache lookup; `HIT (fallback)` is a restored Cargo fallback
+key. `MISS` means the lookup completed without a matching entry; a failed or
+unexecuted lookup is `Unavailable`. Corpus validation reports `INVALID → VALID`
+when rejected objects were replaced by a verified fetch. BASE validation refers
+to the restored binary; a rebuilt and sealed binary is reported separately as
+`CREATED`. Cargo downloads have no separate validation step.
+
+`CREATED` describes local preparation, not a confirmed shared-cache upload.
+The save action has no creation receipt and can finish successfully after an
+existing-key conflict or warning, so successful steps say `Completed
+(unconfirmed)`. Failed, skipped and cancelled saves remain distinct. Save
+conditions and immutable-cache behavior are unchanged.
+
+Reports are retained for one day in `cache-report-corpus-N` and
+`cache-report-base-cargo` artifacts as Markdown and schema-versioned JSON.
+Unavailable measurements are `null`. The corpus command still emits its
+machine-readable `hit`, `seconds` and `bytes` fields to the logs, with an added
+`validation` field describing restored data. Corpus time measures local
+validation/fetch/packing; total preparation duration includes cache and artifact
+steps up to reporting (and toolchain setup for BASE/Cargo). BASE and Cargo
+per-cache durations and Cargo size are not measured; reporting does not scan
+the Cargo source tree or make extra cache-service requests.
+
+GitHub displays these job summaries together on the workflow run page. A
+separate aggregate table could use a collector runner to download the report
+artifacts, handling partial matrix failures and reusable workflow boundaries.
+Reusing the BASE preparation runner instead would avoid an extra allocation,
+but require it to wait for the corpus workflow, serializing the currently
+parallel preparation jobs. The native summary view provides the reports without
+either cost. No aggregation job or new job dependency is added.
+
+The benchmark restore/save actions use actions/cache v5.0.1, pinned to
+`9255dc7a253b0ccc959486e2bca901246202afeb`. Both action manifests at that
+commit declare `node24`; see the [upstream release](https://github.com/actions/cache/releases/tag/v5.0.1).
+
 GitHub cache access is branch scoped: fork PRs can restore base/default-branch
 caches, while main cannot restore PR merge-ref caches. Entries are immutable;
 unused entries can expire after seven days and storage pressure can evict older
@@ -189,7 +234,8 @@ Hosted acceptance must use identical pinned corpora and record run URLs, runner
 image/compiler identity, uncached total, optimized cold/warm totals, BASE restore
 and compilation avoided, HEAD compilation, each corpus restore/fetch, cache
 sizes, Cargo restore time and trusted preparation overhead. Step durations supply
-build/cache service timings; corpus preparation prints hit, seconds and bytes.
+build/cache service timings; corpus preparation retains hit, seconds and bytes
+in JSON alongside the Markdown preparation reports.
 Include matrix queue and artifact transfer costs in total elapsed time. Compare
 net savings across multiple PR runs per preparation, and remove caching paths
 that cost more than they save. BASE and HEAD must still be freshly measured in

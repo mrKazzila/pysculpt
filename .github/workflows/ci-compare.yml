@@ -57,7 +57,7 @@ jobs:
       - name: Install Rust toolchain
         run: rustup toolchain install stable --profile minimal
       - name: Restore Cargo downloads
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1 (Node.js 24)
         continue-on-error: true
         with:
           path: |
@@ -79,7 +79,7 @@ jobs:
         run: echo "key=$(python3 -B scripts/ci/build_cache.py key "$RUNNER_TEMP/base-source" "$BASE_SHA" "$RUNNER_TEMP/base-target/release")" >> "$GITHUB_OUTPUT"
       - name: Restore trusted BASE binary
         id: base-restore
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@9255dc7a253b0ccc959486e2bca901246202afeb # v5.0.1 (Node.js 24)
         continue-on-error: true
         with:
           path: |

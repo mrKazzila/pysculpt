@@ -10,6 +10,7 @@ These offline Python regression tests cover release preparation and distribution
 | --- | --- |
 | [test_publisher_compat.py](test_publisher_compat.py) | Real v1/v2 producer wire fixtures, explicit skips, error statuses, malformed records and artifact/identity checks. |
 | [test_benchmark_cache.py](test_benchmark_cache.py) | Corpus pack round trips, corruption and revision fallback, exact binary identity, conservative skip decisions, processing-error multisets and cache trust contracts. |
+| [test_cache_report.py](test_cache_report.py) | Cache Markdown/JSON reports, full revisions, lookup and save distinctions, invalid recovery, unavailable measurements, escaping, failed preparation and Node.js 24 action pins. |
 | [test_ci.py](test_ci.py) | Strict mandatory gate, independent macOS workflow, release dependencies, shared platform coverage, comparison and publisher. |
 | [test_release.py](test_release.py) | Version parsing, changelog sections, metadata, and release notes. |
 | [test_verify_distribution.py](test_verify_distribution.py) | Platform selection, bundle validation, and error paths. |

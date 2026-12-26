@@ -84,10 +84,23 @@ def main():
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", args.repository) or not re.fullmatch(r"[a-f0-9]{40}", args.revision):
         parser.error("invalid corpus identity")
     start = time.monotonic()
+    bundle = args.cache / hashlib.sha256(args.repository.encode()).hexdigest() / (args.revision + ".pack")
+    try:
+        restored = bundle.exists() or bundle.with_suffix(".json").exists()
+    except OSError:
+        # Reporting must not prevent checkout's existing recovery path.
+        restored = None
     with tempfile.TemporaryDirectory() as directory:
         hit = checkout(args.repository, args.revision, Path(directory) / "source", args.cache)
+    if hit:
+        validation = "VALID"
+    elif restored is None:
+        validation = "Unavailable"
+    else:
+        validation = "INVALID" if restored else "Not restored"
     print(json.dumps({"hit": hit, "seconds": time.monotonic() - start,
-                      "bytes": sum(p.stat().st_size for p in args.cache.rglob("*") if p.is_file())}))
+                      "bytes": sum(p.stat().st_size for p in args.cache.rglob("*") if p.is_file()),
+                      "validation": validation}))
 
 
 if __name__ == "__main__":
