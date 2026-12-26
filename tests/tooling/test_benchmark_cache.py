@@ -53,3 +53,16 @@ class ScopeTests(unittest.TestCase):
             self.assertFalse(eligible([b"README.md", path]))
         self.assertFalse(eligible([b"README.md"], True))
         self.assertFalse(eligible([]))
+
+
+class ErrorTests(unittest.TestCase):
+    def test_multiset_errors(self):
+        from scripts.ci.compare import error_comparison
+        error = {"path": "a.py", "message": "old", "line": 1}
+        changed = dict(error, message="new")
+        result = error_comparison([error, error], [error, changed])
+        self.assertEqual(result["unchanged"], 1)
+        self.assertEqual(result["changed"][0]["count"], 1)
+        self.assertEqual(error_comparison([], []) ["base"], 0)
+        self.assertEqual(len(error_comparison([], [error])["added"]), 1)
+        self.assertEqual(len(error_comparison([error], [])["removed"]), 1)

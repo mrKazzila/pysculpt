@@ -218,7 +218,7 @@ class ComparisonTests(unittest.TestCase):
                                      {"base": Path("base"), "head": Path("head")},
                                      root / "config", root, {}, None)
         summary = compare.publication(report)
-        self.assertEqual(summary["statuses"], ["processing_error"])
+        self.assertEqual(summary["statuses"], ["unchanged_errors"])
         self.assertEqual(summary["delta_percent"]["warm_seconds"], 0)
         report["runs"]["head"]["processing_errors"] = ["different error"]
         self.assertIsNone(compare.publication(report)["delta_percent"]["warm_seconds"])
