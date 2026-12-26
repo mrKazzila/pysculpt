@@ -1,4 +1,4 @@
-name: Create approved GitHub draft
+name: Release / Create GitHub draft
 on:
   workflow_call:
     inputs:
@@ -10,6 +10,7 @@ permissions: {}
 
 jobs:
   draft:
+    name: Create GitHub draft
     runs-on: ubuntu-24.04
     permissions:
       actions: read

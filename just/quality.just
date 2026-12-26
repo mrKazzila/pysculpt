@@ -45,18 +45,13 @@ test-cli:
     cargo test --locked --test cli
 
 [group('quality')]
-[doc('Run all-feature tests with the MSRV declared in Cargo.toml')]
+[doc('Run all-feature tests and build with the MSRV declared in Cargo.toml')]
 test-msrv:
     #!/bin/sh
     set -eu
-    msrv=$(sed -n 's/^rust-version = "\([^"]*\)".*/\1/p' Cargo.toml)
-    # Rustup needs a patch version even when Cargo declares only major.minor.
-    case "$msrv" in
-        '') echo 'Missing rust-version in Cargo.toml' >&2; exit 1 ;;
-        *.*.*) ;;
-        *) msrv="$msrv.0" ;;
-    esac
+    msrv=$(python3 -B scripts/ci/msrv.py)
     cargo +"$msrv" test --locked --all-features
+    cargo +"$msrv" build --locked --release
 
 [group('quality')]
 [doc('Verify formatting, run Clippy and tests, and build the release binary')]

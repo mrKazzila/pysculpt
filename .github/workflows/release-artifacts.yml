@@ -1,4 +1,4 @@
-name: Prepare release artifacts
+name: Release / Build artifacts
 on:
   push:
     tags: ['v*']
@@ -8,9 +8,11 @@ permissions:
 
 jobs:
   quality:
+    name: Check release quality
     uses: ./.github/workflows/ci.yml
 
   target:
+    name: Build artifacts
     needs: quality
     strategy:
       fail-fast: false
@@ -56,6 +58,7 @@ jobs:
           if-no-files-found: error
 
   assembly:
+    name: Verify artifacts
     needs: target
     runs-on: ubuntu-24.04
     permissions:

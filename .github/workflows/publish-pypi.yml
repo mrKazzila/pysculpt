@@ -1,9 +1,9 @@
-name: Publish approved PyPI bundle
+name: Release / Publish to PyPI
 on:
   workflow_dispatch:
     inputs:
       build_run:
-        description: Run ID of the successful tagged Prepare release artifacts workflow
+        description: Run ID of the successful tagged Release / Build artifacts workflow
         required: true
         type: string
 permissions: {}
@@ -12,6 +12,7 @@ concurrency:
 
 jobs:
   verify:
+    name: Verify artifacts
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     permissions:
@@ -40,6 +41,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    name: Publish to PyPI
     needs: verify
     runs-on: ubuntu-24.04
     environment: pypi
@@ -55,7 +57,8 @@ jobs:
         with:
           packages-dir: bundle/python/
 
-  github-release:
+  github_release:
+    name: Create GitHub draft
     needs: publish
     permissions:
       actions: read
