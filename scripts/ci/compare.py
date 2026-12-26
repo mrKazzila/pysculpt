@@ -5,6 +5,7 @@ from collections import Counter
 import json
 import os
 from pathlib import Path
+import platform
 import re
 import shutil
 import signal
@@ -266,6 +267,7 @@ def main():
     parser.add_argument("--pr", type=int, required=True)
     parser.add_argument("--run-id", type=int, required=True)
     parser.add_argument("--attempt", type=int, required=True)
+    parser.add_argument("--rust-version", help="Rust toolchain used to build both binaries")
     parser.add_argument("--corpus", type=Path, default=Path(__file__).with_name("corpus.json"))
     args = parser.parse_args()
     projects = json.loads(args.corpus.read_text())
@@ -289,6 +291,7 @@ def main():
                     or not re.fullmatch(r"[\w.-]+/[\w.-]+", repository)
                     or not re.fullmatch(r"[a-f0-9]{40}", revision)):
                 parser.error("invalid corpus definition")
+            print(f"Measuring {name} at {revision}", flush=True)
             root = scratch / "corpus"
             root.mkdir()
             for command in (
@@ -304,7 +307,11 @@ def main():
     (args.output / "comparison.json").write_text(json.dumps({
         "schema_version": 1, **metadata, "iterations": ITERATIONS, "timeout_seconds": TIMEOUT,
         "units": {"wall_time": "seconds", "rss": "KiB", "instructions": "count"},
-        "perf_available": bool(perf), "projects": reports,
+        "runner": {"system": platform.system(), "kernel": platform.release(),
+                   "architecture": platform.machine(), "rust_version": args.rust_version},
+        "configuration": {"build_profile": "release", "rules": "built-in defaults",
+                          "cold_cache": "empty", "warm_cache": "reused from cold sample"},
+        "perf_available": bool(perf), "projects": reports, "summaries": summaries,
     }, indent=2) + "\n")
     (args.output / "publication.json").write_text(json.dumps({
         "schema_version": 1, **metadata, "projects": summaries,

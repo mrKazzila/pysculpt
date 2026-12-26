@@ -1,5 +1,6 @@
 """Publish bounded comparison data from a completed pull-request workflow."""
 
+import hashlib
 import io
 import json
 import math
@@ -151,7 +152,10 @@ def publish(event, repository):
             or not 0 < artifact["size_in_bytes"] <= ZIP_LIMIT):
         raise ValueError("unexpected comparison artifact metadata")
     artifact_id = positive_id(artifact["id"])
-    report = read_artifact(gh(f"{root}/actions/artifacts/{artifact_id}/zip"))
+    content = gh(f"{root}/actions/artifacts/{artifact_id}/zip")
+    if len(content) > ZIP_LIMIT or artifact["digest"] != f"sha256:{hashlib.sha256(content).hexdigest()}":
+        raise ValueError("comparison artifact failed digest verification")
+    report = read_artifact(content)
     pr = positive_id(report["pr"])
     pull_endpoint = f"{root}/pulls/{pr}"
     validate_pull(report, run, api(pull_endpoint), repo_id)

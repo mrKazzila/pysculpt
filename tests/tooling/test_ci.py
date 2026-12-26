@@ -1,5 +1,6 @@
 """Regression tests for the CI gate, comparison, and publisher."""
 
+import hashlib
 import io
 import json
 import os
@@ -8,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -41,6 +43,13 @@ def finding(path, rule="PSC001"):
 
 
 class QualityTests(unittest.TestCase):
+    def test_ruff_dependencies_share_an_exact_pin(self):
+        manifest = tomllib.loads((ROOT / "Cargo.toml").read_text())
+        crates = ("ruff_python_parser", "ruff_python_ast", "ruff_source_file", "ruff_text_size")
+        versions = {manifest["dependencies"][name] for name in crates}
+        self.assertEqual(len(versions), 1)
+        self.assertRegex(versions.pop(), r"^=\d+\.\d+\.\d+$")
+
     def test_msrv_manifest_formats(self):
         for version, expected in (("1.98", "1.98.0"), ("1.98.2", "1.98.2"),
                                   ("1", None), ("1.98.beta", None), ("1.98.0.1", None),
@@ -205,7 +214,8 @@ class PublisherTests(unittest.TestCase):
             archive.writestr("publication.json", json.dumps(report))
         content = stream.getvalue()
         artifact = {"name": "comparison-publication-13-2", "id": 24, "expired": False,
-                    "size_in_bytes": len(content)}
+                    "size_in_bytes": len(content),
+                    "digest": f"sha256:{hashlib.sha256(content).hexdigest()}"}
         run = dict(self.run, run_number=13)
         root = "repos/owner/repo"
         comments = []
@@ -234,7 +244,7 @@ class PublisherTests(unittest.TestCase):
         with patch.object(publisher, "gh", request):
             publisher.publish(event, "owner/repo")
             publisher.publish(event, "owner/repo")
-            artifact["expired"] = True
+            artifact["digest"] = "sha256:" + "0" * 64
             with self.assertRaises(ValueError):
                 publisher.publish(event, "owner/repo")
         self.assertEqual(writes, [

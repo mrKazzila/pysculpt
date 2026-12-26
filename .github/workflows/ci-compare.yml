@@ -42,7 +42,7 @@ jobs:
             --base "$RUNNER_TEMP/base-target/release/pysculpt" --base-sha "$BASE_SHA" \
             --head "$RUNNER_TEMP/head-target/release/pysculpt" --head-sha "$HEAD_SHA" \
             --pr "$PR_NUMBER" --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" \
-            --output "$RUNNER_TEMP/comparison"
+            --rust-version "$(rustc +stable --version)" --output "$RUNNER_TEMP/comparison"
           tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/comparison/comparison.md" > /dev/null
       - name: Upload comparison report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
