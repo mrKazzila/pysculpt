@@ -8,6 +8,12 @@ The parser adapter uses Astral's published `ruff_python_parser`, `ruff_python_as
 
 The adapter parses a complete module with the pin's latest stable target (Python 3.15). Grammar and target-version errors stop classification. This is a syntactic check, without Python bytecode compilation, import execution or type checking. Integration tests exercise PEP 695 aliases and generic functions, async declarations and structural pattern matching.
 
+Before classification, a Ruff statement-only AST walk rejects explicit lazy
+absolute imports from exactly `__future__`, including in nested bodies. The
+pinned raw parser accepts this combination, while CPython 3.15 rejects it during
+AST construction. The syntax error covers the full import statement in original
+UTF-8 bytes. Other compiler-only semantic restrictions remain outside this check.
+
 Serde and TOML handle binary configuration. TOML uses parsing and deserialization features. The Cargo lockfile keeps the existing Ruff and traversal dependencies pinned.
 
 After the 8 MiB source-size check and decoding, a streaming Ruff lexer enforces three inclusive limits before parsing. Combined indentation and open delimiter depth may reach 32. Expression cost may reach 256 across physical continuations. For ordinary comma-separated elements inside delimiters, the lexer carries the outer prefix and the most expensive sibling. This permits wide, shallow literals, calls and signatures. Each delimiter frame tracks pending lambda headers so their parameter separators contribute to expression cost. A comprehension keeps its clause cost within its containing frame, while interpolated strings have their own frames. Nested frames carry the surrounding expression's prefix. Uncertain delimiter sequences and unfinished groups retain the conservative logical-line check.

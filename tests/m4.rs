@@ -34,7 +34,7 @@ fn json_preserves_diagnostic_ranges_and_unnamed_elements() {
     assert_eq!(report["summary"]["checked_files"], 1);
     let hits = report["violations"].as_array().unwrap();
     assert_eq!(hits.len(), 2);
-    assert!(hits[0]["element"]["name"].is_null());
+    assert_eq!(hits[0]["element"].get("name"), Some(&Value::Null));
     assert_eq!(hits[0]["element"]["column"], 10);
     assert_eq!(hits[1]["scope"], "Café");
     assert_eq!(hits[1]["element"]["line"], 4);
@@ -138,6 +138,14 @@ fn explanation_examples_are_checked_by_the_engine() {
             }
         }
         assert!(text.contains("Automatic fixes are not supported"));
+        for (label, path) in [
+            ("Complete recognition policy:", "docs/RULES.md"),
+            ("Normative category order:", "docs/references/STYLEGUIDE.md"),
+        ] {
+            let destination = text.lines().skip_while(|line| *line != label).nth(1);
+            let expected = format!("https://github.com/mrKazzila/pysculpt/blob/main/{path}");
+            assert_eq!(destination, Some(expected.as_str()), "{rule}: {label}");
+        }
     }
     run(root.path(), &["explain", "PSC003"], 2);
     let rules = run(root.path(), &["rules"], 0);
