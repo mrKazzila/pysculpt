@@ -1,14 +1,16 @@
 use ClassCategory::*;
-use pysculpt::{CanonicalOrder, ClassCategory, ModuleCategory, Violation, analyze, validate};
+use pysculpt::{CanonicalOrder, ClassCategory, ModuleCategory, Span, Violation, analyze, validate};
 
 type Member<'a> = (usize, &'a str, ClassCategory);
+
+type ExpectedConflict<'a> = (&'a str, usize, usize, Span, Span);
 
 fn assert_fixture(
     file: &str,
     source: &str,
     module_declarations: &[(&str, Option<ModuleCategory>)],
     class_bodies: &[(&str, &[Member<'_>])],
-    conflicts: &[(&str, usize, usize)],
+    conflicts: &[ExpectedConflict<'_>],
 ) {
     let module =
         analyze(file, source.as_bytes()).unwrap_or_else(|error| panic!("{file}: {error:?}"));
@@ -65,6 +67,8 @@ fn assert_fixture(
                 hit.scope.qualified_name.as_str(),
                 line_at(hit.offending.diagnostic.start),
                 line_at(hit.preceding.diagnostic.start),
+                hit.offending.diagnostic.clone(),
+                hit.preceding.diagnostic.clone(),
             )
         })
         .collect();
@@ -143,7 +147,7 @@ fn declared_attr_does_not_override_method_visibility() {
                 (12, "enabled", ClassVariables),
             ],
         )],
-        &[("OwnerMixin", 12, 9)],
+        &[("OwnerMixin", 12, 9, 297..304, 222..231)],
     );
 }
 
@@ -212,7 +216,7 @@ fn hybrid_inplace_accessors_follow_visibility_and_classmethod_precedence() {
                 ],
             ),
         ],
-        &[("Product", 29, 26)],
+        &[("Product", 29, 26, 651..666, 578..599)],
     );
 }
 
@@ -236,7 +240,7 @@ fn equal_rank_orm_hooks_preserve_the_first_witness() {
                 ],
             ),
         ],
-        &[("User", 30, 22)],
+        &[("User", 30, 22, 531..542, 358..376)],
     );
 }
 
@@ -254,6 +258,6 @@ fn registry_mapped_class_is_unknown_but_its_body_is_validated() {
                 (14, "id", ClassVariables),
             ],
         )],
-        &[("Event", 14, 11)],
+        &[("Event", 14, 11, 196..198, 163..170)],
     );
 }

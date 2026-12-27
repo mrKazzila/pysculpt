@@ -138,10 +138,13 @@ fn explanation_examples_are_checked_by_the_engine() {
             }
         }
         assert!(text.contains("Automatic fixes are not supported"));
-        for path in ["docs/RULES.md", "docs/references/STYLEGUIDE.md"] {
-            assert!(text.contains(&format!(
-                "https://github.com/mrKazzila/pysculpt/blob/main/{path}"
-            )));
+        for (label, path) in [
+            ("Complete recognition policy:", "docs/RULES.md"),
+            ("Normative category order:", "docs/references/STYLEGUIDE.md"),
+        ] {
+            let destination = text.lines().skip_while(|line| *line != label).nth(1);
+            let expected = format!("https://github.com/mrKazzila/pysculpt/blob/main/{path}");
+            assert_eq!(destination, Some(expected.as_str()), "{rule}: {label}");
         }
     }
     run(root.path(), &["explain", "PSC003"], 2);

@@ -8,6 +8,7 @@ use std::{
 };
 
 const OLD: SystemTime = SystemTime::UNIX_EPOCH;
+const STALE_STAGING: &[u8] = b"stale cache staging file";
 const SOURCE: &str =
     "\u{feff}class Étage:\r\n    def _β(self): pass\r\n    def α(self): pass\r\nimport os.path\r\n";
 
@@ -78,6 +79,19 @@ fn same(a: &Output, b: &Output) {
     assert_eq!(a.stderr, b.stderr);
 }
 
+fn assert_warm_hit(project: &Project, args: &[&str], cold: &Output, pending: &Path) {
+    // Both cache backends remove a stale staging file when publishing a result.
+    // A hit returns before parsing and publication, so it leaves the marker alone.
+    fs::write(pending, STALE_STAGING).unwrap();
+    same(cold, &project.run(args));
+    assert_eq!(
+        fs::read(pending).ok().as_deref(),
+        Some(STALE_STAGING),
+        "warm {args:?} must reuse the result without publishing it again"
+    );
+    fs::remove_file(pending).unwrap();
+}
+
 #[test]
 fn warm_hits_reuse_unicode_results_across_reporters_and_keep_processing_errors() {
     let p = Project::new();
@@ -139,7 +153,18 @@ fn effective_rules_and_order_change_results() {
     let baseline = p.run(&["check", "-q"]);
     assert!(String::from_utf8_lossy(&baseline.stdout).contains("PSC001"));
     assert!(String::from_utf8_lossy(&baseline.stdout).contains("PSC002"));
-    let selected = p.run(&["check", "-q", "--select", "PSC001"]);
+    assert_eq!(baseline.status.code(), Some(1));
+    let pending = p.cache.join(".pysculpt-check-cache/pending");
+
+    let selected_args = ["check", "-q", "--select", "PSC001"];
+    // With no entry for this configuration, the same writer probe must detect
+    // publication. This calibrates the subsequent warm probe in this cache.
+    fs::write(&pending, STALE_STAGING).unwrap();
+    let selected = p.run(&selected_args);
+    assert!(
+        !pending.exists(),
+        "cold --select PSC001 must publish a result"
+    );
     assert!(!String::from_utf8_lossy(&selected.stdout).contains("PSC002"));
     same(
         &selected,
@@ -155,6 +180,8 @@ fn effective_rules_and_order_change_results() {
         "file.py\n  [Étage] PSC001\n  3:5 α (public methods) before _β (protected methods, 2)\n",
         "--select PSC001"
     );
+    assert_warm_hit(&p, &selected_args, &selected, &pending);
+    assert_warm_hit(&p, &["check", "-q"], &baseline, &pending);
 
     let defaults = Command::new(env!("CARGO_BIN_EXE_pysculpt"))
         .args(["init", "--stdout"])
@@ -168,7 +195,13 @@ fn effective_rules_and_order_change_results() {
         "pysculpt.toml",
         format!("{module}[class]\norder = [\n{groups}\n]\n{end}"),
     );
-    let custom = p.run(&["check", "-q"]);
+    let custom_args = ["check", "-q"];
+    fs::write(&pending, STALE_STAGING).unwrap();
+    let custom = p.run(&custom_args);
+    assert!(
+        !pending.exists(),
+        "cold custom class order must publish a result"
+    );
     assert!(!String::from_utf8_lossy(&custom.stdout).contains("PSC001"));
     same(&custom, &p.run(&["check", "-q", "--no-cache"]));
     assert_eq!(
@@ -181,6 +214,7 @@ fn effective_rules_and_order_change_results() {
         "file.py\n  [<module>] PSC002\n  4:1 os.path (imports) before Étage (classes, 1)\n",
         "custom class order"
     );
+    assert_warm_hit(&p, &custom_args, &custom, &pending);
 }
 
 #[test]

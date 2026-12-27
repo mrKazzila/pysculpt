@@ -170,4 +170,19 @@ fn lazy_future_error_uses_original_utf8_bytes_and_first_statement_range() {
             })
         );
     }
+
+    let source = concat!(
+        "if condition:\n",
+        "    lazy from __future__ import annotations\n",
+        "\n",
+        "lazy from __future__ import annotations\n",
+    );
+    assert_eq!(
+        analyze("invalid.py", source.as_bytes()),
+        Err(ProcessingError::Syntax {
+            message: "lazy from __future__ import is not allowed".into(),
+            range: 18..57,
+        }),
+        "the first nested statement must take precedence over the later module statement"
+    );
 }

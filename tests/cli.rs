@@ -1,4 +1,8 @@
-use std::{fs, path::Path, process::Command};
+use std::{
+    fs,
+    path::{MAIN_SEPARATOR_STR, Path},
+    process::{Command, Output},
+};
 use tempfile::{TempDir, tempdir};
 
 struct Project(TempDir);
@@ -18,13 +22,17 @@ impl Project {
         fs::write(path, data).unwrap();
     }
 
-    fn run(&self, args: &[&str], code: i32) -> (String, String) {
-        let output = Command::new(env!("CARGO_BIN_EXE_pysculpt"))
+    fn output(&self, args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_pysculpt"))
             .current_dir(self.root())
             .args(args)
             .env("NO_COLOR", "1")
             .output()
-            .unwrap();
+            .unwrap()
+    }
+
+    fn run(&self, args: &[&str], code: i32) -> (String, String) {
+        let output = self.output(args);
         let out = String::from_utf8(output.stdout).unwrap();
         let err = String::from_utf8(output.stderr).unwrap();
         assert_eq!(output.status.code(), Some(code), "{args:?}\n{out}\n{err}");
@@ -187,6 +195,22 @@ fn lazy_future_import_reports_processing_error_before_structural_analysis() {
 
 #[test]
 fn package_discovery_includes_init_and_matches_explicit_file_checks() {
+    use serde_json::{Value, json};
+
+    fn check_args(path: &str) -> [&str; 9] {
+        [
+            "check",
+            path,
+            "--config",
+            "audit.toml",
+            "--select",
+            "PSC001,PSC002",
+            "--no-cache",
+            "--output-format",
+            "json",
+        ]
+    }
+
     let project = Project::new();
     project.put("audit.toml", "");
     let files = [
@@ -207,25 +231,12 @@ fn package_discovery_includes_init_and_matches_explicit_file_checks() {
         project.put(path, source);
     }
     for (path, count) in std::iter::once(("mod04_pkg", 3)).chain(files.map(|(path, _)| (path, 1))) {
-        let (out, err) = project.run(
-            &[
-                "check",
-                path,
-                "--config",
-                "audit.toml",
-                "--select",
-                "PSC001,PSC002",
-                "--no-cache",
-                "--output-format",
-                "json",
-            ],
-            0,
-        );
+        let (out, err) = project.run(&check_args(path), 0);
         assert!(err.is_empty());
-        let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let report: Value = serde_json::from_str(&out).unwrap();
         assert_eq!(
-            json,
-            serde_json::json!({
+            report,
+            json!({
                 "schema_version": 1,
                 "summary": {
                     "discovered_files": count,
@@ -238,6 +249,63 @@ fn package_discovery_includes_init_and_matches_explicit_file_checks() {
                 "errors": []
             })
         );
+    }
+
+    for (path, source) in files {
+        project.put(&format!("src/{path}"), source);
+    }
+    let init = "src/mod04_pkg/__init__.py";
+    project.put(init, "def run(): pass\nVALUE = 1\n");
+    let expected_path = init.replace('/', MAIN_SEPARATOR_STR);
+    let mut recursive_violations = None;
+    for (path, count, violations, code) in [
+        ("src", 3, 1, 1),
+        (init, 1, 1, 1),
+        ("src/mod04_pkg/models.py", 1, 0, 0),
+        ("src/mod04_pkg/repository.py", 1, 0, 0),
+    ] {
+        let output = project.output(&check_args(path));
+        assert!(output.stderr.is_empty(), "{path}: {output:?}");
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(report["schema_version"], 1, "{path}");
+        assert_eq!(report["summary"]["discovered_files"], count, "{path}");
+        assert_eq!(report["summary"]["checked_files"], count, "{path}");
+        assert_eq!(report["summary"]["failed_files"], 0, "{path}");
+        assert_eq!(report["summary"]["error_count"], 0, "{path}");
+        assert_eq!(report["errors"], json!([]), "{path}");
+        let actual = report["violations"].as_array().unwrap();
+        assert_eq!(
+            actual.len(),
+            violations,
+            "{path}: expected the PSC002 diagnostic in {expected_path} when checking the initializer"
+        );
+        assert_eq!(report["summary"]["violation_count"], violations, "{path}");
+        if let [violation] = actual.as_slice() {
+            assert_eq!(violation["path"], expected_path);
+            assert_eq!(violation["rule_id"], "PSC002");
+            assert_eq!(violation["rule_name"], "module-member-order");
+            assert_eq!(violation.get("scope"), Some(&Value::Null));
+            assert_eq!(
+                violation["preceding"],
+                json!({
+                    "name": "run", "category": "public-functions",
+                    "range": { "start": 0, "end": 7 }, "line": 1, "column": 1
+                })
+            );
+            assert_eq!(
+                violation["element"],
+                json!({
+                    "name": "VALUE", "category": "constants",
+                    "range": { "start": 16, "end": 21 }, "line": 2, "column": 1
+                })
+            );
+            if let Some(recursive) = &recursive_violations {
+                assert_eq!(actual, recursive, "{path}");
+            } else {
+                recursive_violations = Some(actual.clone());
+            }
+        }
+        assert_eq!(output.status.code(), Some(code), "{path}: {output:?}");
     }
 }
 
@@ -320,7 +388,36 @@ fn completions_include_quiet_flag_for_supported_shells() {
     let p = Project::new();
     for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
         let (script, err) = p.run(&["completions", shell], 0);
-        assert!(script.contains("quiet"), "{shell}");
+        let block = |start, end| {
+            script
+                .split_once(start)
+                .and_then(|(_, tail)| tail.split_once(end))
+                .map_or("", |(body, _)| body)
+        };
+        let registered = match shell {
+            "bash" => block("pysculpt__subcmd__check)", ";;")
+                .lines()
+                .filter_map(|line| line.trim().strip_prefix("opts=\"")?.strip_suffix('"'))
+                .any(|options| options.split_whitespace().any(|option| option == "--quiet")),
+            "zsh" => block("(check)\n_arguments ", ";;").lines().any(|line| {
+                line.trim_start().starts_with("'--quiet[") && line.trim_end().ends_with("]' \\")
+            }),
+            "fish" => script.lines().any(|line| {
+                line.starts_with(
+                    "complete -c pysculpt -n \"__fish_pysculpt_using_subcommand check\" -s q -l quiet -d ",
+                )
+            }),
+            "powershell" => block("'pysculpt;check' {", "\n        }").lines().any(|line| {
+                line.trim_start().starts_with(
+                    "[CompletionResult]::new('--quiet', '--quiet', [CompletionResultType]::ParameterName, ",
+                )
+            }),
+            "elvish" => block("&'pysculpt;check'= {", "}").lines().any(|line| {
+                line.trim_start().starts_with("cand --quiet '")
+            }),
+            _ => unreachable!(),
+        };
+        assert!(registered, "{shell}: --quiet must be registered for check");
         assert!(err.is_empty(), "{shell}: {err}");
     }
 }

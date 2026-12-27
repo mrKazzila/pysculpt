@@ -84,6 +84,8 @@ fn unknown_assignments_preserve_class_order_witness() {
         ],
     );
     assert!(class.classes.is_empty());
+    assert_eq!(class.elements[0].diagnostic, 19..26, "preceding span");
+    assert_eq!(class.elements[4].diagnostic, 109..114, "offending span");
     assert_eq!(
         validate(&module, &CanonicalOrder::default()),
         [Violation::PSC001(Conflict {
@@ -164,6 +166,8 @@ fn control_flow_bodies_are_excluded_and_preserve_class_order_witness() {
         ],
     );
     assert!(class.classes.is_empty());
+    assert_eq!(class.elements[0].diagnostic, 19..26, "preceding span");
+    assert_eq!(class.elements[7].diagnostic, 332..337, "offending span");
     assert_eq!(
         validate(&module, &CanonicalOrder::default()),
         [Violation::PSC001(Conflict {
@@ -202,6 +206,8 @@ fn only_direct_nested_class_contributes_an_independent_order_conflict() {
             declaration(13, "value", C::ClassVariables),
         ],
     );
+    assert_eq!(visible.elements[0].diagnostic, 155..162, "preceding span");
+    assert_eq!(visible.elements[1].diagnostic, 196..201, "offending span");
     assert_eq!(
         validate(&module, &CanonicalOrder::default()),
         [Violation::PSC001(Conflict {
@@ -232,6 +238,8 @@ fn unknown_module_statements_preserve_module_order_witness() {
         ],
     );
     assert!(module.classes.is_empty());
+    assert_eq!(module.elements[0].diagnostic, 0..7, "preceding span");
+    assert_eq!(module.elements[7].diagnostic, 119..124, "offending span");
     assert_eq!(
         validate(&module, &CanonicalOrder::default()),
         [Violation::PSC002(Conflict {

@@ -1,9 +1,11 @@
 use ClassCategory::*;
 use pysculpt::{
-    CanonicalOrder, ClassCategory, ModuleCategory, Scope, Violation, analyze, validate,
+    CanonicalOrder, ClassCategory, ModuleCategory, Scope, Span, Violation, analyze, validate,
 };
 
 type Declaration<'a> = (usize, &'a str, Option<ClassCategory>);
+
+type ExpectedConflict<'a> = (&'a str, usize, usize, Span, Span);
 
 fn analyze_fixture(name: &str, source: &str) -> Scope<ModuleCategory> {
     analyze(name, source.as_bytes()).unwrap_or_else(|error| panic!("{name}: {error:?}"))
@@ -52,7 +54,7 @@ fn assert_classification(
 fn assert_class_order(
     source: &str,
     module: &Scope<ModuleCategory>,
-    expected: &[(&str, usize, usize)],
+    expected: &[ExpectedConflict<'_>],
 ) {
     let actual: Vec<_> = validate(module, &CanonicalOrder::default())
         .into_iter()
@@ -61,6 +63,8 @@ fn assert_class_order(
                 hit.scope.qualified_name.as_str(),
                 line_at(source, hit.offending.diagnostic.start),
                 line_at(source, hit.preceding.diagnostic.start),
+                hit.offending.diagnostic.clone(),
+                hit.preceding.diagnostic.clone(),
             )),
             // The property fixtures specify class order (PSC001).
             Violation::PSC002(_) => None,
@@ -180,7 +184,11 @@ fn each_misordered_accessor_cites_public_method() {
     assert_class_order(
         source,
         &module,
-        &[("Service", 6, 2), ("Service", 10, 2), ("Service", 14, 2)],
+        &[
+            ("Service", 6, 2, 66..75, 19..26),
+            ("Service", 10, 2, 133..142, 19..26),
+            ("Service", 14, 2, 217..226, 19..26),
+        ],
     );
 }
 
@@ -199,7 +207,7 @@ fn misordered_qualified_cached_property_cites_public_method() {
             ],
         )],
     );
-    assert_class_order(source, &module, &[("Service", 9, 5)]);
+    assert_class_order(source, &module, &[("Service", 9, 5, 101..117, 44..51)]);
 }
 
 #[test]
@@ -236,7 +244,7 @@ fn reassignment_invalidates_property_binding() {
             ),
         ],
     );
-    assert_class_order(source, &module, &[("Service", 11, 8)]);
+    assert_class_order(source, &module, &[("Service", 11, 8, 145..150, 106..115)]);
 }
 
 #[test]
