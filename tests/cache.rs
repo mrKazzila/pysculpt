@@ -145,6 +145,16 @@ fn effective_rules_and_order_change_results() {
         &selected,
         &p.run(&["check", "-q", "--select", "PSC001", "--no-cache"]),
     );
+    assert_eq!(
+        selected.status.code(),
+        Some(1),
+        "--select PSC001: {selected:?}"
+    );
+    assert_eq!(
+        std::str::from_utf8(&selected.stdout).unwrap(),
+        "file.py\n  [Étage] PSC001\n  3:5 α (public methods) before _β (protected methods, 2)\n",
+        "--select PSC001"
+    );
 
     let defaults = Command::new(env!("CARGO_BIN_EXE_pysculpt"))
         .args(["init", "--stdout"])
@@ -161,6 +171,16 @@ fn effective_rules_and_order_change_results() {
     let custom = p.run(&["check", "-q"]);
     assert!(!String::from_utf8_lossy(&custom.stdout).contains("PSC001"));
     same(&custom, &p.run(&["check", "-q", "--no-cache"]));
+    assert_eq!(
+        custom.status.code(),
+        Some(1),
+        "custom class order: {custom:?}"
+    );
+    assert_eq!(
+        std::str::from_utf8(&custom.stdout).unwrap(),
+        "file.py\n  [<module>] PSC002\n  4:1 os.path (imports) before Étage (classes, 1)\n",
+        "custom class order"
+    );
 }
 
 #[test]

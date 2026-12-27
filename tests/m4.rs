@@ -34,7 +34,7 @@ fn json_preserves_diagnostic_ranges_and_unnamed_elements() {
     assert_eq!(report["summary"]["checked_files"], 1);
     let hits = report["violations"].as_array().unwrap();
     assert_eq!(hits.len(), 2);
-    assert!(hits[0]["element"]["name"].is_null());
+    assert_eq!(hits[0]["element"].get("name"), Some(&Value::Null));
     assert_eq!(hits[0]["element"]["column"], 10);
     assert_eq!(hits[1]["scope"], "Café");
     assert_eq!(hits[1]["element"]["line"], 4);

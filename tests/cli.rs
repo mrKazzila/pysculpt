@@ -291,7 +291,7 @@ const MODULE: &str = "from enum import Enum\nclass Order: pass\nclass Status(Enu
 const QUIET_CLASS: &str = "bad.py\n  [Service] PSC001\n  3:5 pay (public methods) before _validate (protected methods, 2)\n";
 
 #[test]
-fn quiet_flags_and_explicit_text_have_the_same_output() {
+fn quiet_flags_and_explicit_text_emit_compact_diagnostics() {
     let p = Project::new();
     p.put("bad.py", CLASS);
     for args in [
@@ -299,15 +299,29 @@ fn quiet_flags_and_explicit_text_have_the_same_output() {
         &["check", "-q"],
         &["check", "--quiet", "--output-format", "text"],
     ] {
-        assert_eq!(p.run(args, 1), (QUIET_CLASS.into(), String::new()));
+        assert_eq!(
+            p.run(args, 1),
+            (QUIET_CLASS.into(), String::new()),
+            "{args:?}"
+        );
     }
+}
+
+#[test]
+fn check_help_documents_quiet_flag() {
+    let p = Project::new();
     let (help, _) = p.run(&["check", "--help"], 0);
     assert!(help.contains("-q, --quiet"));
     assert!(help.contains("Print compact diagnostics grouped by file and scope."));
+}
+
+#[test]
+fn completions_include_quiet_flag_for_supported_shells() {
+    let p = Project::new();
     for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
         let (script, err) = p.run(&["completions", shell], 0);
         assert!(script.contains("quiet"), "{shell}");
-        assert!(err.is_empty());
+        assert!(err.is_empty(), "{shell}: {err}");
     }
 }
 
@@ -1329,9 +1343,13 @@ fn resource_limit_messages_distinguish_cost_depth_and_syntax() {
             error["message"].as_str().unwrap().contains(message),
             "{error}"
         );
-        assert!(error["range"].is_null());
-        assert!(error["line"].is_null());
-        assert!(error["column"].is_null());
+        for field in ["range", "line", "column"] {
+            assert_eq!(
+                error.get(field),
+                Some(&serde_json::Value::Null),
+                "{field}: {error}"
+            );
+        }
     }
     assert_eq!(errors[2]["kind"], "parse");
     assert_eq!(errors[2]["line"], 1);
