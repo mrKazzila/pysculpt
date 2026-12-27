@@ -138,6 +138,11 @@ fn explanation_examples_are_checked_by_the_engine() {
             }
         }
         assert!(text.contains("Automatic fixes are not supported"));
+        for path in ["docs/RULES.md", "docs/references/STYLEGUIDE.md"] {
+            assert!(text.contains(&format!(
+                "https://github.com/mrKazzila/pysculpt/blob/main/{path}"
+            )));
+        }
     }
     run(root.path(), &["explain", "PSC003"], 2);
     let rules = run(root.path(), &["rules"], 0);
