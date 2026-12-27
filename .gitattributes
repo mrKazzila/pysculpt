@@ -1,0 +1,2 @@
+# Keep fixture byte offsets and multiline replacements stable across checkouts.
+tests/fixtures/** text=auto eol=lf

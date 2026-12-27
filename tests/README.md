@@ -4,6 +4,11 @@
 
 This directory holds Rust integration tests and Python tooling regression tests. Run test commands from the repository root.
 
+Text fixtures under `tests/fixtures/` use LF line endings, enforced by
+`.gitattributes` even when Git uses `core.autocrlf=true`. Exact byte-range
+assertions and multiline replacements depend on these stable bytes. Tests for
+other line endings construct those inputs explicitly, as in `ast_robustness.rs`.
+
 ## Contents
 
 | File or directory | Coverage |
