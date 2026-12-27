@@ -70,6 +70,115 @@ fn empty_discovery_and_invalid_inputs_are_distinct() {
 }
 
 #[test]
+fn malformed_lazy_import_reports_parse_error_without_partial_order_diagnostics() {
+    let project = Project::new();
+    let source = "def run(): pass\nimport math\nlazy import\n";
+    project.put("broken.py", source);
+    project.put("audit.toml", "");
+    let Err(pysculpt::ProcessingError::Syntax { message, range }) =
+        pysculpt::analyze("broken.py", source.as_bytes())
+    else {
+        panic!("expected a syntax error");
+    };
+    let newline = source.len() - 1;
+    assert_eq!(range, newline..source.len());
+    let (out, err) = project.run(
+        &[
+            "check",
+            "broken.py",
+            "--config",
+            "audit.toml",
+            "--select",
+            "PSC001,PSC002",
+            "--no-cache",
+            "--output-format",
+            "json",
+        ],
+        2,
+    );
+    assert!(err.is_empty());
+    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({
+            "schema_version": 1,
+            "summary": {
+                "discovered_files": 1,
+                "checked_files": 0,
+                "failed_files": 1,
+                "violation_count": 0,
+                "error_count": 1
+            },
+            "violations": [],
+            "errors": [{
+                "kind": "parse",
+                "message": message,
+                "path": "broken.py",
+                "range": { "start": newline, "end": source.len() },
+                "line": 3,
+                "column": 12
+            }]
+        })
+    );
+}
+
+#[test]
+fn package_discovery_includes_init_and_matches_explicit_file_checks() {
+    let project = Project::new();
+    project.put("audit.toml", "");
+    let files = [
+        (
+            "mod04_pkg/__init__.py",
+            include_str!("fixtures/module_regression/mod04_pkg/__init__.py"),
+        ),
+        (
+            "mod04_pkg/models.py",
+            include_str!("fixtures/module_regression/mod04_pkg/models.py"),
+        ),
+        (
+            "mod04_pkg/repository.py",
+            include_str!("fixtures/module_regression/mod04_pkg/repository.py"),
+        ),
+    ];
+    for (path, source) in files {
+        project.put(path, source);
+    }
+    for (path, count) in std::iter::once(("mod04_pkg", 3)).chain(files.map(|(path, _)| (path, 1))) {
+        let (out, err) = project.run(
+            &[
+                "check",
+                path,
+                "--config",
+                "audit.toml",
+                "--select",
+                "PSC001,PSC002",
+                "--no-cache",
+                "--output-format",
+                "json",
+            ],
+            0,
+        );
+        assert!(err.is_empty());
+        let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "schema_version": 1,
+                "summary": {
+                    "discovered_files": count,
+                    "checked_files": count,
+                    "failed_files": 0,
+                    "violation_count": 0,
+                    "error_count": 0
+                },
+                "violations": [],
+                "errors": []
+            })
+        );
+    }
+}
+
+#[test]
 fn recursive_discovery_and_explicit_overrides() {
     let p = Project::new();
     p.put(".gitignore", "excluded/\n*.local.py\n");
