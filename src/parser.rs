@@ -1,5 +1,8 @@
 use crate::Span;
-use ruff_python_ast::{ModModule, PySourceType, PythonVersion};
+use ruff_python_ast::{
+    ModModule, PySourceType, PythonVersion, Stmt,
+    statement_visitor::{self, StatementVisitor},
+};
 use ruff_python_parser::{ParseOptions, Parsed};
 use ruff_source_file::UniversalNewlines;
 use ruff_text_size::TextRange;
@@ -214,6 +217,28 @@ fn check_complexity(source: &str) -> Result<(), ProcessingError> {
     }
 }
 
+// Binding and classification walks intentionally skip some statement bodies.
+// Syntax validation must cover them too, without inspecting expressions or
+// introducing unrelated compiler-only semantic checks.
+#[derive(Default)]
+struct LazyFutureImport(Option<TextRange>);
+
+impl<'a> StatementVisitor<'a> for LazyFutureImport {
+    fn visit_stmt(&mut self, stmt: &'a Stmt) {
+        if self.0.is_some() {
+            return;
+        }
+        if let Stmt::ImportFrom(import) = stmt
+            && import.is_lazy
+            && import.is_future_import(PythonVersion::latest())
+        {
+            self.0 = Some(import.range);
+        } else {
+            statement_visitor::walk_stmt(self, stmt);
+        }
+    }
+}
+
 pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed<ModModule>, ProcessingError> {
     if bytes.len() > MAX_SOURCE_BYTES {
         return Err(ProcessingError::Limit(
@@ -259,5 +284,14 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed<ModModule>, ProcessingError> 
             message: e.to_string(),
         });
     }
-    Ok(parsed.try_into_module().expect("module parse mode"))
+    let parsed = parsed.try_into_module().expect("module parse mode");
+    let mut lazy_future = LazyFutureImport::default();
+    lazy_future.visit_body(parsed.suite());
+    if let Some(range) = lazy_future.0 {
+        return Err(ProcessingError::Syntax {
+            message: "lazy from __future__ import is not allowed".into(),
+            range: span(range),
+        });
+    }
+    Ok(parsed)
 }

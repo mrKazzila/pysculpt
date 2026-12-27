@@ -123,6 +123,69 @@ fn malformed_lazy_import_reports_parse_error_without_partial_order_diagnostics()
 }
 
 #[test]
+fn lazy_future_import_reports_processing_error_before_structural_analysis() {
+    let project = Project::new();
+    // Both rules would find conflicts if classification were allowed to run.
+    let prefix =
+        "# café\r\nclass C:\r\n    def run(self): pass\r\n    value = 1\r\nimport math\r\n";
+    let statement = "lazy from __future__ import annotations";
+    project.put("broken.py", format!("{prefix}{statement}\r\n"));
+    project.put("audit.toml", "");
+    let message = "lazy from __future__ import is not allowed";
+    for ignore_rules in [false, true] {
+        let mut args = vec![
+            "check",
+            "broken.py",
+            "--config",
+            "audit.toml",
+            "--select",
+            "PSC001,PSC002",
+            "--no-cache",
+            "--output-format",
+            "json",
+        ];
+        if ignore_rules {
+            args.extend(["--ignore", "PSC001,PSC002"]);
+        }
+        let (out, err) = project.run(&args, 2);
+        assert!(err.is_empty(), "{err}");
+        let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "schema_version": 1,
+                "summary": {
+                    "discovered_files": 1, "checked_files": 0, "failed_files": 1,
+                    "violation_count": 0, "error_count": 1
+                },
+                "violations": [],
+                "errors": [{
+                    "kind": "parse", "message": message, "path": "broken.py",
+                    "range": {"start": prefix.len(), "end": prefix.len() + statement.len()},
+                    "line": 6, "column": 1
+                }]
+            })
+        );
+    }
+    let (out, err) = project.run(
+        &[
+            "check",
+            "broken.py",
+            "--config",
+            "audit.toml",
+            "--no-cache",
+            "--quiet",
+        ],
+        2,
+    );
+    assert!(out.is_empty());
+    assert_eq!(
+        err,
+        format!("broken.py:6:1: Parse error: {message}; structural checks skipped for this file\n")
+    );
+}
+
+#[test]
 fn package_discovery_includes_init_and_matches_explicit_file_checks() {
     let project = Project::new();
     project.put("audit.toml", "");
