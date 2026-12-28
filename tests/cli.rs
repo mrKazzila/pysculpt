@@ -1567,3 +1567,299 @@ fn cli_source_size_limit_accepts_exact_capacity() {
         }
     }
 }
+
+const SUPPRESSION_SOURCE: &str =
+    "def first(): pass\nclass Example:\n    def _private(self): pass\n    def public(self): pass\n";
+
+fn suppression_report(project: &Project, args: &[&str], code: i32) -> serde_json::Value {
+    let mut command = vec!["check", "--no-cache", "--output-format", "json"];
+    command.extend(args);
+    let (stdout, stderr) = project.run(&command, code);
+    assert!(stderr.is_empty(), "{stderr}");
+    serde_json::from_str(&stdout).unwrap()
+}
+
+fn visible_rules(report: &serde_json::Value) -> Vec<&str> {
+    let violations = report["violations"].as_array().unwrap();
+    assert_eq!(report["summary"]["violation_count"], violations.len());
+    violations
+        .iter()
+        .map(|row| row["rule_id"].as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn inline_suppression_matches_primary_physical_lines_in_nested_scopes() {
+    let p = Project::new();
+    let source = concat!(
+        "def first(): pass\n",
+        "# pysculpt: noqa\n",
+        "class Outer(  # pysculpt: noqa: PSC002\n",
+        "    object,\n",
+        "):\n",
+        "    def _before(self): pass  # pysculpt: noqa\n",
+        "    class Inner:  # pysculpt: noqa\n",
+        "        def _private(self): pass\n",
+        "        @wrapper  # pysculpt: noqa\n",
+        "        def visible(\n",
+        "            self,  # pysculpt: noqa\n",
+        "        ):  # pysculpt: noqa\n",
+        "            pass  # pysculpt: noqa\n",
+        "        def hidden(  # pysculpt: noqa: PSC001\n",
+        "            self,\n",
+        "        ): pass\n",
+        "    def _next(self): pass\n",
+        "    def public(self): pass\n",
+    );
+    p.put("file.py", source);
+    let report = suppression_report(&p, &["file.py"], 1);
+    assert_eq!(visible_rules(&report), ["PSC001", "PSC001"]);
+    let rows = report["violations"].as_array().unwrap();
+    for (row, scope, name, line, witness, witness_line) in [
+        (&rows[0], "Outer.Inner", "visible", 10, "_private", 8),
+        (&rows[1], "Outer", "public", 18, "_before", 6),
+    ] {
+        assert_eq!(row["scope"], scope);
+        assert_eq!(row["element"]["name"], name);
+        assert_eq!(row["element"]["line"], line);
+        assert_eq!(row["preceding"]["name"], witness);
+        assert_eq!(row["preceding"]["line"], witness_line);
+        let start = source.find(&format!("def {witness}(")).unwrap();
+        assert_eq!(
+            row["preceding"]["range"],
+            serde_json::json!({"start": start, "end": start + 4 + witness.len()})
+        );
+    }
+    let decorated = source.replace("class Outer(  # pysculpt: noqa: PSC002", "class Outer(");
+    p.put("file.py", decorated);
+    let report = suppression_report(&p, &["file.py"], 1);
+    assert_eq!(visible_rules(&report), ["PSC002", "PSC001", "PSC001"]);
+    assert_eq!(report["violations"][0]["element"]["line"], 3);
+}
+
+#[test]
+fn a_trailing_directive_filters_every_conflict_anchored_on_its_line() {
+    let p = Project::new();
+    for (trailer, expected_count) in [
+        ("", 3),
+        ("# pysculpt: noqa", 1),
+        ("# pysculpt: noqa: PSC001", 3),
+        ("# pysculpt: noqa: PSC001, E501, PSC002, PSC002", 1),
+        ("# pysculpt: noqa: PSC999", 3),
+        ("# pysculpt: noqa: PSC002,", 3),
+        ("# pysculpt: noqa:", 3),
+        ("# noqa: PSC002", 3),
+    ] {
+        p.put(
+            "file.py",
+            format!("def first(): pass\nimport math; VALUE = 1  {trailer}\nimport time\n"),
+        );
+        let report = suppression_report(&p, &["file.py"], 1);
+        assert_eq!(visible_rules(&report), vec!["PSC002"; expected_count]);
+        let rows = report["violations"].as_array().unwrap();
+        assert_eq!(rows.last().unwrap()["element"]["name"], "time");
+        assert_eq!(rows.last().unwrap()["preceding"]["name"], "first");
+    }
+}
+
+#[test]
+fn header_directives_combine_before_the_first_statement_and_keep_parse_errors() {
+    let p = Project::new();
+    for (header, expected) in [
+        ("", &["PSC002", "PSC001"][..]),
+        (
+            "#!/usr/bin/env python\n# coding: utf-8\n\n# context\n# pysculpt: noqa\n",
+            &[],
+        ),
+        ("# pysculpt: noqa: PSC001\n", &["PSC002"]),
+        ("# pysculpt: noqa: PSC002\n", &["PSC001"]),
+        ("# pysculpt: noqa: PSC001\n# pysculpt: noqa: PSC002\n", &[]),
+        ("# pysculpt: noqa\n# pysculpt: noqa: PSC002\n", &[]),
+        ("# pysculpt: noqa\n\"\"\"docstring\"\"\"\n", &[]),
+        (
+            "\"\"\"docstring\"\"\"\n# pysculpt: noqa\n",
+            &["PSC002", "PSC001"],
+        ),
+        ("pass\n# pysculpt: noqa\n", &["PSC002", "PSC001"]),
+        ("    # pysculpt: noqa\n", &["PSC002", "PSC001"]),
+        (
+            "# noqa\n# ruff: noqa\n# flake8: noqa\n",
+            &["PSC002", "PSC001"],
+        ),
+    ] {
+        p.put("file.py", format!("{header}{SUPPRESSION_SOURCE}"));
+        for input in ["file.py", "."] {
+            let report = suppression_report(&p, &[input], i32::from(!expected.is_empty()));
+            assert_eq!(visible_rules(&report), expected, "{header:?} {input}");
+            assert_eq!(report["summary"]["checked_files"], 1);
+        }
+    }
+
+    let nested = "def first(): pass\nclass Outer:\n    class Inner:\n        def _before(self): pass\n        def after(self): pass\n";
+    for (header, expected) in [
+        ("# pysculpt: noqa: PSC001\n", &["PSC002"][..]),
+        ("# pysculpt: noqa\n", &[]),
+        ("@wrapper\n# pysculpt: noqa\n", &["PSC002", "PSC001"]),
+    ] {
+        p.put("file.py", format!("{header}{nested}"));
+        let report = suppression_report(&p, &["file.py"], i32::from(!expected.is_empty()));
+        assert_eq!(visible_rules(&report), expected, "{header:?}");
+    }
+
+    p.put("file.py", "# pysculpt: noqa\ndef broken(");
+    let report = suppression_report(&p, &["file.py"], 2);
+    assert!(visible_rules(&report).is_empty());
+    assert_eq!(report["summary"]["failed_files"], 1);
+    assert_eq!(report["errors"][0]["kind"], "parse");
+}
+
+#[test]
+fn comments_use_original_physical_lines_and_ignore_directive_like_strings() {
+    let p = Project::new();
+    for newline in ["\n", "\r\n", "\r"] {
+        let source = concat!(
+            "\u{feff}# pysculpt: noqa: PSC002\n",
+            "\"\"\"Module docstring\n",
+            "# pysculpt: noqa\n",
+            "\"\"\"\n",
+            "def first(): pass\n",
+            "class Café:\n",
+            "    def _first(self): pass\n",
+            "    def caché(self): pass  # pysculpt: noqa\n",
+            "    def déjà(self): return '# pysculpt: noqa'\n",
+            "    def visible(self): return \"\"\"\n",
+            "# pysculpt: noqa\n",
+            "\"\"\"\n",
+        )
+        .replace('\n', newline);
+        p.put("file.py", source.as_bytes());
+        let report = suppression_report(&p, &["file.py"], 1);
+        assert_eq!(visible_rules(&report), ["PSC001", "PSC001"]);
+        let row = &report["violations"][0]["element"];
+        assert_eq!(row["name"], "déjà");
+        assert_eq!(row["line"], 9);
+        assert_eq!(row["column"], 5);
+        assert_eq!(row["range"]["start"], source.find("def déjà").unwrap());
+        assert_eq!(report["violations"][1]["element"]["line"], 10);
+    }
+
+    p.put(
+        "file.py",
+        "\u{feff}VALUE = 1; import math  # pysculpt: noqa\n",
+    );
+    let report = suppression_report(&p, &["file.py"], 0);
+    assert!(visible_rules(&report).is_empty());
+}
+
+#[test]
+fn per_file_ignores_union_patterns_relative_to_the_selected_configuration() {
+    let p = Project::new();
+    for file in [
+        "project/tests/nested/fixture.py",
+        "project/tests/nested/__init__.py",
+        "project/exact.py",
+        "project/other.py",
+        "outside/tests/nested/fixture.py",
+        "outside/__init__.py",
+        "outside/loose.py",
+    ] {
+        p.put(file, SUPPRESSION_SOURCE);
+    }
+    for (name, table) in [
+        ("pysculpt.toml", "lint"),
+        ("pyproject.toml", "tool.pysculpt.lint"),
+    ] {
+        let config = format!("project/{name}");
+        p.put(
+            &config,
+            format!(
+                "[{table}.per-file-ignores]\n\"tests/**/*.py\" = [\"PSC001\"]\n\"**/__init__.py\" = [\"PSC002\"]\n\"/exact.py\" = [\"PSC002\"]\n\"loose.py\" = [\"PSC001\"]\n\"other.py\" = []\n",
+            ),
+        );
+        for (file, expected) in [
+            ("project/tests/nested/fixture.py", &["PSC002"][..]),
+            ("project/tests/nested/__init__.py", &[]),
+            ("project/exact.py", &["PSC001"]),
+            ("project/other.py", &["PSC002", "PSC001"]),
+            ("outside/tests/nested/fixture.py", &["PSC002", "PSC001"]),
+            ("outside/__init__.py", &["PSC002", "PSC001"]),
+            ("outside/loose.py", &["PSC002"]),
+        ] {
+            let report = suppression_report(
+                &p,
+                &[file, "--config", &config],
+                i32::from(!expected.is_empty()),
+            );
+            assert_eq!(visible_rules(&report), expected, "{name} {file}");
+            assert_eq!(report["summary"]["checked_files"], 1);
+        }
+    }
+}
+
+#[test]
+fn invalid_per_file_ignores_fail_before_discovery_even_when_rules_are_disabled() {
+    let p = Project::new();
+    for (entry, message) in [
+        ("\"a[.py\" = [\"PSC001\"]", "a[.py"),
+        ("\"a[.py\" = []", "a[.py"),
+        ("\"!a.py\" = [\"PSC001\"]", "!a.py"),
+        ("\"a.py\" = [\"PSC999\"]", "unknown rule"),
+        ("\"a.py\" = \"PSC001\"", "per-file-ignores"),
+    ] {
+        p.put(
+            "pysculpt.toml",
+            format!("[lint]\nselect = []\n[lint.per-file-ignores]\n{entry}\n"),
+        );
+        let report = suppression_report(&p, &["missing.py"], 2);
+        assert_eq!(report["summary"]["discovered_files"], 0);
+        assert_eq!(report["summary"]["error_count"], 1);
+        let error = &report["errors"][0];
+        assert_eq!(error["kind"], "configuration");
+        let text = error["message"].as_str().unwrap();
+        assert!(
+            text.contains("per-file-ignores") && text.contains(message),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn cli_replaces_global_rule_lists_before_additive_suppression() {
+    let p = Project::new();
+    p.put(
+        "pysculpt.toml",
+        "[lint]\nselect = [\"PSC001\"]\nignore = [\"PSC001\"]\n[lint.per-file-ignores]\n\"file.py\" = [\"PSC001\"]\n\"broken.py\" = [\"PSC001\", \"PSC002\"]\n",
+    );
+    p.put("file.py", SUPPRESSION_SOURCE);
+    assert!(visible_rules(&suppression_report(&p, &["file.py"], 0)).is_empty());
+    let args = ["file.py", "--select", "PSC001,PSC002", "--ignore", "PSC002"];
+    assert!(visible_rules(&suppression_report(&p, &args, 0)).is_empty());
+    let args = ["file.py", "--select", "PSC001,PSC002"];
+    assert_eq!(visible_rules(&suppression_report(&p, &args, 1)), ["PSC002"]);
+    for source in [
+        format!("# pysculpt: noqa: PSC002\n{SUPPRESSION_SOURCE}"),
+        SUPPRESSION_SOURCE.replace("class Example:", "class Example:  # pysculpt: noqa: PSC002"),
+    ] {
+        p.put("file.py", source);
+        let report = suppression_report(&p, &args, 0);
+        assert!(visible_rules(&report).is_empty());
+        assert_eq!(report["summary"]["checked_files"], 1);
+        assert_eq!(
+            p.run(&["check", "--no-cache", "file.py", "--select", "PSC002"], 0),
+            (
+                "Checked 1 Python file.\nAll checks passed!\n".into(),
+                String::new()
+            )
+        );
+        assert_eq!(
+            p.run(
+                &["check", "--no-cache", "file.py", "--select", "PSC002", "-q"],
+                0
+            ),
+            (String::new(), String::new())
+        );
+    }
+    p.put("broken.py", "def broken(");
+    let report = suppression_report(&p, &["broken.py", "--select", "PSC001,PSC002"], 2);
+    assert_eq!(report["errors"][0]["kind"], "parse");
+}

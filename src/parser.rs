@@ -70,7 +70,10 @@ fn limit_at(source: &str, offset: usize, limit: &str) -> ProcessingError {
     ))
 }
 
-fn check_complexity(source: &str) -> Result<(), ProcessingError> {
+fn check_complexity(
+    source: &str,
+    mut comment: impl FnMut(&str, Span, bool),
+) -> Result<(), ProcessingError> {
     use ruff_python_ast::token::TokenKind::{self, *};
     use ruff_python_parser::{Mode, lexer::lex};
 
@@ -119,7 +122,16 @@ fn check_complexity(source: &str) -> Result<(), ProcessingError> {
                 }
                 return Ok(());
             }
-            Comment | NonLogicalNewline => continue,
+            Comment => {
+                // In valid Python, the first significant token starts the first statement.
+                comment(
+                    source,
+                    span(lexer.current_range()),
+                    remaining == MAX_TOTAL_TOKENS,
+                );
+                continue;
+            }
+            NonLogicalNewline => continue,
             Indent => indent += 1,
             Dedent => indent = indent.saturating_sub(1),
             Newline if depth == 0 => {
@@ -239,7 +251,10 @@ impl<'a> StatementVisitor<'a> for LazyFutureImport {
     }
 }
 
-pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed<ModModule>, ProcessingError> {
+pub(crate) fn parse(
+    bytes: &[u8],
+    comment: impl FnMut(&str, Span, bool),
+) -> Result<Parsed<ModModule>, ProcessingError> {
     if bytes.len() > MAX_SOURCE_BYTES {
         return Err(ProcessingError::Limit(
             "Source exceeds the 8 MiB parser size limit".into(),
@@ -270,7 +285,7 @@ pub(crate) fn parse(bytes: &[u8]) -> Result<Parsed<ModModule>, ProcessingError> 
             "Unsupported source encoding: {name}"
         )));
     }
-    check_complexity(source)?;
+    check_complexity(source, comment)?;
     let options =
         ParseOptions::from(PySourceType::Python).with_target_version(PythonVersion::latest());
     let parsed =

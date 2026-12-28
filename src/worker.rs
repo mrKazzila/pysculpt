@@ -1,5 +1,7 @@
 mod memory;
 
+use crate::suppression::Suppressions;
+
 use pysculpt::{MAX_SOURCE_BYTES, ModuleCategory, ProcessingError, Scope};
 use std::{
     io::{self, BufRead, BufReader, BufWriter, Read, Write},
@@ -14,7 +16,7 @@ pub(crate) const ARGUMENT: &str = "--internal-parse-worker";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(5);
 const REQUESTS_PER_WORKER: usize = 128;
 const MAX_RESPONSE_BYTES: u64 = 256 * 1024 * 1024;
-type Analysis = Result<Scope<ModuleCategory>, ProcessingError>;
+type Analysis = Result<(Scope<ModuleCategory>, Suppressions), ProcessingError>;
 
 struct Request {
     module_name: String,
@@ -30,7 +32,13 @@ pub(crate) fn run() -> io::Result<()> {
     while !input.fill_buf()?.is_empty() {
         let path = read_field(&mut input, 128 * 1024)?;
         let source = read_field(&mut input, MAX_SOURCE_BYTES)?;
-        let result = pysculpt::analyze(&String::from_utf8_lossy(&path), &source);
+        let mut suppressions = Suppressions::default();
+        let result = pysculpt::analyze_with_comments(
+            &String::from_utf8_lossy(&path),
+            &source,
+            |source, range, header| suppressions.add_comment(source, range, header),
+        )
+        .map(|scope| (scope, suppressions));
         serde_json::to_writer(&mut output, &result)?;
         output.flush()?;
     }
@@ -246,7 +254,9 @@ mod tests {
 
     #[test]
     fn successful_exchange_consumes_one_worker_request() {
-        let response = serde_json::to_string(&pysculpt::analyze("test.py", b"")).unwrap();
+        let analysis =
+            pysculpt::analyze("test.py", b"").map(|scope| (scope, Suppressions::default()));
+        let response = serde_json::to_string(&analysis).unwrap();
         let mut worker = Worker::spawn(Command::new("sh").args([
             "-c",
             "printf '%s' \"$1\"; exec sleep 60",
@@ -263,7 +273,7 @@ mod tests {
                 Duration::from_secs(2),
             )
             .unwrap();
-        assert!(analysis.unwrap().elements.is_empty());
+        assert!(analysis.unwrap().0.elements.is_empty());
         assert!(bytes.is_empty());
         assert_eq!(worker.remaining, 127);
     }

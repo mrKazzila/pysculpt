@@ -9,6 +9,55 @@
 
 Each rule compares a known category with the greatest preceding rank in its scope. Equal groups permit either order. Unknown statements preserve the running rank. The configured groups determine whether either example violates the rule. [Reporting contract](ARCHITECTURE.md#diagnostic-contract)
 
+## Suppressing diagnostics
+
+Place the directive on the line where the violation starts. For a multiline
+function or class, use the opening declaration line.
+
+```python
+class Payment:
+    def _record(self):
+        pass
+
+    def send(  # pysculpt: noqa: PSC001
+        self, amount: int
+    ):
+        pass
+```
+
+A trailing `# pysculpt: noqa` suppresses every diagnostic on that physical line.
+A comma-separated list after the colon limits suppression to the named rules.
+A directive on a decorator, signature continuation, closing signature,
+function body, or preceding-declaration witness has no effect on a diagnostic
+anchored to a different line. A trailing directive on a class declaration
+applies to that line and leaves the class body eligible for diagnostics.
+
+Use an unindented standalone directive above the first statement to suppress
+diagnostics throughout a file, including nested scopes:
+
+```python
+#!/usr/bin/env python3
+# coding: utf-8
+# pysculpt: noqa: PSC002
+
+"""Module documentation."""
+```
+
+A standalone comment after the first statement or with indentation has no
+suppression effect. pysculpt recognizes its own namespace in Python comment
+tokens. Strings, docstrings, bare `# noqa`, `# ruff: noqa`, and
+`# flake8: noqa` leave pysculpt diagnostics eligible for reporting.
+Rule IDs are case-sensitive. Duplicate IDs have no additional effect.
+Unknown codes made of ASCII letters and digits and starting with a letter
+are ignored, while known codes in the same list still apply.
+An empty list, missing comma, empty entry, or other malformed list invalidates
+the directive.
+
+Suppression leaves parsing, structural analysis and preceding-declaration
+witnesses intact. Errors remain visible. Use
+[per-file ignores](CONFIGURATION.md#diagnostic-suppression) to apply the same
+rule suppression across a set of paths.
+
 ## Recognition policy
 
 Resolve simple names and dotted references through earlier unconditional imports, including aliases. Track rebinding, deletion and shadowed builtins. Conditional writes and star imports make affected bindings uncertain until a later definite binding. Never execute imports or evaluate user code. A conditional block may invalidate bindings but contributes no child elements. Default argument expressions of functions and lambdas can rebind names in their defining scope. Function and lambda bodies are opaque. Resolution uses direct absolute imports and unshadowed builtins. Relative imports, assignment aliases, monkey-patching, dynamic namespace changes, and side effects across scopes are outside the resolver. Class type parameters shadow imports in bases and bodies, including directly nested classes. Class keywords do not establish a category.

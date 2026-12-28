@@ -99,8 +99,20 @@ pysculpt init
 ```
 
 Alternatively, use `[tool.pysculpt]` in `pyproject.toml`. Configure module and class
-orders independently, select rules and exclude paths. See
-[Configuration](docs/CONFIGURATION.md) for initialization, discovery and precedence.
+orders independently, select rules, exclude paths from discovery, or ignore rules
+for matching files.
+
+```toml
+[tool.pysculpt.lint.per-file-ignores]
+"tests/**/*.py" = ["PSC001"]
+```
+
+Use a trailing `# pysculpt: noqa: PSC001` to suppress that rule on a declaration's
+diagnostic line, or `# pysculpt: noqa` to suppress every rule there. An unindented
+standalone directive before the first Python statement applies to the whole file.
+pysculpt leaves Ruff, Flake8 and bare `# noqa` comments to their respective linters.
+See the [suppression reference](docs/CONFIGURATION.md#diagnostic-suppression)
+for syntax, pattern matching and precedence.
 
 ## Documentation
 

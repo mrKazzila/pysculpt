@@ -70,9 +70,12 @@ pysculpt namespace under that base. An absent cache is a successful no-op.
 An unsafe cache directory can cause cleanup to exit 2.
 
 Results depend on the exact source bytes, the discovered file path, the effective
-class and module orders and selected rules, the analyzer executable, and the cache
-record format. Renaming or moving a file causes a miss. Text, quiet, JSON and color
-settings share entries. Source excerpts are rebuilt from the bytes read during
+class and module orders and selected rules, the effective per-file ignores, the
+analyzer executable, and the cache record format. Changing a source directive
+changes the bytes. Changing which enabled rules a path ignores changes its key.
+Renaming or moving a file causes a miss. Existing cache record formats are
+unchanged. The executable fingerprint invalidates results written by older
+binaries. Text, quiet, JSON and color settings share entries. Source excerpts are rebuilt from the bytes read during
 the current invocation.
 
 The cache keeps up to 16,384 violation slots of up to 32 KiB each, a clean-result
@@ -212,6 +215,53 @@ The only rule IDs are `PSC001` and `PSC002`, both selected by default. Configura
 `exclude` adds case-sensitive gitignore-style globs to recursive discovery. An unanchored basename such as `generated/` matches at any depth. A leading slash anchors a pattern to the configuration file's directory. A slash inside a pattern also makes the pattern relative to that directory. A trailing slash matches directories only. Use `*` for any characters within a path component, `?` for one character, brackets for character classes, and `**` to span directories. For example, `migrations/**` excludes the contents below the root-level `migrations` directory. Outside the configuration directory's tree, only unanchored basename patterns apply.
 
 Matching directories are pruned, including when a directory is passed below a matching ancestor. Configuration exclusions apply alongside built-in exclusions and ignore files. Invalid globs, blank entries, negations and comment entries are configuration errors. An explicitly supplied Python file still bypasses recursive exclusions.
+
+### Diagnostic suppression
+
+`lint.ignore` disables selected rules for the entire invocation.
+`lint.per-file-ignores` suppresses rules for matching Python files, including
+explicit inputs. Source directives apply to one file or to one physical line.
+`exclude` prunes paths from recursive discovery. A file with suppressed
+violations is still read and analyzed, counts as checked on success, and can
+produce processing errors.
+
+In `pyproject.toml`:
+
+```toml
+[tool.pysculpt.lint]
+ignore = ["PSC002"]
+
+[tool.pysculpt.lint.per-file-ignores]
+"tests/**/*.py" = ["PSC001"]
+"**/__init__.py" = ["PSC002"]
+"migrations/**/*.py" = ["PSC001", "PSC002"]
+```
+
+In `pysculpt.toml`, use the same keys under `[lint]` and
+`[lint.per-file-ignores]`. Each key uses the
+[exclusion glob syntax](#exclusion-patterns), anchored where applicable to the
+directory containing the selected configuration. Matchers operate on the
+normalized file path. Outside that directory tree, only unanchored basename
+patterns apply. Patterns ending in a slash match directories, so they have no
+effect here. Use `generated/**` to match files beneath a directory. All matching
+entries contribute their rules. Empty arrays are valid and contribute no rules.
+Invalid patterns, unknown rule IDs and values other than arrays of rule IDs
+are configuration errors.
+
+Use `# pysculpt: noqa` for all rules or `# pysculpt: noqa: PSC001, PSC002` for
+a comma-separated list. A trailing directive applies to the physical line
+where the diagnostic starts. An unindented standalone directive before the
+first Python statement applies to the whole file, including nested classes.
+Blank lines, ordinary comments, a shebang and the encoding declaration may
+precede it. A module docstring starts the module's statements. Multiple header
+directives combine, with a blanket directive suppressing all rules. See
+[examples and directive parsing details](RULES.md#suppressing-diagnostics).
+
+The default rule selection is resolved through `lint.select` and `lint.ignore`
+first. CLI `--select` and `--ignore` each replace the corresponding configured
+list. Matching per-file ignores, header directives, and inline directives then
+suppress remaining diagnostics in that order. Explicit CLI selection still
+honors these suppressions.
 
 ## Files and discovery
 

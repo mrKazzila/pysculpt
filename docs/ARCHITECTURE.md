@@ -30,7 +30,7 @@ The analysis entry point is `analyze(module_name, bytes)`. It returns either a m
 2. Parse once. For each direct module statement emit an element in source order. Each direct class owns a separate ordered vector for its body. Repeat for direct nested classes, including classes whose outer classification is unknown. A class header is classified in the enclosing execution context. Class-body lookup starts with module bindings and its own earlier bindings. Ordinary enclosing class locals are unavailable inside a nested class body.
 3. Represent each scope by its module or dotted class name and declaration span. Within a file, scope and source position identify an element even when names repeat. Use separate Rust enums `ModuleCategory` and `ClassCategory`, one variant per key in the corresponding style-guide table (e.g. `TypeAliases`, `EnumMembers`). Store `Element<C>` with optional category, optional name, full statement span including decorators, and diagnostic span beginning at the declaration keyword or assignment target. Keep overload constituent spans. For functions and classes the diagnostic ends at the end of the name. A single-name assignment points to its target, a type statement to its keyword through its name and a guard to its keyword through its condition. Imports use their statement span. An overload group retains the diagnostic of its first signature. Comments outside AST ranges have no assigned owner.
 4. Compile groups once to separate category-to-rank tables. Both scopes call the same typed validation function. Its sole running state is the first element at the greatest rank seen. For an unknown category continue. For a lower rank emit one violation pointing to that witness. For a greater rank replace the witness. Equal ranks preserve it. Thus ranks 1, 4, unknown, 2, 3 yield two violations against 4. Each scope takes linear time and constant auxiliary validator space.
-5. The checker returns structured records. Reporters handle rendering and the CLI chooses the exit code. The structural model imports neither clap nor TOML. Rule selection is resolved by the CLI and applied to conflicts before rendering.
+5. The checker returns structured records. Reporters handle rendering and the CLI chooses the exit code. The structural model imports neither clap nor TOML. The CLI resolves rule selection and filters conflicts before record construction.
 
 ## Configuration and discovery
 
@@ -54,16 +54,21 @@ symlinks are resolved during discovery, so this check applies to their targets.
 The runner sends the original bytes and module name to a reusable parser worker.
 The request reader caps the module-name field at 128 KiB and source bytes at 8 MiB.
 The worker installs its memory limit before reading requests and serializes each
-scope or processing error as a JSON object. The parent enforces a five-second
+scope with suppression metadata, or a processing error, as a JSON object. The
+existing streaming lexer pass identifies namespaced comment tokens and tracks
+whether the first statement has started. The worker collects enabled header
+suppressions and the physical line starts of trailing directives. The parent enforces a five-second
 deadline across request writes and response decoding. It kills and reaps a worker
 after a timeout, IPC failure or 128 processed requests. A subsequent file gets a
 new worker. At most one parser process is active per invocation.
 
 The runner passes each complete scope to validate with the resolved
 `CanonicalOrder`. With all rules disabled it still analyzes each file and skips
-order validation. Otherwise it filters the borrowed conflicts and converts enabled
-ones to owned declaration records, preserving both diagnostic spans, categories,
-locations and the dotted class scope where applicable. A line-start index maps
+order validation. Otherwise it filters the borrowed conflicts using global rule
+selection, compiled per-file ignores, and source directives matched to the
+primary diagnostic line. It converts remaining conflicts to owned declaration
+records, preserving both spans, categories, locations and the dotted class scope
+where applicable. Suppression leaves the scope model and witness selection intact. A line-start index maps
 byte offsets into the original source. Diagnostics and typed processing failures
 remain separate from rendering.
 
@@ -71,8 +76,9 @@ The text reporter writes diagnostics and counts to stdout and errors to stderr. 
 
 The binary can reuse complete per-file results from a bounded on-disk cache.
 Lookup follows the verified source open and bounded read. The key hashes the
-original bytes with the discovered path, effective ranks, selected rules, record
-format and executable digest. The cache stores rule and category keys, declaration
+original bytes with the discovered path, effective ranks, selected rules,
+effective per-file ignores, record format and executable digest. The source bytes
+cover both inline and file-level directives. The cache stores rule and category keys, declaration
 names and byte spans. The runner rebuilds locations and excerpts, and applies the
 same reporting budget and ordering in both paths. Publication uses a single
 staging file and atomic replacement under a writer lock. Each key probes up to

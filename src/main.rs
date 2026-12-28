@@ -7,6 +7,7 @@ mod install_completions;
 mod json_reporter;
 mod reporter;
 mod runner;
+mod suppression;
 mod worker;
 
 use clap::{CommandFactory, Parser};
@@ -127,6 +128,7 @@ fn run() -> io::Result<ExitCode> {
         .then(|| cache::Cache::open(cache_dir.as_deref(), &config))
         .flatten();
     let result = runner::check(
+        &cwd,
         discovery::discover(&cwd, &paths, &config.exclusions, deadline),
         &config,
         cache.as_ref(),
