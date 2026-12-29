@@ -20,8 +20,8 @@ def fixture(name):
 
 class CompatibilityTests(unittest.TestCase):
     def test_wire_versions_render(self):
-        for name, expected in (("v1-completed.json", "processing error"),
-                               ("v2-completed.json", "Changed errors"),
+        for name, expected in (("v1-completed.json", "Processing errors"),
+                               ("v2-completed.json", "Processing errors changed"),
                                ("v2-skipped.json", "Intentionally skipped")):
             with self.subTest(name=name):
                 body = publisher.render(fixture(name), 13, "owner/repo")
@@ -78,7 +78,7 @@ class CompatibilityTests(unittest.TestCase):
                 publisher.render(report, 13, "owner/repo")
 
     def test_v2_completed_error_status_matrix(self):
-        cases = [("OK", dict(base=0, head=0, unchanged=0, added=0, removed=0, changed=0)),
+        cases = [("No diagnostic changes", dict(base=0, head=0, unchanged=0, added=0, removed=0, changed=0)),
                  ("unchanged_errors", dict(base=1, head=1, unchanged=1, added=0, removed=0, changed=0)),
                  ("new_errors", dict(base=0, head=1, unchanged=0, added=1, removed=0, changed=0)),
                  ("errors_resolved", dict(base=1, head=0, unchanged=0, added=0, removed=1, changed=0)),
@@ -86,19 +86,19 @@ class CompatibilityTests(unittest.TestCase):
         for status, counts in cases:
             report = fixture("v2-completed.json")
             project = report["projects"][0]
-            project["statuses"] = [] if status == "OK" else [status]
+            project["statuses"] = [] if status == "No diagnostic changes" else [status]
             project["processing_error_counts"] = counts
             project["failed_files"] = [counts["base"], counts["head"]]
             project["processing_error_examples"] = []
             with self.subTest(status=status):
-                self.assertIn(publisher.STATUS_LABELS.get(status, status), publisher.render(report, 13, "owner/repo"))
+                self.assertIn(("existing errors" if status == "unchanged_errors" else publisher.STATUS_LABELS.get(status, status)), publisher.render(report, 13, "owner/repo"))
 
     def test_examples_are_escaped_and_null_metrics_remain_unavailable(self):
         report = fixture("v2-completed.json")
         report["projects"][0]["processing_error_examples"][0]["message"] = "</code><script>|`\n@user"
         body = publisher.render(report, 13, "owner/repo")
         self.assertNotIn("<script>", body)
-        self.assertIn("&lt;script&gt;", body)
+        self.assertIn("&#60;script&#62;", body)
         self.assertIn("Unavailable", body)
         self.assertNotIn("+0.00%", body)
 

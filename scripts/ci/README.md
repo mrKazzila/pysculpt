@@ -155,7 +155,8 @@ reports the largest resident-set high-water mark, in KiB, across the process
 and its waited-for children. It does not sum simultaneously resident memory.
 When the runner permits hardware counters, a separate warm invocation of
 `perf stat` counts instructions with child-process inheritance. Missing
-measurements are shown as `Unavailable` in Markdown summaries and PR comments,
+instruction measurements are shown as `N/A` in Markdown summaries and PR
+comments (other missing metrics as `Unavailable`),
 and remain `null` in machine-readable JSON. Missing values are never zero.
 Shared-runner load, system page caches,
 and pysculpt's bounded cache can affect comparisons and warm hit rates.
@@ -167,7 +168,8 @@ violation at the same path, scope, and declaration spans changes rule. Report
 schema errors, unexpected exits, crashes, and timeouts are recorded separately.
 Timing deltas require the same file counts and processing errors on both sides.
 Completed checks with matching errors retain their measurements and display the
-Unchanged errors status. There are no blocking regression thresholds.
+No diagnostic changes status with an existing-error count when diagnostics
+match. There are no blocking regression thresholds.
 
 To run locally on Linux with Git, GNU time, and Python 3.11+, build both
 revisions with `cargo build --locked --release` in separate checkouts or target
@@ -389,8 +391,8 @@ build input changes invalidate BASE binaries.
 Version 2 reports compare processing-error multisets independently from lint
 findings, including duplicates, normalized paths, kind, message and coordinates.
 Same-file removed/added identities are paired deterministically as changed
-errors. Simultaneous new and resolved identities are retained under Changed
-errors. The detailed JSON includes all identities and file counters; publication
+errors. Simultaneous new and resolved identities are retained under Processing
+errors changed. The detailed JSON includes all identities and file counters; publication
 contains bounded counters. File-count or error-identity differences suppress
 performance percentages. Incomplete runs retain timeout, crash, invalid-output
 or instability statuses. Version 1 publication records remain supported.
@@ -435,3 +437,25 @@ release build and the declared MSRV test/build recipe passed. The CLI contract
 suite passed 15 scenarios; pyproject initialization passed 14 with two expected
 platform skips (Linux ACL and Windows DACL cases on macOS). No release workflow,
 publication, push or repository-setting operation was performed.
+
+### Comparison report presentation
+
+Instruction counters may be unavailable on GitHub-hosted runners; `N/A` never
+changes JSON nulls to zero. Status text derives diagnostic changes from all
+three difference counts and retains simultaneous failure statuses. Performance
+measurements remain informational.
+
+Processing errors appear in bounded, escaped details grouped by project, with
+BASE/HEAD totals and existing, new, removed and changed counts. Missing structured
+locations are explicit. Incomplete comparisons retain observed error samples with
+unavailable totals and transition mappings. The generated Markdown (also used for
+the job summary) can label individual transitions using detailed comparison data. Publication v2
+contains only combined samples, so comments show individual transition labels
+only when all errors belong to one category; mixed samples refer to detailed
+JSON for identity mapping. Neither v1 nor v2 wire fields change.
+
+Comment formatting uses trusted default-branch code and becomes visible after
+merge. Verify completed and skipped runs, fork PR publication, artifact links,
+and stale-comment protection on GitHub after rollout.
+
+See [before/after fixture reports](benchmark-report-examples.md).
