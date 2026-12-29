@@ -114,6 +114,39 @@ fn warm_hits_reuse_unicode_results_across_reporters_and_keep_processing_errors()
 }
 
 #[test]
+fn cache_hits_survive_narrower_cli_targets() {
+    let p = Project::new();
+    fs::create_dir(p.root.join("pkg")).unwrap();
+    fs::create_dir(p.root.join("other")).unwrap();
+    p.put("pysculpt.toml", "[lint]\nselect = [\"PSC001\"]\n");
+    p.put("pkg/a.py", SOURCE);
+    p.put("other/c.py", "x = 1\n");
+
+    let broad = ["check", ".", "-q"];
+    let cold = p.run(&broad);
+    assert_eq!(cold.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&cold.stdout).contains("PSC001"));
+    same(&cold, &p.run(&["check", ".", "-q", "--no-cache"]));
+    assert_eq!(p.entries().len(), 2);
+    assert!(p.cache.join(".pysculpt-check-cache/clean.entry").is_file());
+    let entry = p
+        .entries()
+        .into_iter()
+        .find(|entry| entry.file_name().unwrap() != "clean.entry")
+        .unwrap();
+    stamp(&entry);
+    let pending = p.cache.join(".pysculpt-check-cache/pending");
+
+    assert_warm_hit(&p, &["check", "pkg/a.py", "-q"], &cold, &pending);
+    assert_warm_hit(&p, &["check", "pkg", "-q"], &cold, &pending);
+    assert_warm_hit(&p, &broad, &cold, &pending);
+    assert!(
+        stamped(&entry),
+        "a.py must retain its cached violation entry"
+    );
+}
+
+#[test]
 fn bytes_and_file_paths_invalidate_independently_of_metadata() {
     let p = Project::new();
     p.put("file.py", SOURCE);
