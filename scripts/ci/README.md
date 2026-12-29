@@ -199,6 +199,56 @@ not synchronize or enable the v2 producer: workflow_run uses trusted main code.
 Use a Draft PR for the compatibility change until review and required CI finish.
 No schema negotiation flag or publication-error suppression is needed.
 
+## Job execution timeouts
+
+Runner-based jobs have explicit execution limits. Reusable workflow callers
+take their limits from the concrete jobs. These limits apply to runner
+execution. GitHub still manages runner allocation and environment approvals.
+[GitHub job limit](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idtimeout-minutes) ·
+[Environment protections](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/control-deployments#using-environments)
+
+| Workflow and jobs | Before (minutes) | Current (minutes) |
+| --- | ---: | ---: |
+| CI / Checks — Lint, Test Linux, Test Windows, MSRV, Tooling, Check All | Default | 10, 15, 20, 15, 5, 5 |
+| CI / Checks — Audit workflows, Audit dependencies | 10, 25 | 10, 25 |
+| CI / macOS — Test macOS | Default | 20 |
+| Release / Build artifacts — target matrix, assembly | Default | 60, 20 |
+| Release / Publish to PyPI — Verify artifacts, Publish to TestPyPI, Verify TestPyPI, Publish to PyPI | Default | 15, 20, 20, 20 |
+| Release / Publish to PyPI — Verify PyPI | New job | 30 |
+| Release / Create GitHub draft — draft | Default | 10 |
+| Release / Retry infrastructure failures — controller | 190 | 190 |
+| CI / Compare with main — scope, compare | 5, 75 | 5, 75 |
+| CI / Publish comparison — publish | 5 | 5 |
+| CI / Prepare benchmark cache — prepare | 30 | 30 |
+| Corpus cache — manifest, corpus | 5, 15 | 5, 15 |
+| CI / Coverage — coverage | 30 | 30 |
+| Docs / Check links — links | 12 | 12 |
+| CI / Package validation — select, validate | 5, 45 | 5, 45 |
+
+GitHub's default job execution limit is 360 minutes. Two recent successful CI
+samples put lint at 22–26 seconds, Linux tests at 79–89 seconds, Windows at
+186–196 seconds, macOS at 127–142 seconds, and MSRV at 78–97 seconds. Tooling
+took 17–19 seconds, Check All 3 seconds, workflow audit 21–26 seconds, and
+dependency audit 140–155 seconds. Allow extra time for cold toolchains, dependency
+downloads and slower runners, especially Windows and macOS.
+[CI checks run](https://github.com/mrKazzila/pysculpt/actions/runs/52523782330) ·
+[macOS run](https://github.com/mrKazzila/pysculpt/actions/runs/52521804424)
+
+Two recent artifact builds ran successful targets in 159–564 seconds, with
+Intel macOS slowest. Assembly took 12–20 seconds. The 60-minute target budget
+covers cold native and manylinux builds, interpreter setup and the complete
+seven-Python matrix. In the previous publication run, artifact approval took 9
+seconds, staging upload and verification took 26 and 9 seconds respectively,
+PyPI upload took 38 seconds and draft creation took 21 seconds. The larger
+publication budgets allow artifact transfers, registry propagation and isolated
+installs. The new production verifier has no baseline hosted timing. Its
+24-minute verifier deadline leaves six minutes for runner steps and reporting.
+[Tagged build](https://github.com/mrKazzila/pysculpt/actions/runs/52465744984) ·
+[Previous publication](https://github.com/mrKazzila/pysculpt/actions/runs/52474946089)
+
+A timed-out job blocks downstream release gates. The runner recovery controller continues to use its existing three-attempt
+budget and allocation-only evidence.
+
 ## Release runner recovery
 
 `Release / Retry infrastructure failures` observes completed `Release / Build

@@ -104,9 +104,11 @@ publishes to PyPI nor creates a GitHub Release.
 
 Release builds also have [conservative runner allocation recovery](scripts/ci/README.md#release-runner-recovery)
 with a shared three-attempt limit. Ordinary compilation/test failures remain
-blocking. The manual publisher supports [optional TestPyPI staging](scripts/release/README.md#publication-and-optional-testpypi-staging),
-disabled until the owner configures its Trusted Publisher, environment and
-repository variable. Staging does not remove production environment approval.
+blocking. The manual tagged publisher requires successful TestPyPI publication
+and verification before the production environment approval. The GitHub draft
+requires successful production PyPI verification. See the [release sequence and
+recovery guide](scripts/release/README.md#publication-sequence) and the [job timeout
+policy](scripts/ci/README.md#job-execution-timeouts).
 
 `CI / Compare with main` builds the exact PR base and head independently on Linux
 and uploads observation-only results. The [comparison tooling](scripts/ci/)

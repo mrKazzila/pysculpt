@@ -24,6 +24,11 @@ their tool versions.
 With Python 3.11+ and uv, `just test-python` verifies the native local release
 wheel in `dist/python` across Python 3.9–3.15. `just test-pypi VERSION` verifies
 an exact published version on that same matrix. Neither recipe builds a wheel.
+`just test-pypi VERSION` is a compatibility check for a published version.
+The [release registry verifier](../scripts/verification/README.md#approved-registry-verification)
+also requires the approved five-wheel manifest and verifies registry bytes before
+installation. `just test-tooling` exercises both registries and workflow gates
+with offline fixtures.
 See [release verification](../scripts/verification/README.md) for wheel selection,
 interpreter isolation, syntax fixtures, and failure reporting.
 

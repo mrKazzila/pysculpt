@@ -1,4 +1,4 @@
-"""Mocked registry, artifact and installer regression tests; never publishes."""
+"""Mocked staging reconciliation and production gate tests; never publishes."""
 from copy import deepcopy
 import json
 import os
@@ -129,6 +129,41 @@ class StagingTests(unittest.TestCase):
             self.assertFalse(production_allowed(staging_verify=status))
             self.assertFalse(production_allowed(verify=status))
         self.assertFalse(production_allowed(cancelled=True))
+
+    def test_missing_or_obsolete_setting_cannot_bypass_staging(self):
+        workflow = (ROOT / ".github/workflows/publish-pypi.yml").read_text()
+        self.assertNotIn("TEST_PYPI_ENABLED", workflow)
+        staging_publish = workflow.split("  testpypi:\n", 1)[1].split("  verify_testpypi:", 1)[0]
+        self.assertIn("    needs: verify", staging_publish)
+        self.assertNotIn("\n    if:", staging_publish)
+        self.assertIn("if: steps.reconcile.outputs.upload == 'true'", staging_publish)
+        self.assertIn("needs: [verify, testpypi]", workflow)
+        self.assertIn("needs: [verify, testpypi, verify_testpypi]", workflow)
+
+    def test_verification_and_draft_require_success_with_read_only_verifiers(self):
+        workflow = (ROOT / ".github/workflows/publish-pypi.yml").read_text()
+        sections = re.split(r"^  ([a-z_]+):\n", workflow.split("\njobs:\n")[1], flags=re.MULTILINE)
+        jobs = dict(zip(sections[1::2], sections[2::2]))
+        for job, needs in (("verify_testpypi", "[verify, testpypi]"), ("verify_pypi", "publish"),
+                           ("github_release", "verify_pypi")):
+            with self.subTest(job=job):
+                self.assertIn(f"    needs: {needs}\n", jobs[job])
+                # GitHub's default success() condition applies to the dependency.
+                self.assertNotIn("\n    if:", jobs[job])
+        for job in ("verify_testpypi", "verify_pypi"):
+            with self.subTest(job=job):
+                verifier = jobs[job]
+                self.assertIn("    permissions:\n      actions: read\n      contents: read\n    env:", verifier)
+                for forbidden in ("environment:", "id-token:", "secrets.", "gh-action-pypi-publish", "password:"):
+                    self.assertNotIn(forbidden, verifier)
+                self.assertIn("retention-days: 30", verifier)
+        self.assertIn("steps.approval.outputs.artifact-id", jobs["verify"])
+        self.assertIn("artifact-ids: ${{ needs.verify.outputs.artifact }}", jobs["publish"])
+        self.assertIn("artifact: ${{ needs.verify.outputs.artifact }}", jobs["publish"])
+        self.assertIn("APPROVED_ARTIFACT: ${{ needs.publish.outputs.artifact }}", jobs["verify_pypi"])
+        self.assertIn("artifact-ids: ${{ env.APPROVED_ARTIFACT }}", jobs["verify_pypi"])
+        self.assertIn("run-id: ${{ github.run_id }}", jobs["verify_pypi"])
+        self.assertNotIn("github.run_attempt", jobs["verify_pypi"].split("- name: Upload verification report")[0])
 
     def test_workflow_retains_security_and_exact_artifact_paths(self):
         workflow = (ROOT / ".github/workflows/publish-pypi.yml").read_text()

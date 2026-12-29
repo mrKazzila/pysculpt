@@ -91,8 +91,8 @@ class QualityTests(unittest.TestCase):
         self.assertIn("needs: [lint, test, msrv, tooling, workflow_security, dependencies]", gate)
         self.assertNotIn("macos", ci.lower())
         self.assertNotIn("compare", gate)
-        self.assertIn("{os: ubuntu-24.04, platform: Linux}", ci)
-        self.assertIn("{os: windows-2025, platform: Windows}", ci)
+        self.assertRegex(ci, r"\{os: ubuntu-24\.04, platform: Linux[,}]")
+        self.assertRegex(ci, r"\{os: windows-2025, platform: Windows[,}]")
         self.assertNotIn("continue-on-error", ci)
 
     def test_macos_is_reusable_and_release_requires_both_gates(self):
