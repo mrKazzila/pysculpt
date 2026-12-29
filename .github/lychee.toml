@@ -1,0 +1,3 @@
+# The wrapper supplies the tracked public Markdown inputs and the repository root.
+include_fragments = "anchor-only"
+exclude_all_private = true

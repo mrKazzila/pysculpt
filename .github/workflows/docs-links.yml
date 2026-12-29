@@ -1,0 +1,48 @@
+name: Docs / Check links
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '*.md'
+      - '.github/*.md'
+      - 'docs/**'
+      - 'just/**/*.md'
+      - 'scripts/**/*.md'
+      - 'tests/**/*.md'
+      - '.github/lychee.toml'
+      - '.github/workflows/docs-links.yml'
+      - 'scripts/ci/check_links.py'
+  schedule:
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: docs-links-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  links:
+    name: Check documentation links
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Install Lychee
+        run: |
+          cd "$RUNNER_TEMP"
+          archive=lychee-x86_64-unknown-linux-gnu.tar.gz
+          curl --fail --silent --show-error --location --proto '=https' --max-time 60 \
+            -o "$archive" "https://github.com/lycheeverse/lychee/releases/download/lychee-v0.25.0/$archive"
+          echo "740b9737c542a8fb3f78e1c56542b72963b510c7183c2af15730d6f050d6481f  $archive" | sha256sum -c
+          tar -xzf "$archive" "${archive%.tar.gz}/lychee"
+          echo "$RUNNER_TEMP/${archive%.tar.gz}" >> "$GITHUB_PATH"
+      - name: Check internal links
+        run: python3 -B scripts/ci/check_links.py
+      - name: Check external links
+        if: ${{ !cancelled() }}
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        run: python3 -B scripts/ci/check_links.py --external
