@@ -24,7 +24,9 @@ docs/references/STYLEGUIDE.md is normative for structural categories and default
 Keep rendering, CLI arguments, configuration and filesystem traversal outside the
 core library. Do not execute analyzed Python or add source rewriting.
 
-For changes, explain the behavior and add focused regression coverage. Run:
+For changes, explain the behavior and add focused regression coverage. Install
+the pinned registry parser in your Python environment for the
+[tooling tests](tests/tooling/README.md#usage). Run the following checks.
 
 ```sh
 cargo fmt --all -- --check

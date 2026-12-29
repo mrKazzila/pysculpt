@@ -25,4 +25,9 @@ These offline Python regression tests cover CI reports, release preparation and 
 
 ## Usage
 
-With Python 3.11+, run `just test-tooling` or `python3 -B -m unittest discover -s tests/tooling -p 'test_*.py'` from the repository root. Tests use offline fixtures and mocks.
+With Python 3.11+, install the pinned registry parser from
+[requirements-registry.txt](../../scripts/verification/requirements-registry.txt)
+in your development environment, then run `just test-tooling` from the
+repository root. The direct command is
+`python3 -B -m unittest discover -s tests/tooling -p 'test_*.py'`. Tests use
+offline fixtures and mocks.

@@ -69,18 +69,27 @@ Both verification jobs run on Linux x86_64 with read-only permissions. They
 validate the approved manifest's source ref, commit, version, build run, publisher
 run and wheel hashes. The manifest travels with the approved wheels under an
 immutable workflow artifact ID. Production verification receives the ID from the
-successful production publication job, including on a failed-job rerun.
+successful production publication job, including on a failed-job rerun. The
+hosted verifier requires one canonical positive decimal artifact ID in the
+downloader's safe integer range. Historical local inventory checks can use a
+retained bundle and the registry helper directly.
 
 The verifier uses the version-specific JSON API and the project's Simple JSON API
 on the selected registry. Both must show the exact approved five wheels with
-matching advertised SHA256 hashes and direct download URLs. The release rejects
-duplicates, unexpected files, yanked entries, mismatched identities and unsafe
-URLs. Downloads use only the matching registry's Python Hosted file domain.
+matching advertised SHA256 hashes and direct download URLs. The Simple API
+inventory selects wheels and source distributions by normalized project name
+and PEP 440 version. The approved filenames still have to match exactly. The
+release rejects unexpected and duplicate files, ambiguous metadata, yanked
+entries, mismatched identities and unsafe URLs. Downloads use only the matching registry's Python Hosted file domain.
 Requests reject redirects before following them. Metadata is capped at 4 MiB per
 response and wheel downloads at 100 MiB per file. Requests have a 30-second
-socket timeout. Missing files and transient transport or HTTP errors can retry up
-to 12 times at 15-second intervals between observations. The verifier has a
-14-minute TestPyPI deadline and a 24-minute PyPI deadline, including installations.
+socket timeout. Missing files and selected transient transport or HTTP errors
+can retry up to 12 times at 15-second intervals between observations.
+Incomplete responses, including premature EOF with a declared Content-Length,
+can retry after partial bytes are discarded. Complete-response checksum
+mismatches and TLS certificate or hostname failures are terminal. The
+verifier has a 14-minute TestPyPI deadline and a 24-minute PyPI deadline,
+including installations.
 
 The verifier downloads every wheel through the validated Simple API links and
 hashes the bytes against the approved manifest. Its exact Linux x86_64 wheel is
