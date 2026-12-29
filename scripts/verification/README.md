@@ -47,12 +47,20 @@ download/network, installation, identity and scenario errors are FAIL. All rows
 are attempted; both FAIL and UNSUPPORTED produce a nonzero overall exit status.
 Unsupported host platforms and missing wheels are reported before installation.
 
-Release acceptance in `release-artifacts.yml` builds each target payload once,
-retains native archive, binary equivalence, resource and full regression checks,
-then runs the Python matrix on the host against that same wheel. Linux runs the
-matrix outside the manylinux build container. The Python matrix is absent from
-ordinary development CI. Cross-platform results require the five native release
-runners; a successful local run only establishes compatibility on that host.
+The production `release-artifacts.yml` workflow builds each target payload once
+and requires native archive, binary equivalence, resource, and full regression
+checks. It also requires all seven Python versions on each of the five targets
+against those same wheels. Linux runs the matrix on the host outside the
+manylinux build container. Cross-platform results require all five native runners.
+
+The separate `CI / Package validation` workflow skips recognized prose-only PR
+changes and otherwise defaults to reduced validation. Reduced mode builds the
+Linux x86_64 release-format wheel and checks two representative versions,
+Python 3.9 and 3.15. The `build-all-wheels` label selects full validation across
+all five targets and all seven Python versions. Manual dispatch offers the same
+two modes. New commits and changes to `build-all-wheels` supersede validation
+for the same PR. Other PRs, manual dispatches, and release workflows run
+independently. See the [CI guide](../ci/README.md#package-validation).
 
 ## Source syntax compatibility
 

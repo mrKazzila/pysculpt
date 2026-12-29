@@ -127,15 +127,19 @@ outside Check All and release publication.
 
 - **CI / Coverage** runs on PRs and pushes to `main` and on manual dispatch.
   It reports LLVM line and region coverage for Rust tests and the portable
-  CLI acceptance suites. Run `just coverage` locally.
-- **Docs / Check links** runs on documentation PRs, weekly, and on manual
-  dispatch. Internal findings fail the check. External findings are advisory
-  on PRs. Run `just check-links` offline and `just check-links-external` online.
+  CLI acceptance suites, plus direct parser worker execution and strict profile
+  integrity checks. Run `just coverage` locally.
+- **Docs / Check links** checks internal links offline on every PR to `main`.
+  It scans external links on relevant documentation PRs, weekly, and on manual
+  dispatch. External failures and incomplete scans are advisory on PRs and
+  fail scheduled and manual runs. Run `just check-links` offline and
+  `just check-links-external` online.
 - **CI / Package validation** runs on PRs to `main` and on manual dispatch.
-  It normally builds one Linux x86_64 wheel and skips package builds for
-  recognized prose-only changes. Apply `build-all-wheels` or enable the
-  full dispatch input to verify all five release targets. Run
-  `just validate-package` against a locally built release-format wheel.
+  Reduced mode checks the Linux x86_64 wheel on Python 3.9 and 3.15. Recognized
+  prose-only changes skip builders. Apply `build-all-wheels` or enable the full
+  dispatch input to check all five targets on Python 3.9 through 3.15. New
+  commits and changes to that label cancel superseded validation for the same
+  PR. Run `just validate-package` against a locally built release-format wheel.
 
 See the [quality and package CI guide](scripts/ci/README.md#coverage-links-and-package-validation)
 for tool versions, artifacts, and failure triage.

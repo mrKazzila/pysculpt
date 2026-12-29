@@ -15,7 +15,7 @@ recommended Rulesets. Comparison remains observation-only.
 | Workflow | Events | Jobs and retained reports |
 | --- | --- | --- |
 | `CI / Coverage` | PR and push to `main`, manual dispatch | One Ubuntu job, 30-minute cap. HTML, LCOV, LLVM JSON and Markdown retained for 14 days. |
-| `Docs / Check links` | Documentation PRs to `main`, Monday 07:23 UTC, manual dispatch | One Ubuntu job, 12-minute cap. Findings are in the Actions summary. |
+| `Docs / Check links` | Every PR to `main`, Monday 07:23 UTC, manual dispatch | One Ubuntu job, 12-minute cap. Findings are in the Actions summary. |
 | `CI / Package validation` | PRs to `main`, including additions and removals of `build-all-wheels`, and manual dispatch | One short Ubuntu selector with a 5-minute cap, then zero, one or five builders with 45-minute caps. Wheels and validation logs retained for 7 days. |
 
 ### Coverage
@@ -25,7 +25,11 @@ and the Rust `llvm-tools-preview` component, then run `just coverage` with
 Bash and Python 3.11+. The recipe runs locked all-feature Rust tests and the
 two portable Python acceptance suites against an instrumented debug binary.
 The reports measure pysculpt Rust source reached by those tests, including
-normally exiting subprocesses. Coverage builds and profiles live under
+normally exiting subprocesses. The direct worker harness sends valid and
+invalid Python requests to the instrumented parser worker, checks the responses,
+and closes stdin so its LLVM counters can flush. It supplements the end-to-end
+CLI acceptance suites, which still exercise production worker isolation and
+shutdown. Coverage builds and profiles live under
 `target/coverage-build`, and reports are in `target/coverage`. Inspect
 `html/index.html` there to find uncovered code. Dependency and toolchain
 sources, separate test sources, examples, and benchmark sources are excluded
@@ -35,10 +39,19 @@ differ across operating systems.
 LLVM reports covered and missed lines and mapping regions. A region can be
 smaller than a line. Branch coverage is unavailable with this configuration
 and the workflow uses no percentage threshold. Abruptly stopped workers can
-lose their counters or leave truncated profiles. LLVM warns about malformed
-profiles and merges the valid ones. A failed test or a merge with no valid
-profiles fails the job. Expect an instrumented compile plus the two portable
-suites and report rendering on each fresh runner.
+lose counters before producing a file. The initialization acceptance suite
+still injects a one-byte file-size limit and checks the failed write. Its
+child's raw profile goes to an isolated path and is the one expected exclusion.
+
+Ordinary profiles go through a single strict LLVM merge. Empty or malformed
+ordinary profiles fail measurement and withhold the coverage metrics. The
+Markdown and `profile-health.json` reports show the measurement status and
+counts for discovered, merged, expected excluded, and unexpected invalid
+profiles. `COMPLETE` means the measured dataset passed integrity and worker
+counter checks with the documented exclusion. `FAILED` means the dataset or
+report generation failed. HTML, LCOV, LLVM JSON, and Markdown coverage totals
+come from the same merged dataset. Expect an instrumented compile plus the two
+portable suites and report rendering on each fresh runner.
 
 ### Documentation links
 
@@ -53,20 +66,29 @@ the scope. The Python syntax and publication fixture guides are included.
 fragments, including duplicate-heading slugs. Lychee also understands static
 HTML anchors. Links rendered only by JavaScript, GitHub UI-generated anchors
 such as line references, and site-specific transformations cannot be verified
-locally. Fix internal findings at their reported source and rerun the recipe.
+locally. The offline check runs on every PR to `main`, including PRs that
+rename or delete a linked file without editing its referring page. Fix internal
+findings at their reported source and rerun the recipe. Check All remains the
+required Ruleset status.
 
 `just check-links-external` uses Lychee for HTTP(S) URL discovery and an
 unauthenticated HTTP checker for requests. It validates public DNS answers
 and connects to a validated address on each redirect, with a six-second
 socket timeout, one retry for transient failures, four concurrent checks,
-and up to four redirects. It checks endpoint reachability without verifying
-remote fragments or running page code. Non-public addresses, non-default
-ports and URL credentials are excluded and reported. Rate limits, access
-restrictions and transient network failures have separate result categories.
-Confirmed broken links fail scheduled and manual checks and are advisory on
-PRs. The summary lists the source document, URL, and finding. Check transient
-or access-restricted results from the destination before editing links.
-Runtime depends on response latency and retries.
+and up to four redirects. A three-minute scan deadline bounds DNS, connections,
+response headers, retries, and redirects. If time runs out, the report retains
+completed findings and counts unfinished URLs as unresolved. The checker
+verifies endpoint reachability. Non-public addresses, non-default ports and
+URL credentials are excluded and reported.
+
+The external scan runs weekly, on manual dispatch, and for PRs that change
+public Markdown or link-check tooling. `SUCCESS` means every eligible URL was
+verified. `FAILED` means at least one confirmed broken link. `INCOMPLETE` covers
+transient network errors, rate limits, access restrictions, unresolved URLs,
+and an explicitly reported empty eligible set. The summary gives separate
+verified, broken, transient, excluded and unresolved counts. Both non-success
+outcomes fail scheduled and manual checks. PR scans report the same outcomes
+and findings as advisory results.
 
 ### Package validation
 
@@ -81,7 +103,10 @@ and 3.15 environments, and runs the portable package smoke scenarios.
 
 A PR with `build-all-wheels` or a manual dispatch with **full** enabled uses all
 five release runners and verifies Python 3.9 through 3.15 on each. Label changes
-have their own PR activity events. A member with labeling permission can
+have their own PR activity events. A new commit or a change to this label
+cancels the superseded run for that PR. Different PRs, unrelated label
+events, manual runs, and release workflows have independent concurrency
+groups. A member with labeling permission can
 request this for a fork under the repository's existing fork workflow approval
 policy. Review the fork revision and expected runner cost before applying the
 label. A full run uses five runner allocations, including both macOS
@@ -96,7 +121,22 @@ failures. Artifacts are named `package-validation-<target>` and retained inside
 the validation run. This workflow has read-only repository permissions and
 uses no publishing environments, credentials or trusted caches. Production
 publication checks the tagged release workflow identity and accepts its
-assembled distribution artifact only.
+assembled distribution artifact only. The production artifact workflow requires
+its native verification and Python 3.9 through 3.15 compatibility checks on all
+five targets. See the [release verification guide](../verification/README.md).
+
+### Hosted acceptance checklist
+
+- Run coverage on Ubuntu and inspect the profile health report, worker counters,
+  and consistency across artifacts.
+- Observe the offline link job on a PR that changes only a linked non-Markdown
+  target. Confirm advisory external results on a documentation PR and gating
+  behavior on scheduled or manual runs.
+- Observe reduced and full package validation on a PR. Verify cancellation
+  after a new commit and after adding and removing `build-all-wheels`, and
+  verify independent runs for a second PR and manual dispatch.
+- Exercise the digest-pinned manylinux build and wheel compatibility checks
+  on Linux x86_64 and ARM64. Record the full run across all five native targets.
 
 ## Pull request comparison
 

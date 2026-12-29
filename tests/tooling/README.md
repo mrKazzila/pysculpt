@@ -8,9 +8,9 @@ These offline Python regression tests cover CI reports, release preparation and 
 
 | Test file | Coverage |
 | --- | --- |
-| [test_coverage.py](test_coverage.py) | LLVM summary totals and unavailable metrics. |
-| [test_docs_links.py](test_docs_links.py) | Local link findings, external classification, and public-address request restrictions. The optional fragment integration test uses Lychee. |
-| [test_package_ci.py](test_package_ci.py) | Package scope, label and dispatch modes, exact targets and wheel metadata, workflow boundaries, and production rejection of PR run identities. |
+| [test_coverage.py](test_coverage.py) | LLVM summary totals, unavailable metrics, and strict profile integrity with optional LLVM tools. |
+| [test_docs_links.py](test_docs_links.py) | External failure and deadline handling, PR trigger policy, and public-address restrictions. Optional Lychee cases cover fragments and missing file targets. |
+| [test_package_ci.py](test_package_ci.py) | Package scope, label and dispatch modes, exact targets and wheel metadata, workflow concurrency and boundaries, and production rejection of PR run identities. |
 | [test_publisher_compat.py](test_publisher_compat.py) | Real v1/v2 producer wire fixtures, explicit skips, error statuses, malformed records and artifact/identity checks. |
 | [test_benchmark_cache.py](test_benchmark_cache.py) | Corpus pack round trips, corruption and revision fallback, exact binary identity, conservative skip decisions, processing-error multisets and cache trust contracts. |
 | [test_cache_report.py](test_cache_report.py) | Cache Markdown/JSON reports, full revisions, lookup and save distinctions, invalid recovery, unavailable measurements, escaping, failed preparation and Node.js 24 action pins. |
