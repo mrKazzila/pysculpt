@@ -1,7 +1,7 @@
 """Check public Markdown targets and summarize internal and external findings."""
 import argparse
 from collections import Counter
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import closing
 import html
 import http.client
@@ -12,10 +12,12 @@ from pathlib import Path
 import socket
 import ssl
 import subprocess
+import sys
 import time
 from urllib.parse import urldefrag, urljoin, urlsplit
 
 TIMEOUT = 6
+SCAN_TIMEOUT = 180
 RETRIES = 1
 CONCURRENCY = 4
 REDIRECT_LIMIT = 4
@@ -26,28 +28,33 @@ GITHUB_DOCS = {".github/CODE_OF_CONDUCT.md", ".github/SECURITY.md",
                ".github/pull_request_template.md"}
 
 
+def public_doc(path):
+    name = path.as_posix()
+    if not (len(path.parts) == 1 or path.parts[0] in {"docs", "just", "scripts", "tests"}
+            or name in GITHUB_DOCS):
+        return False
+    return (path.parts[:2] not in {("tests", "fixtures"), ("tests", "tooling")}
+            or name in FIXTURE_DOCS or name == "tests/tooling/README.md")
+
+
 def public_markdown():
     tracked = subprocess.check_output(["git", "ls-files", "-z", "--", "*.md"])
     for name in filter(None, map(os.fsdecode, tracked.split(b"\0"))):
         path = Path(name)
-        if (len(path.parts) == 1 or path.parts[0] in {"docs", "just", "scripts", "tests"}
-                or name in GITHUB_DOCS):
-            if (path.parts[:2] in {("tests", "fixtures"), ("tests", "tooling")}
-                    and name not in FIXTURE_DOCS and name != "tests/tooling/README.md"):
-                continue
+        if public_doc(path):
             if path.is_file() and not path.is_symlink() and Path.cwd() in path.resolve().parents:
                 yield f"./{name}"
             else:
                 raise ValueError(f"Expected a tracked Markdown file inside the checkout: {name!r}")
 
 
-def lychee(options, files):
+def lychee(options, files, timeout=60):
     env = {key: value for key, value in os.environ.items()
            if key.upper() not in {"GITHUB_TOKEN", "GH_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GH_ENTERPRISE_TOKEN"}}
     return subprocess.run(
         ["lychee", "--config", ".github/lychee.toml", "--root-dir", str(Path.cwd()),
          "--format", "json", *options, "--", *files],
-        env=env, stdout=subprocess.PIPE, text=True, timeout=60, check=False,
+        env=env, stdout=subprocess.PIPE, text=True, timeout=timeout, check=False,
     )
 
 
@@ -99,22 +106,26 @@ def endpoint(url):
     except ValueError as error:
         raise Excluded(str(error)) from error
     addresses = socket.getaddrinfo(parsed.hostname, port, type=socket.SOCK_STREAM)
-    if not addresses or any(not public_address(entry[4][0]) for entry in addresses):
+    if not addresses:
+        raise OSError("DNS returned no addresses")
+    if any(not public_address(entry[4][0]) for entry in addresses):
         raise Excluded("DNS resolved to a non-public or special-use address")
     # Prefer IPv4 where available, including on runners without IPv6 routes.
-    address = min(addresses, key=lambda entry: entry[0] != socket.AF_INET)[4][0]
-    return parsed, port, address
+    family, kind, protocol, _, address = min(addresses, key=lambda entry: entry[0] != socket.AF_INET)
+    return parsed, port, (family, kind, protocol), address
 
 
 def request(url, method):
-    parsed, port, address = endpoint(url)
+    parsed, port, socket_args, address = endpoint(url)
     path = parsed.path or "/"
     if parsed.query:
         path += f"?{parsed.query}"
     # Pin the socket to the address we validated. HTTP keeps the original Host,
     # and TLS still authenticates that hostname. No proxy or cookie jar is used.
     with closing(http.client.HTTPConnection(parsed.hostname, port, timeout=TIMEOUT)) as connection:
-        connection.sock = socket.create_connection((address, port), timeout=TIMEOUT)
+        connection.sock = socket.socket(*socket_args)
+        connection.sock.settimeout(TIMEOUT)
+        connection.sock.connect(address)
         if parsed.scheme == "https":
             connection.sock = TLS.wrap_socket(connection.sock, server_hostname=parsed.hostname)
         connection.request(method, path, headers={"User-Agent": "pysculpt-docs-link-check"})
@@ -145,29 +156,90 @@ def check_url(url):
         time.sleep(1)
 
 
-def external_report(dump):
+def scan_worker(urls):
+    # The parent can terminate this entire process even while getaddrinfo()
+    # blocks, or while a peer keeps a socket alive by slowly sending headers.
+    with ThreadPoolExecutor(max_workers=CONCURRENCY) as executor:
+        checks = {executor.submit(check_url, url): url for url in urls}
+        for future in as_completed(checks):
+            print(json.dumps([checks[future], *future.result()]), flush=True)
+
+
+def network_results(urls, deadline):
+    if not urls or deadline <= time.monotonic():
+        return {}
+    command = [sys.executable, "-B", __file__, "--external-worker"]
+    try:
+        scan = subprocess.run(
+            command, input=json.dumps(list(urls)).encode(), stdout=subprocess.PIPE,
+            timeout=max(0, deadline - time.monotonic()), check=False,
+        )
+        output = scan.stdout
+        if scan.returncode != 0:
+            print(f"Link scan subprocess exited with status {scan.returncode}", file=sys.stderr)
+    except subprocess.TimeoutExpired as error:
+        print("External link scan deadline exhausted.", file=sys.stderr)
+        output = error.stdout or b""
+    # A kill can interrupt a write. Only newline-terminated results count.
+    return {url: (category, detail) for url, category, detail in
+            (json.loads(line) for line in output.split(b"\n")[:-1])}
+
+
+def external_report(dump, deadline):
     sources = {}
-    findings = []
+    excluded = {}
     for line in dump.splitlines():
         entry = json.loads(line)
         url = urldefrag(entry["url"]).url
         if urlsplit(url).scheme not in {"http", "https"}:
             continue
-        if entry["excluded"]:
-            findings.append((entry["source"], url, "Excluded: Lychee configuration"))
-        else:
-            sources.setdefault(url, set()).add(entry["source"])
-    counts = Counter({"Excluded": len(findings)})
-    with ThreadPoolExecutor(max_workers=CONCURRENCY) as executor:
-        for url, (category, detail) in zip(sources, executor.map(check_url, sources)):
-            counts[category] += 1
-            if category != "OK":
-                findings.append((", ".join(sorted(sources[url])), url, f"{category}: {detail}"))
-    checked = sum(counts.values()) - counts["Excluded"]
-    stats = f"Checked {checked} unique HTTP(S) URLs (fragments omitted). " + "; ".join(
-        f"{label}: {counts[label]}" for label in
-        ("OK", "Broken", "Transient", "Rate limited", "Access restricted", "Excluded"))
-    return stats, findings, bool(counts["Broken"])
+        group = excluded if entry["excluded"] else sources
+        group.setdefault(url, set()).add(entry["source"])
+    for url in sources:
+        excluded.pop(url, None)
+    findings = [(", ".join(sorted(names)), url, "Excluded: Lychee configuration")
+                for url, names in excluded.items()]
+    counts = Counter({"Excluded": len(excluded)})
+    results = network_results(sources, deadline)
+    for url, names in sources.items():
+        category, detail = results.get(url, ("Unresolved", "Scan ended before verification"))
+        counts[category] += 1
+        if category != "OK":
+            findings.append((", ".join(sorted(names)), url, f"{category}: {detail}"))
+    transient = counts["Transient"] + counts["Rate limited"] + counts["Access restricted"]
+    eligible = counts["OK"] + counts["Broken"] + transient + counts["Unresolved"]
+    if counts["Broken"]:
+        outcome = "FAILED"
+    elif not eligible or transient or counts["Unresolved"]:
+        outcome = "INCOMPLETE"
+    else:
+        outcome = "SUCCESS"
+    stats = (f"{outcome}. Verified: {counts['OK']}, Broken: {counts['Broken']}, "
+             f"Transient: {transient}, Excluded: {counts['Excluded']}, "
+             f"Unresolved: {counts['Unresolved']}.")
+    if not eligible:
+        stats += " No eligible HTTP(S) URLs."
+    return stats, findings, outcome
+
+
+def relevant_docs(paths):
+    for name in paths:
+        path = Path(name)
+        if name in {".github/lychee.toml", ".github/workflows/docs-links.yml",
+                    "scripts/ci/check_links.py"} or (path.suffix == ".md" and public_doc(path)):
+            return True
+    return False
+
+
+def select_external():
+    from scripts.ci.package_scope import changed_paths
+
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    paths = changed_paths(event["pull_request"]["base"]["sha"])
+    if paths is None:
+        raise ValueError("Could not verify the PR file diff for external link selection")
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as file:
+        print(f"external={'true' if relevant_docs(paths) else 'false'}", file=file)
 
 
 def publish(title, stats, findings):
@@ -186,17 +258,33 @@ def publish(title, stats, findings):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--external", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--external", action="store_true")
+    modes.add_argument("--select-external", action="store_true")
+    modes.add_argument("--external-worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    title = "External documentation links" if args.external else "Internal documentation links"
+    if args.external_worker:
+        scan_worker(json.load(sys.stdin))
+        return 0
+    title = ("External documentation links" if args.external or args.select_external
+             else "Internal documentation links")
     try:
+        if args.select_external:
+            select_external()
+            return 0
+        deadline = time.monotonic() + SCAN_TIMEOUT
         files = list(public_markdown())
         if not files:
             raise ValueError("No public Markdown found")
         if args.external:
-            scan = lychee(["--dump", "--scheme", "http", "--scheme", "https"], files)
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("Scan deadline expired before URL discovery")
+            scan = lychee(["--dump", "--scheme", "http", "--scheme", "https"],
+                          files, timeout=min(remaining, 60))
             scan.check_returncode()
-            stats, findings, failed = external_report(scan.stdout)
+            stats, findings, outcome = external_report(scan.stdout, deadline)
+            failed = outcome != "SUCCESS"
         else:
             scan = lychee(["--offline"], files)
             if scan.returncode != 2:
@@ -204,7 +292,9 @@ def main():
             stats, findings = internal_report(json.loads(scan.stdout))
             failed = scan.returncode != 0
     except (OSError, ValueError, subprocess.SubprocessError) as error:
-        publish(title, "Link checker could not complete.", [("Checker", "", str(error))])
+        stats = ("INCOMPLETE. Link checker could not determine the URL inventory."
+                 if args.external or args.select_external else "Link checker could not complete.")
+        publish(title, stats, [("Checker", "", str(error))])
         return 1
     publish(title, f"{len(files)} Markdown files. {stats}", findings)
     return int(failed)
