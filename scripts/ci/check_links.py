@@ -144,7 +144,10 @@ def check_url(url):
                 if status not in {301, 302, 303, 307, 308} or not location:
                     category, detail = classify(status), f"HTTP {status}"
                     break
-                current = urldefrag(urljoin(current, location)).url
+                try:
+                    current = urldefrag(urljoin(current, location)).url
+                except ValueError:
+                    return "Broken", f"Malformed HTTP {status} redirect target"
             else:
                 return "Broken", "Redirect limit exceeded"
         except Excluded as error:

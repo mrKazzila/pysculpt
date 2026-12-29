@@ -1,4 +1,6 @@
 """Regression cases for documentation link findings and request policy."""
+from contextlib import redirect_stdout
+import io
 import json
 from pathlib import Path
 import shutil
@@ -125,6 +127,24 @@ class LinkTests(unittest.TestCase):
         self.assertEqual(outcome, "FAILED")
         self.assertIn("Verified: 1, Broken: 1, Transient: 0, Excluded: 0, Unresolved: 1", stats)
         self.assertEqual({url for _, url, _ in rows}, {bad, stalled})
+
+    def test_malformed_redirect_preserves_other_worker_results(self):
+        malformed = "https://example.com/redirect"
+        missing = "https://example.com/missing"
+        responses = {malformed: (302, "http://["), missing: (404, None)}
+        output = io.StringIO()
+
+        with (patch.object(links, "CONCURRENCY", 1),
+              patch.object(links, "request", side_effect=lambda url, _: responses[url]),
+              redirect_stdout(output)):
+            links.scan_worker([malformed, missing])
+
+        results = {url: (category, detail) for url, category, detail in
+                   map(json.loads, output.getvalue().splitlines())}
+        self.assertEqual(results, {
+            malformed: ("Broken", "Malformed HTTP 302 redirect target"),
+            missing: ("Broken", "HTTP 404"),
+        })
 
     def test_expired_deadline_does_not_start_network_scan(self):
         with patch.object(links.subprocess, "run") as run:
