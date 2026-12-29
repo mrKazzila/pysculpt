@@ -79,9 +79,9 @@ def verify_install(requested, directory, source, version, published=False):
     verify_smoke(binary, version, compatibility=True)
 
 
-def verify_matrix(source, version, published=False):
+def verify_matrix(source, version, published=False, *, pythons=None):
     results = []
-    for requested in PYTHONS:
+    for requested in PYTHONS if pythons is None else pythons:
         status, detail = "PASS", "installation, identity and CLI smoke scenarios"
         try:
             with tempfile.TemporaryDirectory(prefix="pysculpt-python-") as temp:
