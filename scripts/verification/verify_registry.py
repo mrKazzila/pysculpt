@@ -81,7 +81,7 @@ def verify(registry, bundle, report, *, seconds, pythons):
                 raise RegistryError("Approved artifact unavailable or invalid; inspect its identity and retention") from None
             report.update(source=manifest["source"], expected_files=manifest["files"])
             if os.environ.get("UV_SETUP", "success") != "success":
-                raise RegistryError("uv setup failed; inspect the installation step and retry verification")
+                raise RegistryError("Registry verification tooling setup failed; inspect the installation step and retry verification")
             if detect_target() != LINUX_TARGET:
                 raise RegistryError("Registry installation verification requires Linux x86_64")
             with tempfile.TemporaryDirectory(prefix="pysculpt-registry-") as temp:
@@ -89,7 +89,7 @@ def verify(registry, bundle, report, *, seconds, pythons):
                 wait_for_inventory(registry, manifest, root, report)
                 wheel = root / Path(artifact_names(LINUX_TARGET)[1]).name
                 if digest(wheel) != manifest["files"][wheel.name]:
-                    raise RegistryError("Installation wheel SHA256 differs from approved bytes")
+                    raise RegistryError("Integrity failure: Installation wheel SHA256 differs from approved bytes")
                 install_matrix(wheel, manifest["version"], root, pythons, report["python"])
     except (RegistryError, DeadlineExceeded) as error:
         report["failure_reason"] = str(error)

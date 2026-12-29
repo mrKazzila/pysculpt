@@ -1,11 +1,14 @@
 """Offline publication verification fixtures and trust-boundary checks."""
 from contextlib import contextmanager
+from email.message import Message
 import hashlib
+import http.client
 import io
 import json
 import os
 from pathlib import Path
 import signal
+import ssl
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -21,38 +24,59 @@ PAYLOAD = b"approved wheel fixture"
 HASH = hashlib.sha256(PAYLOAD).hexdigest()
 
 
+class Response(io.BytesIO):
+    def __init__(self, body, *lengths):
+        super().__init__(body)
+        self.headers = Message()
+        for length in lengths:
+            self.headers["Content-Length"] = str(length)
+
+
+def fixed_response(body, length):
+    class Socket:
+        def makefile(self, mode):
+            return io.BytesIO(f"HTTP/1.1 200 OK\r\nContent-Length: {length}\r\n\r\n".encode() + body)
+
+    response = http.client.HTTPResponse(Socket())
+    response.begin()
+    return response
+
+
 class Fixture:
-    def __init__(self):
-        self.approval = {"version": VERSION, "files": {
-            Path(artifact_names(target)[1]).name: HASH for target in PLATFORMS
+    def __init__(self, index=registry.PYPI, version=VERSION):
+        self.index = index
+        self.approval = {"version": version, "files": {
+            Path(artifact_names(target)[1]).name.replace(f"-{VERSION}-", f"-{version}-"): HASH
+            for target in PLATFORMS
         }}
-        self.release = {"info": {"name": "pysculpt", "version": VERSION}, "urls": []}
+        self.release = {"info": {"name": "pysculpt", "version": version}, "urls": []}
         self.simple = {"name": "pysculpt", "files": [
             {"filename": "pysculpt-0.0.1-py3-none-any.whl"}
         ]}
         for name in self.approval["files"]:
-            url = f"https://{registry.PYPI.file_host}/packages/xx/yy/{name}"
+            url = f"https://{index.file_host}/packages/xx/yy/{name}"
             row = {"filename": name, "url": url, "yanked": False}
             self.release["urls"].append({**row, "digests": {"sha256": HASH}, "packagetype": "bdist_wheel"})
             self.simple["files"].append({**row, "hashes": {"sha256": HASH}})
         self.report = {"attempts": []}
         self.body = PAYLOAD
         self.failures = []
+        self.wheel_responses = []
 
     def request(self, url, accept):
         if self.failures:
             raise self.failures.pop(0)
         if url.endswith("/json"):
-            return io.BytesIO(json.dumps(self.release).encode())
+            return Response(json.dumps(self.release).encode())
         if url.endswith("/simple/pysculpt/"):
             assert accept == "application/vnd.pypi.simple.v1+json"
-            return io.BytesIO(json.dumps(self.simple).encode())
+            return Response(json.dumps(self.simple).encode())
         assert url in {row["url"] for row in self.release["urls"]}
-        return io.BytesIO(self.body)
+        return self.wheel_responses.pop(0) if self.wheel_responses else Response(self.body)
 
     def verify(self, *, attempts=1, pause=lambda _: None):
         with tempfile.TemporaryDirectory() as temp, patch.object(registry, "request", self.request):
-            registry.wait_for_inventory(registry.PYPI, self.approval, Path(temp), self.report,
+            registry.wait_for_inventory(self.index, self.approval, Path(temp), self.report,
                                         attempts=attempts, pause=pause)
 
     def bundle(self, directory):
@@ -127,9 +151,102 @@ class RegistryVerificationTests(unittest.TestCase):
         with patch.object(registry, "METADATA_LIMIT", 4):
             with self.assertRaisesRegex(registry.RegistryError, "metadata exceeds"):
                 fixture.verify()
-        with patch.object(registry, "request", return_value=io.BytesIO(b"null")):
+        with patch.object(registry, "request", return_value=Response(b"null")):
             with self.assertRaisesRegex(registry.RegistryError, "JSON object"):
                 registry.fetch_release(registry.PYPI, VERSION)
+
+    def test_simple_inventory_normalizes_identity_but_matches_exact_filenames(self):
+        for index in (registry.TEST_PYPI, registry.PYPI):
+            for name in ("Pysculpt-0.3.0-py3-none-any.whl", "PYSCULPT-0.3.0.tar.gz",
+                         "pysculpt-0.3-py3-none-any.whl", "pysculpt-0.3.0.0-1-py3-none-any.whl",
+                         "pysculpt-0!0.3.0.zip"):
+                with self.subTest(index=index.label, filename=name):
+                    fixture = Fixture(index, "0.3.0")
+                    fixture.simple["name"] = "PySculpt"
+                    fixture.simple["files"].append({"filename": name})
+                    with self.assertRaisesRegex(registry.RegistryError, "Unexpected or duplicate distribution"):
+                        fixture.verify()
+                    self.assertIn(name, fixture.report["simple_files"])
+
+            fixture = Fixture(index, "0.3.0")
+            fixture.simple["name"] = "PySculpt"
+            fixture.simple["files"].extend({"filename": name} for name in (
+                "Pysculpt-0.3.1-py3-none-any.whl", "pysculpt-0.3.0rc1.tar.gz",
+                "pysculpt-0.3.0.post1.zip", "pysculpt-0.3.0+local.tar.gz"))
+            fixture.verify()
+            self.assertEqual(len(fixture.report["simple_files"]), 5)
+
+            for name in (None, "pysculpt-0.3.0.whl", "pysculpt-0.3.0.exe",
+                         "pysculpt-0.3.0-bad-build-py3-none-any.whl", "other-0.3.0.tar.gz",
+                         "pysculpt-0.3.0-.tar.gz", "pysculpt-0.3.0-py3--any.whl"):
+                with self.subTest(index=index.label, filename=name):
+                    fixture = Fixture(index, "0.3.0")
+                    fixture.simple["files"].append({"filename": name})
+                    with self.assertRaisesRegex(registry.RegistryError, "Simple API distribution"):
+                        fixture.verify()
+
+    def test_duplicate_json_members_cannot_hide_a_distribution_identity(self):
+        for index in (registry.TEST_PYPI, registry.PYPI):
+            with self.subTest(index=index.label):
+                response = Response(b'{"name":"pysculpt","files":[{"filename":"Pysculpt-0.3.0-py3-none-any.whl",'
+                                    b'"filename":"pysculpt-0.2.0-py3-none-any.whl"}]}')
+                with patch.object(registry, "request", return_value=response):
+                    with self.assertRaisesRegex(registry.RegistryError, "duplicate JSON member"):
+                        registry.simple_files(index, {"version": "0.3.0"}, [])
+
+    def test_fixed_length_wheel_eof_retries_and_discards_partial_file(self):
+        for recovered in (False, True):
+            with self.subTest(recovered=recovered):
+                fixture = Fixture()
+                fixture.wheel_responses = [fixed_response(b"short", len(PAYLOAD))]
+                if not recovered:
+                    fixture.wheel_responses.append(fixed_response(b"short", len(PAYLOAD)))
+                with tempfile.TemporaryDirectory() as temp, patch.object(registry, "request", fixture.request):
+                    root = Path(temp)
+                    def pause(seconds):
+                        self.assertEqual(seconds, 15)
+                        self.assertEqual(list(root.iterdir()), [])
+                    def verify():
+                        registry.wait_for_inventory(registry.PYPI, fixture.approval, root,
+                                                    fixture.report, attempts=2, pause=pause)
+                    if recovered:
+                        verify()
+                        self.assertEqual(len(list(root.iterdir())), 5)
+                        self.assertTrue(all(path.read_bytes() == PAYLOAD for path in root.iterdir()))
+                        self.assertEqual(fixture.report["attempts"][-1]["status"], "Verified")
+                    else:
+                        with self.assertRaisesRegex(registry.RegistryError, "Transport failure.*exhausted"):
+                            verify()
+                        self.assertEqual(list(root.iterdir()), [])
+                    self.assertIn("premature EOF", fixture.report["attempts"][0]["status"])
+                    self.assertEqual(len(fixture.report["attempts"]), 2)
+
+    def test_bad_lengths_and_truncated_metadata_are_transport_failures(self):
+        for response in (fixed_response(b"{}", 4), Response(b"{}", 1), Response(b"{}", 2, 3),
+                         Response(b"{}", "invalid")):
+            fixture = Fixture()
+            with tempfile.TemporaryDirectory() as temp, patch.object(registry, "request", return_value=response):
+                with self.assertRaisesRegex(registry.RegistryError, "Transport failure.*exhausted"):
+                    registry.wait_for_inventory(registry.PYPI, fixture.approval, Path(temp), fixture.report, attempts=1)
+
+    def test_complete_wrong_bytes_and_tls_failures_never_retry(self):
+        fixture = Fixture()
+        fixture.wheel_responses = [fixed_response(b"wrong", 5)]
+        with self.assertRaisesRegex(registry.RegistryError, "Integrity failure: Downloaded SHA256"):
+            fixture.verify(attempts=2, pause=lambda _: self.fail("unexpected retry"))
+        self.assertEqual(len(fixture.report["attempts"]), 1)
+
+        for error, expected in (
+                (ssl.SSLCertVerificationError(1, "certificate has expired"), "TLS certificate or hostname"),
+                (URLError(ssl.CertificateError("hostname mismatch")), "TLS certificate or hostname"),
+                (URLError(ssl.SSLError("unsupported protocol")), "Security failure: TLS request failed"),
+                (URLError("unrecognized failure"), "Transport failure: non-retryable")):
+            with self.subTest(error=error):
+                fixture = Fixture()
+                fixture.failures = [error]
+                with self.assertRaisesRegex(registry.RegistryError, expected):
+                    fixture.verify(attempts=2, pause=lambda _: self.fail("unexpected retry"))
+                self.assertEqual(len(fixture.report["attempts"]), 1)
 
     @unittest.skipUnless(hasattr(signal, "SIGALRM"), "Registry verifier runs on Linux")
     def test_malformed_artifact_identity_fails_before_network_or_installation(self):
@@ -179,7 +296,7 @@ class RegistryVerificationTests(unittest.TestCase):
 
     def test_retries_propagation_and_transient_errors(self):
         fixture = Fixture()
-        fixture.failures = [HTTPError("ignored", 503, "", {}, io.BytesIO()), URLError("temporary")]
+        fixture.failures = [HTTPError("ignored", 503, "", {}, io.BytesIO()), URLError(TimeoutError())]
         wheel = fixture.simple["files"].pop()
         pauses = []
 
