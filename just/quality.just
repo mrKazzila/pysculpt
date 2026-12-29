@@ -91,3 +91,8 @@ audit-dependencies:
 [doc('Detect unused Rust dependencies')]
 check-dependencies:
     cargo shear --deny-warnings
+
+[group('quality')]
+[doc('Generate local Rust coverage reports with cargo-llvm-cov and the portable CLI suites')]
+coverage:
+    bash scripts/ci/coverage.sh
