@@ -27,8 +27,10 @@ def run(*command, **kwargs):
 
 
 def verify_smoke(binary, version=VERSION, *, compatibility=False):
-    assert subprocess.check_output([binary, "--version"], text=True, timeout=30).strip() == f"pysculpt {version}"
-    assert "check" in subprocess.check_output([binary, "--help"], text=True, timeout=30)
+    if subprocess.check_output([binary, "--version"], text=True, timeout=30).strip() != f"pysculpt {version}":
+        raise ValueError(f"CLI version does not match pysculpt {version}")
+    if "check" not in subprocess.check_output([binary, "--help"], text=True, timeout=30):
+        raise ValueError("CLI help is missing the check subcommand")
     if compatibility:
         # Portable core scenarios have no platform/permission-based skips.
         run(sys.executable, "-B", ROOT / "tests/acceptance/cli_contract.py", binary,

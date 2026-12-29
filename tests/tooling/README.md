@@ -19,8 +19,15 @@ These offline Python regression tests cover CI reports, release preparation and 
 | [test_verify_distribution.py](test_verify_distribution.py) | Platform selection, bundle validation, and error paths. |
 | [test_verify_python.py](test_verify_python.py) | Interpreter isolation, exact version selection, and complete matrix failure reporting. |
 | [test_release_retry.py](test_release_retry.py) | Trusted run/job identities, conservative allocation evidence, selective recovery, duplicate/stale events and the shared attempt budget. |
-| [test_testpypi.py](test_testpypi.py) | Feature toggle, production dependency gate, registry reconciliation, propagation, hashes and isolated installation failures. |
+| [test_verify_registry.py](test_verify_registry.py) | Exact registry inventory and bytes, HTTP trust and retry handling, deadlines, report status, and isolated installation identity. |
+| [test_workflow_timeouts.py](test_workflow_timeouts.py) | Runner timeout coverage, reusable caller syntax, Check All, CI concurrency, and release recovery constraints. |
+| [test_testpypi.py](test_testpypi.py) | Mandatory TestPyPI, release gate and privilege constraints, artifact identity and staging reconciliation. |
 
 ## Usage
 
-With Python 3.11+, run `just test-tooling` or `python3 -B -m unittest discover -s tests/tooling -p 'test_*.py'` from the repository root. Tests use offline fixtures and mocks.
+With Python 3.11+, install the pinned registry parser from
+[requirements-registry.txt](../../scripts/verification/requirements-registry.txt)
+in your development environment, then run `just test-tooling` from the
+repository root. The direct command is
+`python3 -B -m unittest discover -s tests/tooling -p 'test_*.py'`. Tests use
+offline fixtures and mocks.

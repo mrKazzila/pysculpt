@@ -7,6 +7,7 @@ GitHub Actions runs these scripts from the repository root.
 | [verify_distribution.py](verify_distribution.py) | `python -B -m scripts.verification.verify_distribution <target> --dist dist` selects the native archive and wheel, then checks their contents and CLI behavior. |
 | [verify_release_build.sh](verify_release_build.sh) | Uses `gh`, `jq`, `RUN_ID`, and the GitHub Actions checkout identity to download and validate `bundle/` and write `release-notes.md`. |
 | [verify_worker_deadline.py](verify_worker_deadline.py) | Provides the worker deadline and recovery check for macOS and Linux distribution verification. |
+| [verify_registry.py](verify_registry.py) | `python3 -B -m scripts.verification.verify_registry {testpypi,pypi}` checks the approved bundle against the selected registry and writes a report. |
 | [verify_python.py](verify_python.py) | `python3 -B -m scripts.verification.verify_python` installs the local release wheel with uv on Python 3.9–3.15. |
 
 ## Python distribution compatibility
@@ -34,7 +35,7 @@ version or source-build fallback. Neither recipe publishes anything.
 
 Each of Python 3.9, 3.10, 3.11, 3.12, 3.13, 3.14 and 3.15 gets a fresh venv
 without system packages. The verifier checks the actual major/minor interpreter,
-venv prefix, installed metadata version and executable location. Local installs
+venv prefix, installed metadata name and version, and executable location. Local installs
 use only the selected wheel, without an index or dependencies; its path and SHA256
 are printed. Ambient uv configuration and index/interpreter overrides are ignored.
 
@@ -61,6 +62,49 @@ all five targets and all seven Python versions. Manual dispatch offers the same
 two modes. New commits and changes to `build-all-wheels` supersede validation
 for the same PR. Other PRs, manual dispatches, and release workflows run
 independently. See the [CI guide](../ci/README.md#package-validation).
+
+## Approved registry verification
+
+Both verification jobs run on Linux x86_64 with read-only permissions. They
+validate the approved manifest's source ref, commit, version, build run, publisher
+run and wheel hashes. The manifest travels with the approved wheels under an
+immutable workflow artifact ID. Production verification receives the ID from the
+successful production publication job, including on a failed-job rerun. The
+hosted verifier requires one canonical positive decimal artifact ID in the
+downloader's safe integer range. Historical local inventory checks can use a
+retained bundle and the registry helper directly.
+
+The verifier uses the version-specific JSON API and the project's Simple JSON API
+on the selected registry. Both must show the exact approved five wheels with
+matching advertised SHA256 hashes and direct download URLs. The Simple API
+inventory selects wheels and source distributions by normalized project name
+and PEP 440 version. The approved filenames still have to match exactly. The
+release rejects unexpected and duplicate files, ambiguous metadata, yanked
+entries, mismatched identities and unsafe URLs. Downloads use only the matching registry's Python Hosted file domain.
+Requests reject redirects before following them. Metadata is capped at 4 MiB per
+response and wheel downloads at 100 MiB per file. Requests have a 30-second
+socket timeout. Missing files and selected transient transport or HTTP errors
+can retry up to 12 times at 15-second intervals between observations.
+Incomplete responses, including premature EOF with a declared Content-Length,
+can retry after partial bytes are discarded. Complete-response checksum
+mismatches and TLS certificate or hostname failures are terminal. The
+verifier has a 14-minute TestPyPI deadline and a 24-minute PyPI deadline,
+including installations.
+
+The verifier downloads every wheel through the validated Simple API links and
+hashes the bytes against the approved manifest. Its exact Linux x86_64 wheel is
+installed directly from disk into fresh environments with indexes and dependency
+resolution disabled. TestPyPI checks Python 3.12. Production checks every minor
+from Python 3.9 through 3.15. uv may download an interpreter. An unavailable
+minor appears as UNSUPPORTED and blocks the release draft. The existing
+cross-platform release build checks still exercise every wheel.
+
+The verifier writes a Markdown job summary and `registry-verification.json`
+with identities, expected and observed inventories, advertised and downloaded
+checksum results, propagation attempts, installation and CLI results, verifier
+duration and the failure reason. Report artifacts are retained for 30 days.
+A runner or checkout failure can prevent the verifier from generating a report.
+See the [release recovery guide](../release/README.md#publication-recovery).
 
 ## Source syntax compatibility
 
@@ -91,8 +135,3 @@ future CPython grammar.
 Distribution checks invoke the public [acceptance suites](../../tests/acceptance/README.md)
 against packaged binaries. All verification dependencies must be tracked and
 available in a clean checkout.
-
-Optional TestPyPI checks run in the manual publication workflow after approved
-bundle verification. They compare the exact five-wheel inventory and SHA256
-hashes, download all staged wheels, and smoke-test the Linux x86_64 installation.
-See [publication and activation](../release/README.md#publication-and-optional-testpypi-staging).
