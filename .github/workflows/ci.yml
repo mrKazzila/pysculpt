@@ -20,6 +20,7 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Checkout source
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -38,9 +39,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-24.04, platform: Linux}
-          - {os: windows-2025, platform: Windows}
+          - {os: ubuntu-24.04, platform: Linux, timeout: 15}
+          - {os: windows-2025, platform: Windows, timeout: 20}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: ${{ matrix.timeout }}
     steps:
       - name: Checkout source
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -63,6 +65,7 @@ jobs:
   msrv:
     name: MSRV
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - name: Checkout source
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -89,6 +92,7 @@ jobs:
   tooling:
     name: Tooling
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - name: Checkout source
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -155,6 +159,7 @@ jobs:
     needs: [lint, test, msrv, tooling, workflow_security, dependencies]
     if: always()
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     permissions: {}
     steps:
       - name: Require successful mandatory jobs

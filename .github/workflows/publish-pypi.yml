@@ -17,6 +17,7 @@ jobs:
     name: Verify artifacts
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: read
@@ -49,6 +50,7 @@ jobs:
     name: Publish to TestPyPI
     needs: verify
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     environment: testpypi
     permissions:
       actions: read
@@ -81,6 +83,7 @@ jobs:
     name: Verify TestPyPI distribution
     needs: [verify, testpypi]
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       actions: read
       contents: read
@@ -131,6 +134,7 @@ jobs:
       ${{ !cancelled() && needs.verify.result == 'success' &&
           needs.testpypi.result == 'success' && needs.verify_testpypi.result == 'success' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     environment: pypi
     outputs:
       # Binding the verifier to the exact input of the successful publication job
@@ -176,6 +180,7 @@ jobs:
     name: Verify PyPI distribution
     needs: publish
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       actions: read
       contents: read
