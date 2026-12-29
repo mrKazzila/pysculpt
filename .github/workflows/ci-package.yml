@@ -11,6 +11,10 @@ on:
         default: false
 permissions:
   contents: read
+concurrency:
+  # Unrelated label events skip the job and must not cancel an active PR run.
+  group: ci-package-validation-${{ github.event_name == 'pull_request' && ((github.event.action != 'labeled' && github.event.action != 'unlabeled') || github.event.label.name == 'build-all-wheels') && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   select:

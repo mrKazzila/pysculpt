@@ -86,6 +86,27 @@ class PackageSelectionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "hosted runner"):
             package_scope.matrix(workflow.replace("macos-15-intel", "self-hosted"))
 
+    def test_package_concurrency_is_scoped_to_relevant_pr_events(self):
+        workflows = ROOT / ".github/workflows"
+        workflow = (workflows / "ci-package.yml").read_text()
+        self.assertIn("pull_request:\n    branches: [main]\n"
+                      "    types: [opened, synchronize, reopened, labeled, unlabeled]", workflow)
+        self.assertIn("  workflow_dispatch:", workflow)
+        # One PR number covers pushes and both label transitions. Unrelated
+        # labels and dispatches use the unique run ID instead of the PR number.
+        group = ("  group: ci-package-validation-${{ github.event_name == 'pull_request' && "
+                 "((github.event.action != 'labeled' && github.event.action != 'unlabeled') || "
+                 "github.event.label.name == 'build-all-wheels') && "
+                 "format('pr-{0}', github.event.pull_request.number) || "
+                 "format('run-{0}', github.run_id) }}")
+        self.assertIn(group, workflow.split("jobs:", 1)[0])
+        self.assertIn("  cancel-in-progress: ${{ github.event_name == 'pull_request' }}", workflow)
+        self.assertIn("if: github.event.action != 'labeled' && github.event.action != 'unlabeled' "
+                      "|| github.event.label.name == 'build-all-wheels'", workflow)
+        for path in workflows.glob("*.yml"):
+            if path.name != "ci-package.yml":
+                self.assertNotIn("group: ci-package-validation-", path.read_text())
+
     def test_workflow_boundaries(self):
         workflows = ROOT / ".github/workflows"
         for name in ("ci-coverage.yml", "docs-links.yml", "ci-package.yml"):
