@@ -2,8 +2,11 @@
 
 from copy import deepcopy
 import json
+import sys
+import tempfile
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from scripts.ci import compare, publish_comparison as publisher
 
@@ -113,3 +116,59 @@ class ReportingTests(unittest.TestCase):
         body = compare.markdown([project], [self.item], self.report)
         self.assertIn("Changed &#40;BASE&#41;", body)
         self.assertIn("Changed &#40;HEAD&#41;", body)
+
+    def producer_project(self, incomplete=False):
+        old, new = self.item["processing_error_examples"]
+        runs = {}
+        for role, error in (("base", old), ("head", new)):
+            status = "timeout" if incomplete and role == "head" else "processing_error"
+            runs[role] = {
+                "cold": [{"status": status}], "warm": [{"status": status}], "issues": [],
+                "samples": dict.fromkeys(compare.MEASURES),
+                "processing_errors": [] if status == "timeout" else [error],
+                "counts": {"failed_files": 1},
+            }
+        return dict(self.item, runs=runs,
+                    diagnostics=None if incomplete else dict(added=[], removed=[], changed_rules=[], unchanged=0),
+                    file_count_delta=None if incomplete else dict.fromkeys(compare.COUNTERS[:3], 0))
+
+    def test_incomplete_comparison_retains_observed_processing_errors(self):
+        project = self.producer_project(incomplete=True)
+        summary = compare.publication(project)
+        self.report["projects"] = [summary]
+        for body in (publisher.render(self.report, 13, "owner/repo"),
+                     compare.markdown([project], [summary], self.report)):
+            self.assertIn("Timeout", body)
+            self.assertIn("Observed processing errors", body)
+            self.assertIn("BASE unavailable / HEAD unavailable", body)
+            self.assertIn("Transition unavailable in publication sample", body)
+            self.assertIn("x&#46;py", body)
+            self.assertIn("<details>", body)
+            self.assertNotIn("No diagnostic changes", body)
+
+    def test_main_writes_exact_transitions_and_json_nulls(self):
+        project = self.producer_project()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            binary = root / "binary"
+            binary.touch()
+            corpus = root / "corpus.json"
+            corpus.write_text(json.dumps([dict(name=project["name"], revision=project["revision"],
+                                               repository="owner/repo")]))
+            output = root / "reports"
+            argv = ["compare", "--base", str(binary), "--head", str(binary),
+                    "--base-sha", self.report["base_sha"], "--head-sha", self.report["head_sha"],
+                    "--pr", "43", "--run-id", "13", "--attempt", "2",
+                    "--corpus", str(corpus), "--output", str(output)]
+            def checkout(repository, revision, destination, cache):
+                destination.mkdir()
+            with patch.object(sys, "argv", argv), patch.object(compare.shutil, "which", return_value=None), \
+                    patch.object(compare, "checkout", checkout), patch.object(compare, "measure", return_value=project):
+                compare.main()
+            body = (output / "comparison.md").read_text()
+            self.assertIn("Changed &#40;BASE&#41;", body)
+            self.assertIn("Changed &#40;HEAD&#41;", body)
+            for name in ("comparison.json", "publication.json"):
+                report = json.loads((output / name).read_text())
+                summary = report.get("summaries", report["projects"])[0]
+                self.assertIsNone(summary["delta_percent"]["warm_instructions"])

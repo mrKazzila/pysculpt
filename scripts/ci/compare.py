@@ -398,7 +398,7 @@ def main():
     (args.output / "publication.json").write_text(json.dumps({
         "schema_version": 2, "outcome": "completed", **metadata, "projects": summaries,
     }) + "\n")
-    (args.output / "comparison.md").write_text(markdown(projects, summaries, metadata))
+    (args.output / "comparison.md").write_text(markdown(reports, summaries, metadata))
 
 
 if __name__ == "__main__":

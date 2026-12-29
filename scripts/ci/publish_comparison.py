@@ -49,6 +49,8 @@ def status_label(item):
         if errors and errors["base"] and errors["base"] == errors["unchanged"] == errors["head"]:
             label += f" · {errors['base']} existing errors"
         labels.append(label)
+    if item.get("processing_error_counts") is None and item.get("processing_error_examples"):
+        labels.append("Observed processing errors")
     labels.extend(STATUS_LABELS[s] for s in sorted(set(item["statuses"]))
                   if s != "unchanged_errors")
     return "; ".join(labels) or "Comparison unavailable"
@@ -57,17 +59,21 @@ def status_label(item):
 def error_details(item, transitions=None):
     """Render bounded examples; use exact transitions only with full comparison data."""
     errors = item.get("processing_error_counts")
-    if not errors or not (errors["base"] or errors["head"]):
+    if not errors and not item.get("processing_error_examples"):
         return []
+    if errors is not None and not (errors["base"] or errors["head"]):
+        return []
+    base, head = (errors[key] if errors is not None else "unavailable" for key in ("base", "head"))
+    counts = ("; ".join(f"{label}: {errors[key]}" for key, label in (
+        ("unchanged", "Existing"), ("added", "New"), ("removed", "Removed"), ("changed", "Changed")))
+        if errors is not None else "Processing-error comparison unavailable; sampled errors were observed.")
     lines = ["", "<details>", f"<summary>{safe_text(item['name'])} processing errors "
-             f"(BASE {errors['base']} / HEAD {errors['head']})</summary>", "",
-             "; ".join(f"{label}: {errors[key]}" for key, label in (
-                 ("unchanged", "Existing"), ("added", "New"), ("removed", "Removed"), ("changed", "Changed"))), "",
+             f"(BASE {base} / HEAD {head})</summary>", "", counts, "",
              ("Up to 3 sampled identities. The publication schema does not associate individual "
               "samples with BASE or HEAD; use detailed JSON for exact transitions."
               if transitions is None else "Up to 3 sampled identities; see detailed JSON for all transitions."), ""]
     categories = [(key, label) for key, label in (("unchanged", "Existing"), ("added", "New"),
-                  ("removed", "Removed"), ("changed", "Changed")) if errors[key]]
+                  ("removed", "Removed"), ("changed", "Changed")) if errors is not None and errors[key]]
     sample_label = categories[0][1] if len(categories) == 1 else "Transition unavailable in publication sample"
     examples = ([(sample_label, e) for e in item.get("processing_error_examples", [])]
                 if transitions is None else transitions[:3])

@@ -447,8 +447,9 @@ measurements remain informational.
 
 Processing errors appear in bounded, escaped details grouped by project, with
 BASE/HEAD totals and existing, new, removed and changed counts. Missing structured
-locations are explicit. The generated Markdown (also used for the job summary)
-can label individual transitions using detailed comparison data. Publication v2
+locations are explicit. Incomplete comparisons retain observed error samples with
+unavailable totals and transition mappings. The generated Markdown (also used for
+the job summary) can label individual transitions using detailed comparison data. Publication v2
 contains only combined samples, so comments show individual transition labels
 only when all errors belong to one category; mixed samples refer to detailed
 JSON for identity mapping. Neither v1 nor v2 wire fields change.
