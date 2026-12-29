@@ -3,10 +3,23 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 
 from scripts.verification.registry import TEST_PYPI, fetch_release, release_files
 from scripts.verification.verify_distribution import PLATFORMS, VERSION, artifact_names, digest
+
+
+def approved_artifact_id():
+    value = os.environ.get("APPROVED_ARTIFACT", "")
+    if not re.fullmatch(r"[1-9][0-9]*", value):
+        raise ValueError("Approved artifact ID must be one canonical positive decimal integer")
+    # download-artifact parses IDs as JavaScript numbers. Reject values that
+    # could be rounded to a different artifact ID.
+    maximum = "9007199254740991"
+    if len(value) > len(maximum) or (len(value) == len(maximum) and value > maximum):
+        raise ValueError("Approved artifact ID exceeds the downloader's safe integer range")
+    return value
 
 
 def build_identity():
@@ -58,13 +71,18 @@ def prepare(bundle, destination):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("approve", "check", "prepare"))
+    parser.add_argument("mode", choices=("approve", "check", "prepare", "validate-artifact-id"))
     parser.add_argument("--bundle", type=Path, default=Path("bundle"))
     args = parser.parse_args()
     if args.mode == "approve":
         approve(args.bundle)
     elif args.mode == "check":
         approved(args.bundle)
+    elif args.mode == "validate-artifact-id":
+        try:
+            approved_artifact_id()
+        except ValueError as error:
+            parser.error(str(error))
     elif args.mode == "prepare":
         upload = prepare(args.bundle, Path("staging-upload"))
         with open(os.environ["GITHUB_OUTPUT"], "a") as output:

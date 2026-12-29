@@ -9,7 +9,7 @@ import signal
 import tempfile
 import time
 
-from scripts.release.testpypi import approved
+from scripts.release.testpypi import approved, approved_artifact_id
 from scripts.verification.registry import PYPI, TEST_PYPI, RegistryError, wait_for_inventory
 from scripts.verification.verify_distribution import VERSION, artifact_names, detect_target, digest
 from scripts.verification.verify_python import PYTHONS, UnsupportedEnvironment, verify_install
@@ -66,11 +66,15 @@ def verify(registry, bundle, report, *, seconds, pythons):
     started = time.monotonic()
     report.update(registry=registry.label, version=VERSION, source=None,
                   build_run=numeric_env("RUN_ID"), publisher_run=numeric_env("GITHUB_RUN_ID"),
-                  artifact_id=numeric_env("APPROVED_ARTIFACT"), expected_files={}, json_files=[],
+                  artifact_id=None, expected_files={}, json_files=[],
                   simple_files=[], byte_checksums={}, advertised_checksums=False, attempts=[],
                   expected_python=list(pythons), python=[], status="failed", failure_reason=None)
     try:
         with deadline(seconds):
+            try:
+                report["artifact_id"] = approved_artifact_id()
+            except ValueError as error:
+                raise RegistryError(str(error)) from None
             try:
                 manifest = approved(bundle)
             except (OSError, ValueError, KeyError, TypeError):

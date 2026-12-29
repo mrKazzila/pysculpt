@@ -131,6 +131,29 @@ class RegistryVerificationTests(unittest.TestCase):
             with self.assertRaisesRegex(registry.RegistryError, "JSON object"):
                 registry.fetch_release(registry.PYPI, VERSION)
 
+    @unittest.skipUnless(hasattr(signal, "SIGALRM"), "Registry verifier runs on Linux")
+    def test_malformed_artifact_identity_fails_before_network_or_installation(self):
+        fixture = Fixture()
+        with tempfile.TemporaryDirectory() as temp, publisher_env():
+            bundle = Path(temp)
+            fixture.bundle(bundle)
+            for value in (None, "", " ", "0", "-1", "+1", "01", "1\n", "1,2", "1x", "1.0", "1e2", "１",
+                          "9007199254740992", "9007199254740993"):
+                with self.subTest(value=value), patch.dict(os.environ), \
+                        patch.object(registry, "request") as request, \
+                        patch.object(verify_registry, "install_matrix") as install:
+                    if value is None:
+                        os.environ.pop("APPROVED_ARTIFACT", None)
+                    else:
+                        os.environ["APPROVED_ARTIFACT"] = value
+                    report = {}
+                    verify_registry.verify(registry.PYPI, bundle, report, seconds=100, pythons=("3.12",))
+                    self.assertEqual(report["status"], "failed")
+                    self.assertIn("artifact ID", report["failure_reason"])
+                    self.assertIsNone(report["artifact_id"])
+                    request.assert_not_called()
+                    install.assert_not_called()
+
     def test_untrusted_or_mismatched_download_urls_are_rejected(self):
         for change in (
                 lambda url: url.replace("https:", "http:"),

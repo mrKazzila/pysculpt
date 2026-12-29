@@ -4,6 +4,9 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -140,6 +143,58 @@ class StagingTests(unittest.TestCase):
         self.assertIn("needs: [verify, testpypi]", workflow)
         self.assertIn("needs: [verify, testpypi, verify_testpypi]", workflow)
 
+    def test_every_approval_download_requires_validated_identity(self):
+        workflow = (ROOT / ".github/workflows/publish-pypi.yml").read_text()
+        guards = re.findall(
+            r"      - name: Validate approved artifact ID\n"
+            r"        run: ([^\n]+)\n"
+            r"      - name: Download approved wheels\n"
+            r"        uses: actions/download-artifact@[^\n]+\n"
+            r"        with:\n          artifact-ids: \$\{\{ env.APPROVED_ARTIFACT \}\}", workflow)
+        self.assertEqual(len(guards), workflow.count("uses: actions/download-artifact@"))
+        self.assertEqual(len(guards), 4)
+        self.assertEqual(set(guards), {"python3 -B -m scripts.release.testpypi validate-artifact-id"})
+        valid_ids = {"1", "123456789012345", "9007199254740991"}
+        for value in (None, "", " ", "0", "-1", "+1", "01", " 1", "1 ", "1\n",
+                      "1,2", "1x", "1.0", "1e2", "１", "9007199254740992", "9007199254740993",
+                      *sorted(valid_ids)):
+            with self.subTest(value=value):
+                env = os.environ.copy()
+                env.pop("APPROVED_ARTIFACT", None)
+                if value is not None:
+                    env["APPROVED_ARTIFACT"] = value
+                command = [sys.executable, *guards[0].split()[1:]]
+                result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True)
+                self.assertEqual(result.returncode == 0, value in valid_ids)
+
+    @unittest.skipUnless(shutil.which("bash"), "Workflow shell requires bash")
+    def test_reconciliation_output_gate_fails_closed_even_with_matching_registry(self):
+        workflow = (ROOT / ".github/workflows/publish-pypi.yml").read_text()
+        gate = re.search(
+            r"      - name: Validate reconciliation output\n"
+            r"        env:\n          UPLOAD_REQUIRED: \$\{\{ steps.reconcile.outputs.upload \}\}\n"
+            r"        run: \|\n((?: {10}[^\n]*\n)+)"
+            r"      - name: Publish missing packages\n"
+            r"        if: steps.reconcile.outputs.upload == 'true'\n", workflow)
+        self.assertIsNotNone(gate)
+        self.assertEqual(len(release_files(TEST_PYPI, manifest(), registry())), 5)
+        for value in (None, "", " ", "TRUE", "False", "true ", " false", "true\n",
+                      "true,false", "0", "yes", "true", "false"):
+            with self.subTest(value=value):
+                env = os.environ.copy()
+                env.pop("UPLOAD_REQUIRED", None)
+                if value is not None:
+                    env["UPLOAD_REQUIRED"] = value
+                guard = subprocess.run(["bash", "-e", "-c", gate[1]], env=env, capture_output=True)
+                valid = value in {"true", "false"}
+                self.assertEqual(guard.returncode == 0, valid)
+                upload = guard.returncode == 0 and value == "true"
+                self.assertEqual(upload, value == "true")
+                # Even granting a successful staging verification, the production
+                # expression must block when reconciliation failed.
+                self.assertEqual(production_allowed(publish="success" if guard.returncode == 0 else "failure"),
+                                 valid)
+
     def test_verification_and_draft_require_success_with_read_only_verifiers(self):
         workflow = (ROOT / ".github/workflows/publish-pypi.yml").read_text()
         sections = re.split(r"^  ([a-z_]+):\n", workflow.split("\njobs:\n")[1], flags=re.MULTILINE)
@@ -158,7 +213,7 @@ class StagingTests(unittest.TestCase):
                     self.assertNotIn(forbidden, verifier)
                 self.assertIn("retention-days: 30", verifier)
         self.assertIn("steps.approval.outputs.artifact-id", jobs["verify"])
-        self.assertIn("artifact-ids: ${{ needs.verify.outputs.artifact }}", jobs["publish"])
+        self.assertIn("APPROVED_ARTIFACT: ${{ needs.verify.outputs.artifact }}", jobs["publish"])
         self.assertIn("artifact: ${{ needs.verify.outputs.artifact }}", jobs["publish"])
         self.assertIn("APPROVED_ARTIFACT: ${{ needs.publish.outputs.artifact }}", jobs["verify_pypi"])
         self.assertIn("artifact-ids: ${{ env.APPROVED_ARTIFACT }}", jobs["verify_pypi"])
@@ -172,7 +227,7 @@ class StagingTests(unittest.TestCase):
         self.assertIn("environment: pypi", workflow)
         self.assertIn("environment: testpypi", workflow)
         self.assertIn("repository-url: https://test.pypi.org/legacy/", workflow)
-        self.assertEqual(workflow.count("artifact-ids: ${{ needs.verify.outputs.artifact }}"), 2)
+        self.assertEqual(workflow.count("artifact-ids: ${{ env.APPROVED_ARTIFACT }}"), 4)
         self.assertIn("needs: publish", workflow)
         production = workflow.split("  publish:\n", 1)[1].split("  verify_pypi:", 1)[0]
         self.assertIn("packages-dir: bundle/python/", production)
