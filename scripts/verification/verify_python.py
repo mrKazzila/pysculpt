@@ -53,7 +53,9 @@ def verify_interpreter(python, requested, venv):
     print(f"Python {requested}: {info['full']} ({info['executable']})", flush=True)
 
 
-def verify_install(requested, directory, source, version, published=False):
+def verify_install(requested, directory, source, version, published=False, *, checks=None):
+    checks = {} if checks is None else checks
+    checks["interpreter"] = "FAILED"
     venv = directory / f"Python {requested}"
     try:
         command("uv", "--no-config", "venv", "--managed-python", "--python", requested, venv)
@@ -65,18 +67,26 @@ def verify_install(requested, directory, source, version, published=False):
     suffix = ".exe" if os.name == "nt" else ""
     python = scripts / f"python{suffix}"
     verify_interpreter(python, requested, venv)
+    checks["interpreter"] = "PASS"
+    checks["installation"] = "FAILED"
     options = ("--default-index", "https://pypi.org/simple") if published else ("--no-index",)
     command("uv", "--no-config", "pip", "install", "--python", python,
             "--no-deps", "--only-binary", ":all:", *options, source)
+    checks["installation"] = "PASS"
+    checks["installed_identity"] = "FAILED"
     installed = json.loads(command(
         python, "-I", "-c", "import importlib.metadata as m, json; d=m.distribution('pysculpt'); "
-        "print(json.dumps({'version': d.version, 'path': str(d.locate_file(''))}))"))
-    if installed["version"] != version or not Path(installed["path"]).resolve().is_relative_to(venv.resolve()):
+        "print(json.dumps({'name': d.metadata.get('Name'), 'version': d.version, 'path': str(d.locate_file(''))}))"))
+    if (installed["name"] != "pysculpt" or installed["version"] != version
+            or not Path(installed["path"]).resolve().is_relative_to(venv.resolve())):
         raise ValueError(f"Unexpected installed distribution: {installed}")
     binary = scripts / f"pysculpt{suffix}"
     if not binary.is_file() or not binary.resolve().is_relative_to(venv.resolve()):
         raise ValueError(f"Missing isolated executable: {binary}")
+    checks["installed_identity"] = "PASS"
+    checks["cli_smoke"] = "FAILED"
     verify_smoke(binary, version, compatibility=True)
+    checks["cli_smoke"] = "PASS"
 
 
 def verify_matrix(source, version, published=False, *, pythons=None):
