@@ -39,3 +39,22 @@ staged Rust files first. CI remains the authoritative check for shared branches.
 `just test-acceptance` runs portable release contracts; pass a binary path on
 Windows (including `.exe`). `just test-acceptance-posix` runs the POSIX suites.
 Both require an existing release build. See [acceptance tests](../tests/acceptance/README.md).
+
+## Coverage, links and package validation
+
+| Recipe | Prerequisites and output |
+| --- | --- |
+| `just coverage` | Bash, Python 3.11+, Rust with LLVM tools and cargo-llvm-cov 0.9.4. Writes reports to `target/coverage/`. |
+| `just check-links` | Python 3.11+ and Lychee 0.25.0. Checks local documentation without network access. |
+| `just check-links-external` | The same tools and network access to public HTTP(S) sites. |
+| `just validate-package [dist-directory]` | Python 3.11+, uv and an existing release-format wheel for the native target in `dist/python/` or the supplied distribution directory's `python/` subdirectory. Installs on Python 3.9 and 3.15. |
+
+Build a local macOS arm64 wheel with
+`bash scripts/build/build_release_target.sh aarch64-apple-darwin --wheel-only`.
+On Linux x86_64 use Docker and
+`bash scripts/build/build_manylinux.sh x86_64-unknown-linux-gnu x86_64 --wheel-only`.
+Use the native matching target on other release platforms. Builds require
+network access, a Python executable named `python` with pip for native builds,
+and the platform's Rust linker. uv downloads target Python interpreters when
+they are absent. See the [CI guide](../scripts/ci/README.md#coverage-links-and-package-validation)
+for report interpretation and troubleshooting.

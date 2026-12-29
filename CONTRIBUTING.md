@@ -121,6 +121,25 @@ build on every main push until hosted measurements establish the net benefit.
 Documentation-only comparisons may skip; apply `benchmark-force` to force a run.
 See the [cache and measurement policy](scripts/ci/README.md#benchmark-cache-policy).
 
+Three independent workflows report coverage, documentation links, and
+pre-release package validation. They have separate check identities and sit
+outside Check All and release publication.
+
+- **CI / Coverage** runs on PRs and pushes to `main` and on manual dispatch.
+  It reports LLVM line and region coverage for Rust tests and the portable
+  CLI acceptance suites. Run `just coverage` locally.
+- **Docs / Check links** runs on documentation PRs, weekly, and on manual
+  dispatch. Internal findings fail the check. External findings are advisory
+  on PRs. Run `just check-links` offline and `just check-links-external` online.
+- **CI / Package validation** runs on PRs to `main` and on manual dispatch.
+  It normally builds one Linux x86_64 wheel and skips package builds for
+  recognized prose-only changes. Apply `build-all-wheels` or enable the
+  full dispatch input to verify all five release targets. Run
+  `just validate-package` against a locally built release-format wheel.
+
+See the [quality and package CI guide](scripts/ci/README.md#coverage-links-and-package-validation)
+for tool versions, artifacts, and failure triage.
+
 If enabling Renovate, install the GitHub App for this repository and check for
 overlapping dependency-update bots first. Enable GitHub vulnerability alerts to
 use Renovate's separate security update path. Review grouped weekly PRs normally.

@@ -10,6 +10,94 @@ macOS-specific regressions may reach `main`, but cannot pass release gates.
 See [contributor guidance](../../CONTRIBUTING.md#github-actions) for reruns and
 recommended Rulesets. Comparison remains observation-only.
 
+## Coverage, links and package validation
+
+| Workflow | Events | Jobs and retained reports |
+| --- | --- | --- |
+| `CI / Coverage` | PR and push to `main`, manual dispatch | One Ubuntu job, 30-minute cap. HTML, LCOV, LLVM JSON and Markdown retained for 14 days. |
+| `Docs / Check links` | Documentation PRs to `main`, Monday 07:23 UTC, manual dispatch | One Ubuntu job, 12-minute cap. Findings are in the Actions summary. |
+| `CI / Package validation` | PRs to `main`, including additions and removals of `build-all-wheels`, and manual dispatch | One short Ubuntu selector with a 5-minute cap, then zero, one or five builders with 45-minute caps. Wheels and validation logs retained for 7 days. |
+
+### Coverage
+
+Install [cargo-llvm-cov 0.9.4](https://github.com/taiki-e/cargo-llvm-cov/tree/v0.9.4)
+and the Rust `llvm-tools-preview` component, then run `just coverage` with
+Bash and Python 3.11+. The recipe runs locked all-feature Rust tests and the
+two portable Python acceptance suites against an instrumented debug binary.
+The reports measure pysculpt Rust source reached by those tests, including
+normally exiting subprocesses. Coverage builds and profiles live under
+`target/coverage-build`, and reports are in `target/coverage`. Inspect
+`html/index.html` there to find uncovered code. Dependency and toolchain
+sources, separate test sources, examples, and benchmark sources are excluded
+by cargo-llvm-cov. Source inside conditionally compiled platform modules can
+differ across operating systems.
+
+LLVM reports covered and missed lines and mapping regions. A region can be
+smaller than a line. Branch coverage is unavailable with this configuration
+and the workflow uses no percentage threshold. Abruptly stopped workers can
+lose their counters or leave truncated profiles. LLVM warns about malformed
+profiles and merges the valid ones. A failed test or a merge with no valid
+profiles fails the job. Expect an instrumented compile plus the two portable
+suites and report rendering on each fresh runner.
+
+### Documentation links
+
+Install the [Lychee 0.25.0 release](https://github.com/lycheeverse/lychee/releases/tag/lychee-v0.25.0).
+CI verifies the Linux archive against the pinned SHA256 before use. The
+checker selects tracked public Markdown from the repository root, `docs/`,
+`scripts/`, `just/`, public tests guides and selected `.github/` guides.
+Generated outputs, private maintainer paths and Markdown fixtures are outside
+the scope. The Python syntax and publication fixture guides are included.
+
+`just check-links` runs offline and reports file paths and Markdown heading
+fragments, including duplicate-heading slugs. Lychee also understands static
+HTML anchors. Links rendered only by JavaScript, GitHub UI-generated anchors
+such as line references, and site-specific transformations cannot be verified
+locally. Fix internal findings at their reported source and rerun the recipe.
+
+`just check-links-external` uses Lychee for HTTP(S) URL discovery and an
+unauthenticated HTTP checker for requests. It validates public DNS answers
+and connects to a validated address on each redirect, with a six-second
+socket timeout, one retry for transient failures, four concurrent checks,
+and up to four redirects. It checks endpoint reachability without verifying
+remote fragments or running page code. Non-public addresses, non-default
+ports and URL credentials are excluded and reported. Rate limits, access
+restrictions and transient network failures have separate result categories.
+Confirmed broken links fail scheduled and manual checks and are advisory on
+PRs. The summary lists the source document, URL, and finding. Check transient
+or access-restricted results from the destination before editing links.
+Runtime depends on response latency and retries.
+
+### Package validation
+
+The selector compares the PR merge commit against its verified first parent.
+Only recognized prose-only changes skip builders. The wheel README, native
+archive installation guide, and embedded rule explanations are package
+inputs. Unknown changes or unavailable diff evidence select a build.
+The reduced mode builds the release-format Linux x86_64 wheel in the existing
+digest-pinned manylinux_2_28 container. It checks the exact wheel name, metadata,
+file inventory and platform tag, installs into clean uv-managed Python 3.9
+and 3.15 environments, and runs the portable package smoke scenarios.
+
+A PR with `build-all-wheels` or a manual dispatch with **full** enabled uses all
+five release runners and verifies Python 3.9 through 3.15 on each. Label changes
+have their own PR activity events. A member with labeling permission can
+request this for a fork under the repository's existing fork workflow approval
+policy. Review the fork revision and expected runner cost before applying the
+label. A full run uses five runner allocations, including both macOS
+architectures and Linux ARM64. Each builder performs a cold release compile
+and may download managed Python interpreters.
+
+For local verification, build a release-format wheel using
+[the native or manylinux build script](../build/README.md) with `--wheel-only`,
+then run `just validate-package`. Check the builder output for toolchain,
+container or wheel failures and the validation log for interpreter or package
+failures. Artifacts are named `package-validation-<target>` and retained inside
+the validation run. This workflow has read-only repository permissions and
+uses no publishing environments, credentials or trusted caches. Production
+publication checks the tagged release workflow identity and accepts its
+assembled distribution artifact only.
+
 ## Pull request comparison
 
 The comparison builds the PR's exact base and head SHAs with locked Cargo
