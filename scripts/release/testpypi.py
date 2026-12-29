@@ -20,12 +20,6 @@ from scripts.verification.verify_distribution import (
 INDEX = "https://test.pypi.org/simple/"
 
 
-def enabled(value):
-    if value not in ("", "false", "true"):
-        raise ValueError("TEST_PYPI_ENABLED must be unset, false, or true (case sensitive)")
-    return value == "true"
-
-
 def approve(bundle):
     # Called only after verify_release_build.sh has checked the original bundle.
     source = (bundle / "SOURCE").read_text().splitlines()
@@ -174,14 +168,10 @@ def smoke(manifest, attempts=6, pause=time.sleep):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("toggle", "approve", "check", "prepare", "verify"))
+    parser.add_argument("mode", choices=("approve", "check", "prepare", "verify"))
     parser.add_argument("--bundle", type=Path, default=Path("bundle"))
     args = parser.parse_args()
-    if args.mode == "toggle":
-        value = str(enabled(os.environ.get("TEST_PYPI_ENABLED", ""))).lower()
-        with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-            output.write(f"testpypi={value}\n")
-    elif args.mode == "approve":
+    if args.mode == "approve":
         approve(args.bundle)
     elif args.mode == "check":
         approved(args.bundle)

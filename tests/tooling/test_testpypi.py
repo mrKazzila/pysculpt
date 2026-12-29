@@ -32,34 +32,22 @@ def registry(approval=None):
                      for name, checksum in approval["files"].items()]}
 
 
-def production_allowed(verify="success", toggle="true", publish="success",
+def production_allowed(verify="success", publish="success",
                        staging_verify="success", cancelled=False):
     # Evaluate the actual workflow expression over the scenario matrix, rather
     # than duplicating the dependency policy in a separate implementation.
     workflow = (ROOT / ".github/workflows/publish-pypi.yml").read_text()
     expression = workflow.split("  publish:\n", 1)[1].split("    if: >-\n", 1)[1].split("    runs-on:", 1)[0]
-    values = {"needs.verify.result": verify, "needs.verify.outputs.testpypi": toggle,
+    values = {"needs.verify.result": verify,
               "needs.testpypi.result": publish, "needs.verify_testpypi.result": staging_verify}
     expression = re.sub(r"needs\.[\w.]+", lambda match: repr(values[match[0]]), expression)
+    expression = expression.strip().removeprefix("${{").removesuffix("}}")
     expression = expression.replace("!cancelled()", str(not cancelled))
     expression = expression.replace("&&", " and ").replace("||", " or ")
     return eval(" ".join(expression.split()), {"__builtins__": {}}, {})
 
 
 class StagingTests(unittest.TestCase):
-    def test_feature_configuration(self):
-        for value, expected in (("", False), ("false", False), ("true", True)):
-            self.assertEqual(staging.enabled(value), expected)
-        for value in ("TRUE", "False", "1", "yes", " true "):
-            with self.assertRaisesRegex(ValueError, "TEST_PYPI_ENABLED"):
-                staging.enabled(value)
-        with tempfile.TemporaryDirectory() as temp:
-            output = Path(temp) / "output"
-            with patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}, clear=True), \
-                    patch("sys.argv", ["testpypi", "toggle"]):
-                staging.main()
-            self.assertEqual(output.read_text(), "testpypi=false\n")
-
     def test_matching_partial_missing_and_conflicting_inventory(self):
         approval = manifest()
         self.assertEqual(staging.missing(approval, registry()), [])
@@ -231,15 +219,11 @@ class StagingTests(unittest.TestCase):
         self.assertEqual(env["PIP_CONFIG_FILE"], os.devnull)
 
     def test_production_gate_matrix(self):
-        self.assertTrue(production_allowed(toggle="false", publish="skipped", staging_verify="skipped"))
         self.assertTrue(production_allowed())
         for status in ("failure", "cancelled", "skipped", ""):
             self.assertFalse(production_allowed(publish=status))
             self.assertFalse(production_allowed(staging_verify=status))
             self.assertFalse(production_allowed(verify=status))
-            self.assertFalse(production_allowed(verify=status, toggle="false", publish="skipped", staging_verify="skipped"))
-        for toggle in ("", "invalid"):
-            self.assertFalse(production_allowed(toggle=toggle))
         self.assertFalse(production_allowed(cancelled=True))
 
     def test_workflow_retains_security_and_exact_artifact_paths(self):

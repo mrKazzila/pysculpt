@@ -20,7 +20,6 @@ jobs:
       contents: read
     outputs:
       artifact: ${{ steps.identity.outputs.artifact }}
-      testpypi: ${{ steps.configuration.outputs.testpypi }}
     env:
       GH_TOKEN: ${{ github.token }}
       RUN_ID: ${{ inputs.build_run }}
@@ -30,11 +29,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - id: configuration
-        name: Validate staging configuration
-        env:
-          TEST_PYPI_ENABLED: ${{ vars.TEST_PYPI_ENABLED }}
-        run: python3 -B -m scripts.release.testpypi toggle
       - id: identity
         name: Verify build identity, bundle and release notes
         run: |
@@ -54,7 +48,6 @@ jobs:
   testpypi:
     name: Publish to TestPyPI
     needs: verify
-    if: needs.verify.outputs.testpypi == 'true'
     runs-on: ubuntu-24.04
     environment: testpypi
     permissions:
@@ -84,7 +77,6 @@ jobs:
   verify_testpypi:
     name: Verify TestPyPI distribution
     needs: [verify, testpypi]
-    if: needs.verify.outputs.testpypi == 'true'
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -105,14 +97,9 @@ jobs:
   publish:
     name: Publish to PyPI
     needs: [verify, testpypi, verify_testpypi]
-    # !cancelled() evaluates skipped optional dependencies; every prerequisite
-    # still has an explicit result check. Invalid/missing outputs fail closed.
     if: >-
-      !cancelled() && needs.verify.result == 'success' &&
-      ((needs.verify.outputs.testpypi == 'false' &&
-        needs.testpypi.result == 'skipped' && needs.verify_testpypi.result == 'skipped') ||
-       (needs.verify.outputs.testpypi == 'true' &&
-        needs.testpypi.result == 'success' && needs.verify_testpypi.result == 'success'))
+      ${{ !cancelled() && needs.verify.result == 'success' &&
+          needs.testpypi.result == 'success' && needs.verify_testpypi.result == 'success' }}
     runs-on: ubuntu-24.04
     environment: pypi
     permissions:
