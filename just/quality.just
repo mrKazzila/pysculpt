@@ -106,3 +106,8 @@ check-links:
 [doc('Check public HTTP(S) links in tracked Markdown')]
 check-links-external:
     python3 -B scripts/ci/check_links.py --external
+
+[group('quality')]
+[doc('Verify a built native release wheel on the minimum and maximum supported Python versions')]
+validate-package dist='dist':
+    python3 -B -m scripts.ci.verify_package --dist {{quote(dist)}}
