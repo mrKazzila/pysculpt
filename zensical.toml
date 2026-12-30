@@ -94,20 +94,3 @@ invalid_link_anchors = true
 [project.extra]
 # Optional: add the maintainer's Google Search Console HTML-tag token here.
 # google_site_verification = "..."
-
-[project.plugins.llmstxt]
-full_output = "llms-full.txt"
-markdown_description = """
-pysculpt checks Python declaration order without importing, executing, or rewriting
-source. It complements Ruff and formatters. See the
-[source repository](https://github.com/mrKazzila/pysculpt),
-[contribution guide](https://github.com/mrKazzila/pysculpt/blob/main/CONTRIBUTING.md),
-and [releases](https://github.com/mrKazzila/pysculpt/releases).
-"""
-
-[project.plugins.llmstxt.sections]
-"Getting started" = ["index.md", "INSTALLATION.md", "getting-started/*.md"]
-"Core concepts" = ["guide/*.md", "faq.md"]
-"Rules" = ["rule-reference/*.md", "RULES.md"]
-"Reference" = ["reference/*.md", "CONFIGURATION.md", "JSON_OUTPUT.md", "references/STYLEGUIDE.md"]
-"Integrations" = ["integrations/*.md"]

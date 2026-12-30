@@ -55,7 +55,8 @@ changing declaration order can affect execution and name binding.
 [User guide](https://mrkazzila.github.io/pysculpt/guide/structural-linting/) ·
 [Rules](https://mrkazzila.github.io/pysculpt/rule-reference/) ·
 [CLI reference](https://mrkazzila.github.io/pysculpt/reference/cli/) ·
-[Configuration](https://mrkazzila.github.io/pysculpt/CONFIGURATION/)
+[Configuration](https://mrkazzila.github.io/pysculpt/CONFIGURATION/) ·
+[llms.txt](https://mrkazzila.github.io/pysculpt/llms.txt)
 
 ## Contributing and license
 

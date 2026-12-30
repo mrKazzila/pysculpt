@@ -99,7 +99,12 @@ def check(site):
         url = urljoin(base, route)
         for link in page.links:
             local_target(urljoin(url, link))
-        if path.name == "404.html":
+        # Google Search Console's root verification file is a static response.
+        if path.name == "404.html" or (
+            path.parent == site
+            and re.fullmatch(r"google[0-9a-f]+\.html", path.name)
+            and path.read_text().strip() == f"google-site-verification: {path.name}"
+        ):
             continue
         if page.canonical != url:
             raise ValueError(f"{path}: expected canonical {url}, got {page.canonical}")
@@ -134,21 +139,26 @@ def check(site):
     if f"Sitemap: {base}sitemap.xml" not in robots or "Disallow: /" in robots:
         raise ValueError("robots.txt must advertise the production sitemap and permit crawling")
 
-    llms = (site / "llms.txt").read_text()
-    if not llms.startswith("# pysculpt") or config["repo_url"] not in llms:
-        raise ValueError("llms.txt lacks project context or repository links")
-    llms_links = re.findall(r"\]\(<?(https?://[^)>]+)>?\)", llms)
-    markdown_targets = set()
-    for url in llms_links:
-        target = local_target(url)
-        if target:
-            if not url.startswith(base):
-                raise ValueError(f"Noncanonical llms link: {url}")
-            markdown_targets.add(target)
-    if len(markdown_targets) < 15:
-        raise ValueError("llms.txt does not cover the main documentation sections")
-    if not (site / "llms-full.txt").read_text().strip():
-        raise ValueError("Empty llms-full.txt")
+    llms = (site / "llms.txt").read_text(encoding="utf-8").splitlines()
+    if (
+        len(llms) < 7
+        or llms[:2] != ["# pysculpt", ""]
+        or not llms[2].startswith("> ")
+        or llms[3:6] != ["", "## Docs", ""]
+    ):
+        raise ValueError("llms.txt must have a project title, summary, and Docs list")
+    llms_urls = set()
+    for line in llms[6:]:
+        entry = re.fullmatch(r"- \[[^\]]+\]\((https://[^\s)]+)\): \S.*", line)
+        if not entry:
+            raise ValueError(f"Invalid llms.txt entry: {line}")
+        url = entry[1]
+        if url.split("#", 1)[0] not in canonicals:
+            raise ValueError(f"Noncanonical llms.txt documentation link: {url}")
+        local_target(url)
+        if url in llms_urls:
+            raise ValueError(f"Duplicate llms.txt link: {url}")
+        llms_urls.add(url)
     if not (site / "search.json").is_file():
         raise ValueError("Missing native full-text search index")
     json.loads((site / "search.json").read_text())
@@ -174,7 +184,7 @@ def check(site):
     for path in site.rglob("*"):
         if path.is_symlink() or any(part in {".maintainer", "AGENTS.md", ".git", "requirements.txt", "check_site.py"} for part in path.relative_to(site).parts):
             raise ValueError(f"Unexpected private/tooling artifact: {path}")
-    print(f"Verified {count} pages: titles, descriptions, links and anchors, assets, canonicals, sitemap, social cards, structured data, search index, and {len(markdown_targets)} llms.txt targets")
+    print(f"Verified {count} pages: titles, descriptions, links and anchors, assets, canonicals, sitemap, social cards, structured data, search index, and {len(llms_urls)} llms.txt targets")
 
 
 if __name__ == "__main__":
