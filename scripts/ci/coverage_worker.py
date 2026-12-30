@@ -19,14 +19,27 @@ def exercise(binary):
                + frame(b"coverage_invalid", invalid_source)),
     )
     decoder = json.JSONDecoder()
-    scope, offset = decoder.raw_decode(result.stdout.decode())
-    error = json.loads(result.stdout[offset:])
-    if (result.stderr or scope["Ok"]["qualified_name"] != "coverage_valid"
-            or [item["qualified_name"] for item in scope["Ok"]["classes"]] != ["Example"]):
+    try:
+        output = result.stdout.decode()
+        success, offset = decoder.raw_decode(output)
+        error = json.loads(output[offset:])
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Invalid parser worker JSON: {result!r}") from exc
+    if result.stderr:
         raise ValueError(f"Unexpected parser worker response: {result!r}")
-    syntax = error["Err"]["Syntax"]
-    if not syntax["message"] or not 0 <= syntax["range"]["start"] <= syntax["range"]["end"] <= len(invalid_source):
-        raise ValueError(f"Unexpected parser worker syntax error: {error!r}")
+    # A successful worker response contains the scope and suppression metadata.
+    match success:
+        case {"Ok": [{"qualified_name": "coverage_valid",
+                      "classes": [{"qualified_name": "Example"}]}, dict()]}:
+            pass
+        case _:
+            raise ValueError(f"Unexpected parser worker response: {success!r}")
+    match error:
+        case {"Err": {"Syntax": {"message": str() as message,
+                                 "range": {"start": int() as start, "end": int() as end}}}}:
+            if message and type(start) is int and type(end) is int and 0 <= start <= end <= len(invalid_source):
+                return
+    raise ValueError(f"Unexpected parser worker syntax error: {error!r}")
 
 
 if __name__ == "__main__":

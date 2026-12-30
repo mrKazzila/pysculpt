@@ -177,7 +177,7 @@ fn per_file_ignores(
         .collect::<Result<Vec<_>, _>>()?;
     let compile = |rule: Option<Rule>| {
         let patterns = entries.iter().filter_map(|(pattern, ignored)| {
-            rule.map_or_else(|| ignored.is_empty(), |rule| ignored.contains(&rule))
+            rule.map_or(ignored.is_empty(), |rule| ignored.contains(&rule))
                 .then_some(pattern.as_str())
         });
         Exclusions::new(base, SETTING, patterns)
