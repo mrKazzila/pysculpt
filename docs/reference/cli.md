@@ -39,8 +39,10 @@ pysculpt check . --output-format json --no-cache
 ```
 
 Rule IDs are case-sensitive. Selecting no rules does not disable file discovery,
-reads, parsing, or processing errors. There is no fix, format, stdin, watch, or
-per-file rule suppression option.
+reads, parsing, or processing errors. CLI selection still honors configured
+`lint.per-file-ignores` and `# pysculpt: noqa` source directives. See
+[diagnostic suppression](../CONFIGURATION.md#diagnostic-suppression) for matching
+and precedence. There is no fix, format, stdin, or watch mode.
 
 ### Output formats
 

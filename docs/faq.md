@@ -66,9 +66,17 @@ runtime factories, and unresolved decorators can prevent recognition. Function a
 conditional bodies are outside traversal. Names alone do not establish an Enum,
 schema, or exception. See the [recognition policy](RULES.md#recognition-policy).
 
-## Can I suppress one line or use stdin?
+## Can I suppress one line or a whole file?
 
-There are no per-line suppression comments or stdin input mode. Use supported
-rule selection and discovery exclusions; remember that explicit Python file
-arguments bypass recursive exclusions. See [CLI](reference/cli.md) and
-[configuration](CONFIGURATION.md).
+Yes. Put `# pysculpt: noqa: PSC001` on the declaration's diagnostic line, or
+`# pysculpt: noqa` to suppress every rule there. An unindented standalone
+directive before the first Python statement applies to the whole file.
+`lint.per-file-ignores` suppresses rules for matching paths, including explicit
+file arguments. Parsing and processing errors remain visible. Bare `# noqa`
+and Ruff or Flake8 directives do not suppress pysculpt diagnostics. See
+[diagnostic suppression](CONFIGURATION.md#diagnostic-suppression).
+
+## Can I use stdin?
+
+There is no stdin input mode. Pass Python files or directories to
+[`pysculpt check`](reference/cli.md#check).

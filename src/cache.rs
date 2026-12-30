@@ -9,7 +9,7 @@ mod storage;
 mod storage;
 
 use crate::{
-    cli::Rule,
+    cli::{Rule, RuleFlags},
     config::EffectiveConfig,
     runner::{Declaration, Diagnostic, Lines},
 };
@@ -133,12 +133,13 @@ impl Cache {
         Some(identity)
     }
 
-    pub(crate) fn key(&self, path: &Path, bytes: &[u8]) -> blake3::Hash {
+    pub(crate) fn key(&self, path: &Path, bytes: &[u8], ignored: RuleFlags) -> blake3::Hash {
         let path = path.as_os_str().as_encoded_bytes();
         self.identity
             .clone()
             .update(&(path.len() as u64).to_le_bytes())
             .update(path)
+            .update(&ignored.map(u8::from))
             .update(bytes)
             .finalize()
     }
@@ -505,11 +506,11 @@ mod tests {
         };
         let path = base.join("test.py");
         let bytes = b"x = 1\n";
-        let key = cache.key(&path, bytes);
+        let key = cache.key(&path, bytes, RuleFlags::default());
         cache.store(key, &[]);
         assert!(cache.load(key, bytes, &config).is_some());
         cache.identity = Cache::identity(&config, blake3::hash(b"analyzer B")).unwrap();
-        let changed = cache.key(&path, bytes);
+        let changed = cache.key(&path, bytes, RuleFlags::default());
         assert!(cache.load(changed, bytes, &config).is_none());
     }
 

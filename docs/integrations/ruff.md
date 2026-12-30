@@ -36,6 +36,12 @@ their category or format whitespace. Run Ruff's own checks for those tasks.
 pysculpt's use of Ruff parser crates is an implementation detail; it does not
 make pysculpt a Ruff plugin or share Ruff rule IDs.
 
+Suppression comments are independent too. Bare `# noqa`, `# ruff: noqa`, and
+`# flake8: noqa` do not suppress pysculpt diagnostics. Use
+`# pysculpt: noqa: PSC001` on the declaration's diagnostic line, or configure
+`tool.pysculpt.lint.per-file-ignores` for matching paths. See
+[diagnostic suppression](../CONFIGURATION.md#diagnostic-suppression).
+
 ## Agree on a project layout
 
 Start with pysculpt defaults, or [customize the category groups](../guide/custom-ordering.md)

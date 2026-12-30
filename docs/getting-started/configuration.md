@@ -74,7 +74,39 @@ file still gets checked. The CLI can replace each configured rule list:
 pysculpt check . --select PSC001
 ```
 
-Configured ignores still apply; ignoring wins over selection. Use the complete
+Configured ignores still apply; ignoring wins over selection.
+
+## Suppress specific diagnostics
+
+To keep checking files while allowing selected ordering exceptions, use per-file
+ignores in `pyproject.toml`:
+
+```toml
+[tool.pysculpt.lint.per-file-ignores]
+"tests/**/*.py" = ["PSC001"]
+"**/__init__.py" = ["PSC002"]
+```
+
+In standalone `pysculpt.toml`, use `[lint.per-file-ignores]`. Patterns are relative
+to the configuration directory where applicable; all matching entries combine.
+These settings also apply to explicitly supplied files.
+
+For one declaration, put a directive on the line where its diagnostic starts:
+
+<!-- pysculpt-example: exit=0 rules=none -->
+```python
+class Service:
+    def _prepare(self): pass
+    def run(self): pass  # pysculpt: noqa: PSC001
+```
+
+Use `# pysculpt: noqa` for all rules. An unindented standalone directive before
+the first Python statement suppresses matching diagnostics throughout the file.
+Suppression keeps parsing and processing errors active, and explicit CLI
+selection still honors it. See [diagnostic suppression](../CONFIGURATION.md#diagnostic-suppression)
+for full syntax and precedence.
+
+Use the complete
 [configuration reference](../CONFIGURATION.md) for options, validation,
 precedence, glob semantics, initialization guarantees, and cache settings. To
 change category positions, follow [custom ordering](../guide/custom-ordering.md).

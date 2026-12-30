@@ -62,8 +62,12 @@ impl<'a> Lines<'a> {
                 .count()
     }
 
+    fn line_number(&self, offset: usize) -> usize {
+        self.starts.partition_point(|start| *start <= offset)
+    }
+
     fn location(&self, offset: usize) -> Location {
-        let line = self.starts.partition_point(|start| *start <= offset);
+        let line = self.line_number(offset);
         let start = self.starts[line - 1].max(self.bom_end.min(offset));
         Location {
             line,
@@ -206,6 +210,7 @@ impl Run {
 }
 
 struct CheckContext<'a> {
+    cwd: &'a Path,
     config: &'a EffectiveConfig,
     cache: Option<&'a Cache>,
     deadline: Instant,
@@ -245,10 +250,11 @@ fn check_file(
             None,
         ));
     }
+    let ignored = config.file_ignores(context.cwd, path);
     // The worker protocol also caps the module-name field.
     let key = cache
         .filter(|_| path.to_string_lossy().len() <= 128 * 1024)
-        .map(|cache| cache.key(path, &bytes));
+        .map(|cache| cache.key(path, &bytes, ignored));
     if let Some((cache, key)) = cache.zip(key)
         && let Some(cached) = cache.load(key, &bytes, config)
     {
@@ -284,7 +290,7 @@ fn check_file(
         .map_err(|error| fail(ErrorKind::File, error.to_string(), None))?;
     // Both successful parses and syntax errors imply valid UTF-8.
     let lines = || Lines::new(std::str::from_utf8(&bytes).expect("parser accepted UTF-8"));
-    let scope = analysis.map_err(|error| match error {
+    let (scope, suppressions) = analysis.map_err(|error| match error {
         ProcessingError::File(message) => fail(ErrorKind::Encoding, message, None),
         ProcessingError::Limit(message) => fail(ErrorKind::File, message, None),
         ProcessingError::Syntax { message, range } => {
@@ -312,25 +318,34 @@ fn check_file(
     }
     let lines = lines();
     let start = records.len();
+    let visible = |rule: Rule, offset| {
+        config.rules.contains(&rule)
+            && !ignored[rule.index()]
+            && !suppressions.hides(rule, || lines.starts[lines.line_number(offset) - 1])
+    };
     let diagnostics = conflicts
         .into_iter()
         .filter_map(|violation| match violation {
-            Violation::PSC001(c) if config.rules.contains(&Rule::Psc001) => Some(Diagnostic::new(
-                path,
-                Rule::Psc001.metadata().id,
-                true,
-                c,
-                &lines,
-                pysculpt::ClassCategory::key,
-            )),
-            Violation::PSC002(c) if config.rules.contains(&Rule::Psc002) => Some(Diagnostic::new(
-                path,
-                Rule::Psc002.metadata().id,
-                false,
-                c,
-                &lines,
-                pysculpt::ModuleCategory::key,
-            )),
+            Violation::PSC001(c) if visible(Rule::Psc001, c.offending.diagnostic.start) => {
+                Some(Diagnostic::new(
+                    path,
+                    Rule::Psc001.metadata().id,
+                    true,
+                    c,
+                    &lines,
+                    pysculpt::ClassCategory::key,
+                ))
+            }
+            Violation::PSC002(c) if visible(Rule::Psc002, c.offending.diagnostic.start) => {
+                Some(Diagnostic::new(
+                    path,
+                    Rule::Psc002.metadata().id,
+                    false,
+                    c,
+                    &lines,
+                    pysculpt::ModuleCategory::key,
+                ))
+            }
             _ => None,
         });
     append_records(context, records, remaining, &lines, diagnostics)?;
@@ -381,6 +396,7 @@ fn append_records(
 }
 
 pub fn check(
+    cwd: &Path,
     discovery: Discovery,
     config: &EffectiveConfig,
     cache: Option<&Cache>,
@@ -388,6 +404,7 @@ pub fn check(
     text: Option<TextOutput>,
 ) -> io::Result<Run> {
     let context = CheckContext {
+        cwd,
         config,
         cache,
         deadline,
@@ -488,6 +505,7 @@ mod tests {
         for scope in [None, Some("Container.Nested")] {
             for include_excerpts in [false, true] {
                 let context = CheckContext {
+                    cwd: base.path(),
                     config: &config,
                     cache: None,
                     deadline: Instant::now() + std::time::Duration::from_secs(60),

@@ -30,7 +30,9 @@ UTF-8 byte offsets, including an optional BOM.
 `validate(&module, &order)` returns typed `Violation::PSC001` or
 `Violation::PSC002` conflicts. Each conflict borrows the scope, offending element,
 and preceding witness. It checks both scopes; CLI rule filtering is outside the
-library.
+library. Source `# pysculpt: noqa` directives and configured per-file ignores
+are CLI filters; direct library calls return the structural conflicts without
+applying these suppressions.
 
 `CanonicalOrder` contains independent `Order<ModuleCategory>` and
 `Order<ClassCategory>` values. Use `Order::from_groups` for complete custom

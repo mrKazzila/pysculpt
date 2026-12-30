@@ -41,6 +41,11 @@ Run `pysculpt init` to create a `pysculpt.toml` prefilled with the default lint
 rules and declaration order for modules and classes. To preview it first, run
 `pysculpt init --stdout`.
 
+Use `# pysculpt: noqa: PSC001` on a declaration's diagnostic line, or configure
+`lint.per-file-ignores` for matching paths. See
+[diagnostic suppression](https://mrkazzila.github.io/pysculpt/CONFIGURATION/#diagnostic-suppression)
+for file-wide directives, pattern matching, and precedence.
+
 pysculpt reports conflicts without autofix. Review manual reordering carefully:
 changing declaration order can affect execution and name binding.
 

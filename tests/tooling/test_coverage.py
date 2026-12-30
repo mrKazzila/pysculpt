@@ -10,6 +10,52 @@ from unittest.mock import patch
 
 from scripts.ci.coverage_profiles import generate
 from scripts.ci.coverage_summary import render
+from scripts.ci.coverage_worker import exercise
+
+
+class CoverageWorkerTests(unittest.TestCase):
+    def run_worker(self, success, error=None, stderr=b""):
+        if error is None:
+            error = {"Err": {"Syntax": {"message": "invalid syntax", "range": {"start": 0, "end": 1}}}}
+        result = subprocess.CompletedProcess(
+            ["pysculpt"], 0, (json.dumps(success) + json.dumps(error)).encode(), stderr,
+        )
+        with patch("scripts.ci.coverage_worker.subprocess.run", return_value=result):
+            exercise(Path("pysculpt"))
+
+    def test_accepts_scope_and_suppressions_from_worker(self):
+        self.run_worker({"Ok": [
+            {"qualified_name": "coverage_valid", "classes": [{"qualified_name": "Example"}]},
+            {"file": [False, False], "lines": []},
+        ]})
+
+    def test_rejects_unexpected_success_structure(self):
+        scope = {"qualified_name": "coverage_valid", "classes": [{"qualified_name": "Example"}]}
+        for response in (None, {}, {"Ok": scope}, {"Ok": []}, {"Ok": [scope]},
+                         {"Ok": [None, {}]}, {"Ok": [scope, None]},
+                         {"Ok": [{**scope, "classes": [None]}, {}]},
+                         {"Ok": [{**scope, "qualified_name": "wrong"}, {}]}):
+            with self.subTest(response=response), self.assertRaisesRegex(ValueError, "Unexpected parser worker response"):
+                self.run_worker(response)
+
+    def test_rejects_unexpected_syntax_structure(self):
+        success = {"Ok": [{"qualified_name": "coverage_valid", "classes": [{"qualified_name": "Example"}]}, {}]}
+        for error in ({}, {"Err": []}, {"Err": {"Syntax": None}},
+                      {"Err": {"Syntax": {"message": "", "range": {"start": 0, "end": 1}}}},
+                      {"Err": {"Syntax": {"message": "bad", "range": {"start": "0", "end": 1}}}},
+                      {"Err": {"Syntax": {"message": "bad", "range": {"start": 1, "end": 99}}}}):
+            with self.subTest(error=error), self.assertRaisesRegex(ValueError, "Unexpected parser worker syntax error"):
+                self.run_worker(success, error)
+
+    def test_rejects_malformed_output_and_stderr(self):
+        for output in (b"", b"not json", b"{}", b"{}{}extra", b"\xff"):
+            result = subprocess.CompletedProcess(["pysculpt"], 0, output, b"")
+            with self.subTest(output=output), patch(
+                "scripts.ci.coverage_worker.subprocess.run", return_value=result,
+            ), self.assertRaisesRegex(ValueError, "Invalid parser worker JSON"):
+                exercise(Path("pysculpt"))
+        with self.assertRaisesRegex(ValueError, "Unexpected parser worker response"):
+            self.run_worker({}, stderr=b"worker warning")
 
 
 class CoverageSummaryTests(unittest.TestCase):

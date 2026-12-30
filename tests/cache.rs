@@ -393,3 +393,49 @@ fn default_cache_is_outside_the_project_and_clean_targets_its_namespace() {
     assert!(run("clean").status.success());
     assert_eq!(count_entries(), 0);
 }
+
+#[test]
+fn suppression_changes_refresh_cached_results_and_restore_visible_diagnostics() {
+    let p = Project::new();
+    let inline = SOURCE.replace("def α(self): pass", "def α(self): pass  # pysculpt: noqa");
+    let header = SOURCE.replacen('\u{feff}', "\u{feff}# pysculpt: noqa: PSC002\r\n", 1);
+    let per_file = "[lint.per-file-ignores]\n\"file.py\" = [\"PSC001\", \"PSC002\"]\n";
+    let args = ["check", "file.py", "--output-format", "json"];
+    for (source, config, expected) in [
+        (SOURCE, "", &["PSC001", "PSC002"][..]),
+        (&inline, "", &["PSC002"]),
+        (&header, "", &["PSC001"]),
+        (SOURCE, "", &["PSC001", "PSC002"]),
+        (SOURCE, per_file, &[]),
+        (SOURCE, "", &["PSC001", "PSC002"]),
+    ] {
+        p.put("file.py", source);
+        p.put("pysculpt.toml", config);
+        let cached = p.run(&args);
+        let mut uncached_args = args.to_vec();
+        uncached_args.push("--no-cache");
+        same(&cached, &p.run(&uncached_args));
+        same(&cached, &p.run(&args));
+        assert_eq!(cached.status.code(), Some(i32::from(!expected.is_empty())));
+        let report: serde_json::Value = serde_json::from_slice(&cached.stdout).unwrap();
+        assert_eq!(report["summary"]["violation_count"], expected.len());
+        assert_eq!(report["summary"]["checked_files"], 1);
+        assert_eq!(
+            report["violations"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|record| record["rule_id"].as_str().unwrap())
+                .collect::<Vec<_>>(),
+            expected,
+        );
+    }
+    let selected = p.run(&["check", "file.py", "--select", "PSC002", "-q"]);
+    assert_eq!(selected.status.code(), Some(1));
+    let out = String::from_utf8_lossy(&selected.stdout);
+    assert!(out.contains("PSC002") && !out.contains("PSC001"));
+    same(
+        &selected,
+        &p.run(&["check", "file.py", "--select", "PSC002", "-q"]),
+    );
+}

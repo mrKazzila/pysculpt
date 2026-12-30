@@ -21,7 +21,10 @@ array `violations` and array `errors`. Empty arrays are always `[]`.
 Summary contains nonnegative integer `discovered_files`, `checked_files`,
 `failed_files`, `violation_count`, `error_count`. Discovered files are the unique
 Python candidates accepted by discovery. Checked files include files with lint
-violations. Failed files equal discovered minus checked. Missing inputs and other
+violations and successfully analyzed files whose violations are all
+[suppressed](CONFIGURATION.md#diagnostic-suppression). Suppressed violations
+contribute neither records nor counts. Failed files equal discovered minus
+checked. Missing inputs and other
 discovery errors contribute to error_count but not failed_files. Configuration
 failures occur before discovery, so all file counters are zero. Array lengths
 match violation_count and error_count.

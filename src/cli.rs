@@ -148,14 +148,20 @@ const RULES: [RuleMetadata; 2] = [
     },
 ];
 
+pub(crate) type RuleFlags = [bool; Rule::ALL.len()];
+
 impl Rule {
     pub const ALL: [Self; 2] = [Self::Psc001, Self::Psc002];
 
     pub fn metadata(self) -> &'static RuleMetadata {
-        &RULES[match self {
+        &RULES[self.index()]
+    }
+
+    pub(crate) const fn index(self) -> usize {
+        match self {
             Self::Psc001 => 0,
             Self::Psc002 => 1,
-        }]
+        }
     }
 
     pub fn parse(value: &str) -> Option<Self> {

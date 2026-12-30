@@ -1,8 +1,11 @@
-use crate::{cli::Rule, discovery::Exclusions};
+use crate::{
+    cli::{Rule, RuleFlags},
+    discovery::Exclusions,
+};
 use pysculpt::{CanonicalOrder, ClassCategory, ModuleCategory, Order, OrderError};
 use serde::Deserialize;
 use std::{
-    collections::HashSet,
+    collections::{BTreeMap, HashSet},
     fmt, fs,
     io::{self, Read},
     path::{Path, PathBuf},
@@ -28,23 +31,40 @@ struct RawOrder {
 }
 
 #[derive(Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
 struct RawLint {
     select: Option<Vec<String>>,
     ignore: Vec<String>,
+    per_file_ignores: BTreeMap<String, Vec<String>>,
 }
+
+// Separate positive-only matchers let every matching pattern contribute rules.
+type PerFileIgnores = [Exclusions; Rule::ALL.len()];
 
 struct ValidatedConfig {
     order: CanonicalOrder,
     selected: HashSet<Rule>,
     ignored: HashSet<Rule>,
     exclusions: Exclusions,
+    per_file_ignores: Option<PerFileIgnores>,
 }
 
 pub struct EffectiveConfig {
     pub order: CanonicalOrder,
     pub rules: HashSet<Rule>,
     pub exclusions: Exclusions,
+    per_file_ignores: Option<PerFileIgnores>,
+}
+
+impl EffectiveConfig {
+    pub(crate) fn file_ignores(&self, cwd: &Path, path: &Path) -> RuleFlags {
+        let Some(matchers) = &self.per_file_ignores else {
+            return RuleFlags::default();
+        };
+        let path = cwd.join(path);
+        Rule::ALL
+            .map(|rule| self.rules.contains(&rule) && matchers[rule.index()].matches(&path, false))
+    }
 }
 
 pub struct ConfigError {
@@ -128,14 +148,48 @@ fn rules(values: Vec<String>, setting: &str, path: &Path) -> Result<HashSet<Rule
         .into_iter()
         .map(|value| {
             Rule::parse(&value).ok_or_else(|| {
+                let expected = Rule::ALL.map(|rule| rule.metadata().id).join(" or ");
                 ConfigError::new(
                     path,
                     "rule",
-                    format!("{setting}: unknown rule {value:?}; expected PSC001 or PSC002"),
+                    format!("{setting}: unknown rule {value:?}; expected {expected}"),
                 )
             })
         })
         .collect()
+}
+
+fn per_file_ignores(
+    raw: BTreeMap<String, Vec<String>>,
+    path: &Path,
+    base: &Path,
+) -> Result<Option<PerFileIgnores>, ConfigError> {
+    const SETTING: &str = "lint.per-file-ignores";
+    if raw.is_empty() {
+        return Ok(None);
+    }
+    let entries = raw
+        .into_iter()
+        .map(|(pattern, values)| {
+            let ignored = rules(values, &format!("{SETTING}[{pattern:?}]"), path)?;
+            Ok((pattern, ignored))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let compile = |rule: Option<Rule>| {
+        let patterns = entries.iter().filter_map(|(pattern, ignored)| {
+            rule.map_or(ignored.is_empty(), |rule| ignored.contains(&rule))
+                .then_some(pattern.as_str())
+        });
+        Exclusions::new(base, SETTING, patterns)
+            .map_err(|error| ConfigError::new(path, "exclusion", error))
+    };
+    // Empty rule lists are valid, but their patterns still need validation.
+    compile(None)?;
+    let mut matchers = PerFileIgnores::default();
+    for rule in Rule::ALL {
+        matchers[rule.index()] = compile(Some(rule))?;
+    }
+    Ok(Some(matchers))
 }
 
 impl RawConfig {
@@ -177,14 +231,16 @@ impl RawConfig {
             .expect("configuration path is absolute and has a file name")
             .canonicalize()
             .map_err(|error| ConfigError::new(path, "reading", error))?;
-        let exclusions = Exclusions::new(base, &self.exclude)
+        let exclusions = Exclusions::new(&base, "exclude", self.exclude.iter().map(String::as_str))
             .map_err(|error| ConfigError::new(path, "exclusion", error))?;
+        let per_file_ignores = per_file_ignores(self.lint.per_file_ignores, path, &base)?;
 
         Ok(ValidatedConfig {
             order: CanonicalOrder { module, class },
             selected,
             ignored,
             exclusions,
+            per_file_ignores,
         })
     }
 }
@@ -196,6 +252,7 @@ impl Default for ValidatedConfig {
             selected: HashSet::from(Rule::ALL),
             ignored: HashSet::new(),
             exclusions: Exclusions::default(),
+            per_file_ignores: None,
         }
     }
 }
@@ -329,6 +386,7 @@ pub fn resolve(
         order: config.order,
         rules,
         exclusions: config.exclusions,
+        per_file_ignores: config.per_file_ignores,
     })
 }
 

@@ -63,16 +63,21 @@ struct ExclusionMatchers {
 }
 
 impl Exclusions {
-    pub fn new(base: PathBuf, patterns: &[String]) -> Result<Self, String> {
-        if patterns.is_empty() {
+    pub fn new<'a>(
+        base: &Path,
+        setting: &str,
+        patterns: impl IntoIterator<Item = &'a str>,
+    ) -> Result<Self, String> {
+        let mut patterns = patterns.into_iter().peekable();
+        if patterns.peek().is_none() {
             return Ok(Self::default());
         }
         let mut rooted = GitignoreBuilder::new(".");
         let mut outside = GitignoreBuilder::new(".");
         rooted.allow_unclosed_class(false);
         outside.allow_unclosed_class(false);
-        for (index, pattern) in patterns.iter().enumerate() {
-            let error = |reason: &str| format!("exclude[{index}] {pattern:?}: {reason}");
+        for (index, pattern) in patterns.enumerate() {
+            let error = |reason: &str| format!("{setting}[{index}] {pattern:?}: {reason}");
             if pattern.trim().is_empty()
                 || pattern.starts_with(['!', '#'])
                 || pattern.trim_end() == "/"
@@ -92,16 +97,18 @@ impl Exclusions {
             }
         }
         let build = |matcher: GitignoreBuilder| {
-            matcher.build().map_err(|error| format!("exclude: {error}"))
+            matcher
+                .build()
+                .map_err(|error| format!("{setting}: {error}"))
         };
         Ok(Self(Some(Arc::new(ExclusionMatchers {
-            base,
+            base: base.into(),
             rooted: build(rooted)?,
             outside: build(outside)?,
         }))))
     }
 
-    fn matches(&self, path: &Path, is_dir: bool) -> bool {
+    pub(crate) fn matches(&self, path: &Path, is_dir: bool) -> bool {
         let Some(matchers) = &self.0 else {
             return false;
         };
