@@ -1,0 +1,16 @@
+# pysculpt
+
+> pysculpt is a read-only linter that checks declaration order in Python modules and classes.
+
+## Docs
+
+- [Check your first Python file](https://mrkazzila.github.io/pysculpt/getting-started/quick-start/): Run pysculpt on an example, fix an ordering conflict, and check a project.
+- [pysculpt CLI reference](https://mrkazzila.github.io/pysculpt/reference/cli/): Look up commands, flags, output formats, and exit codes.
+- [Python declaration order rules](https://mrkazzila.github.io/pysculpt/rule-reference/): Understand PSC001 for class members and PSC002 for module declarations.
+- [JSON output contract](https://mrkazzila.github.io/pysculpt/JSON_OUTPUT/): Read machine-readable diagnostics, source positions, and processing errors.
+- [Configuration and file discovery](https://mrkazzila.github.io/pysculpt/CONFIGURATION/): Find TOML settings, configuration precedence, exclusions, and diagnostic suppression.
+- [Declaration categories and default order](https://mrkazzila.github.io/pysculpt/references/STYLEGUIDE/): Look up built-in module and class categories and their default priority groups.
+- [Define your own Python declaration order](https://mrkazzila.github.io/pysculpt/guide/custom-ordering/): Customize category order and allow categories to share a priority.
+- [Structural linting with pysculpt and Ruff](https://mrkazzila.github.io/pysculpt/integrations/ruff/): Run both tools with independent configuration.
+- [Enforce Python declaration order with pre-commit](https://mrkazzila.github.io/pysculpt/integrations/pre-commit/): Set up a local hook that checks changed Python files.
+- [Check Python declaration order in GitHub Actions](https://mrkazzila.github.io/pysculpt/integrations/github-actions/): Run pysculpt in CI and interpret its exit codes and JSON output.

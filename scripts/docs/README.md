@@ -36,7 +36,7 @@ cargo build --locked
 The output is `site/`. Zensical checks Markdown links and anchors in strict mode.
 The additional checker verifies built HTML links, assets, per-page metadata,
 canonical and sitemap agreement, social cards, JSON-LD, the native search index,
-and generated `llms.txt` targets. It checks files locally; it does not claim that
+and `llms.txt` targets. It checks files locally; it does not claim that
 external websites or the live deployment are reachable. It does not replace
 browser checks for search, themes, or responsive layout.
 
@@ -67,17 +67,15 @@ uvx uv==0.14.0 pip compile scripts/docs/requirements.in --python-version 3.12 --
 ```
 
 Do not commit `site/`, `.venv-docs/`, or `.cache/`. Native Zensical search,
-syntax highlighting, palette switching, code copying, social cards, and LLM text
-exports are configured directly. No frontend framework, custom CSS, or custom
+syntax highlighting, palette switching, code copying, and social cards
+are configured directly. No frontend framework, custom CSS, or custom
 client-side JavaScript is used. System fonts avoid browser font-service requests;
 native social-card generation downloads its font at build time on a cold cache.
 The only template override adds Schema.org `TechArticle` / `SoftwareApplication`
 JSON-LD and a discoverable `llms.txt` link. No analytics or tracking is configured.
 
-`llms.txt`, linked Markdown copies, and `llms-full.txt` are regenerated from the
-selected pages by Zensical, so no separate text copies need editing. The full
-export is enabled because the native generator maintains it without extra tooling.
-These files are navigation aids, not promises of indexing or model training.
+Zensical copies `docs/llms.txt` to the root of the site. Update its absolute
+links when moving or removing a page it lists.
 
 ## CI
 
