@@ -108,8 +108,9 @@ inputs and build configurations.
 
 Write concise English and update existing documentation when behavior changes.
 Report only checks actually performed, including skips and environmental
-limitations. Before preparing or updating a PR, read and follow the current
-[PR template](.github/pull_request_template.md).
+limitations. When preparing or updating a PR, use the [release template](.github/PULL_REQUEST_TEMPLATE/release.md)
+for release preparation PRs and the [default template](.github/pull_request_template.md)
+for all other PRs. Use a Conventional Commits title and keep the body under 60 words..
 
 Keep all CI dependencies tracked and available in a clean checkout.
 
