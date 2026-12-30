@@ -1,3 +1,8 @@
+---
+title: Install pysculpt
+description: Install pysculpt from PyPI or verified GitHub release archives, check platform requirements, and configure shell completions.
+---
+
 # Install pysculpt
 
 ## PyPI
@@ -16,7 +21,8 @@ pipx install pysculpt
 With a uv project dependency, run `uv run pysculpt check .`. After a tool
 installation, run `pysculpt check .`. The wheels require Python 3.9 or later
 for installation and ship the native executable with no runtime dependencies.
-For a pinned invocation, use `uvx pysculpt@0.1.0 check .`.
+To pin a release, replace the package name with `pysculpt@VERSION` in `uvx`,
+using a published version approved by your project.
 
 ## GitHub Releases
 
@@ -41,6 +47,20 @@ Extract the archive and move `pysculpt` or `pysculpt.exe` to a user-owned
 directory on your PATH. Preserve the executable permission on Unix. The native
 binary runs without Python. Run `pysculpt --version` and `pysculpt check .` to
 verify the installation.
+
+## Build from source
+
+A source checkout requires Rust 1.98.0 or later and Cargo. From the repository
+root, run:
+
+```sh
+cargo build --locked --release
+./target/release/pysculpt --version
+```
+
+On Windows use `target/release/pysculpt.exe`. This builds the checkout; it does not
+require a crates.io package or install a command globally. See the
+[contribution guide](https://github.com/mrKazzila/pysculpt/blob/main/CONTRIBUTING.md).
 
 ## Shell completion
 

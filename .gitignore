@@ -31,3 +31,8 @@ rustc-ice-*.txt
 /bundle/
 __pycache__/
 *.pyc
+
+# Isolated documentation tooling and generated site
+/.venv-docs/
+/.cache/
+/site/

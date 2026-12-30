@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /pysculpt/
+
+Sitemap: https://mrkazzila.github.io/pysculpt/sitemap.xml

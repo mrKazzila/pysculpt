@@ -1,3 +1,8 @@
+---
+title: Declaration categories and default order
+description: Normative module and class declaration categories, built-in priority groups, visibility conventions, nested classes, and complete default TOML orders.
+---
+
 # pysculpt — Python Structural Style Guide
 
 This document defines only the ordering requirements for declarations in Python modules and classes. It is based on sections 8 and 9 of the original Python Style Guide. Other requirements concerning code style, architecture, and quality are outside the scope of pysculpt.

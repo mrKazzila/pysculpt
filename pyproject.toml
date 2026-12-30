@@ -20,7 +20,7 @@ classifiers = [
 
 [project.urls]
 Repository = "https://github.com/mrKazzila/pysculpt"
-Documentation = "https://github.com/mrKazzila/pysculpt/blob/main/docs/INSTALLATION.md"
+Documentation = "https://mrkazzila.github.io/pysculpt/"
 Issues = "https://github.com/mrKazzila/pysculpt/issues"
 
 [tool.maturin]
