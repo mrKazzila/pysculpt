@@ -24,7 +24,9 @@ docs/references/STYLEGUIDE.md is normative for structural categories and default
 Keep rendering, CLI arguments, configuration and filesystem traversal outside the
 core library. Do not execute analyzed Python or add source rewriting.
 
-For changes, explain the behavior and add focused regression coverage. Run:
+For changes, explain the behavior and add focused regression coverage. Install
+the pinned registry parser in your Python environment for the
+[tooling tests](tests/tooling/README.md#usage). Run the following checks.
 
 ```sh
 cargo fmt --all -- --check
@@ -102,13 +104,49 @@ have separate concurrency groups and cannot be cancelled by those PR runs.
 A manual artifact build on a branch prepares CI artifacts only; it neither
 publishes to PyPI nor creates a GitHub Release.
 
+Release builds also have [conservative runner allocation recovery](scripts/ci/README.md#release-runner-recovery)
+with a shared three-attempt limit. Ordinary compilation/test failures remain
+blocking. The manual tagged publisher requires successful TestPyPI publication
+and verification before the production environment approval. The GitHub draft
+requires successful production PyPI verification. See the [release sequence and
+recovery guide](scripts/release/README.md#publication-sequence) and the [job timeout
+policy](scripts/ci/README.md#job-execution-timeouts).
+
 `CI / Compare with main` builds the exact PR base and head independently on Linux
 and uploads observation-only results. The [comparison tooling](scripts/ci/)
 includes the corpus revisions and methodology. Once the publisher workflow is
 on the default branch, GitHub can run it after completed comparisons, including
 fork PRs approved to run by repository policy. The comment reports data supplied
 by the PR workflow. The comparison and its publisher stay outside the required
-gate. GitHub-hosted CI uses fresh builds and publishes no reusable build caches.
+gate. Comparison PRs restore benchmark caches but never publish them. Maintainers
+can run `CI / Prepare benchmark cache` on `main` to populate exact BASE binaries,
+Cargo downloads, and pinned corpus objects. This manual workflow avoids an extra
+build on every main push until hosted measurements establish the net benefit.
+Documentation-only comparisons may skip; apply `benchmark-force` to force a run.
+See the [cache and measurement policy](scripts/ci/README.md#benchmark-cache-policy).
+
+Three independent workflows report coverage, documentation links, and
+pre-release package validation. They have separate check identities and sit
+outside Check All and release publication.
+
+- **CI / Coverage** runs on PRs and pushes to `main` and on manual dispatch.
+  It reports LLVM line and region coverage for Rust tests and the portable
+  CLI acceptance suites, plus direct parser worker execution and strict profile
+  integrity checks. Run `just coverage` locally.
+- **Docs / Check links** checks internal links offline on every PR to `main`.
+  It scans external links on relevant documentation PRs, weekly, and on manual
+  dispatch. External failures and incomplete scans are advisory on PRs and
+  fail scheduled and manual runs. Run `just check-links` offline and
+  `just check-links-external` online.
+- **CI / Package validation** runs on PRs to `main` and on manual dispatch.
+  Reduced mode checks the Linux x86_64 wheel on Python 3.9 and 3.15. Recognized
+  prose-only changes skip builders. Apply `build-all-wheels` or enable the full
+  dispatch input to check all five targets on Python 3.9 through 3.15. New
+  commits and changes to that label cancel superseded validation for the same
+  PR. Run `just validate-package` against a locally built release-format wheel.
+
+See the [quality and package CI guide](scripts/ci/README.md#coverage-links-and-package-validation)
+for tool versions, artifacts, and failure triage.
 
 If enabling Renovate, install the GitHub App for this repository and check for
 overlapping dependency-update bots first. Enable GitHub vulnerability alerts to

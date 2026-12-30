@@ -14,6 +14,13 @@ import subprocess
 import tempfile
 import time
 
+try:
+    from .publish_comparison import error_details, status_label, safe_text, INSTRUCTION_NOTE
+    from .corpus_cache import checkout
+except ImportError:
+    from publish_comparison import error_details, status_label, safe_text, INSTRUCTION_NOTE
+    from corpus_cache import checkout
+
 ITERATIONS = 3
 TIMEOUT = 90
 COUNTERS = ("discovered_files", "checked_files", "failed_files", "violation_count", "error_count")
@@ -85,7 +92,7 @@ def parse_report(raw, code, root):
             "line": integer(item["line"], 1) if item["line"] is not None else None,
             "column": integer(item["column"], 1) if item["column"] is not None else None,
         })
-    return counts, findings, processing
+    return counts, findings, sorted(processing, key=lambda e: json.dumps(e, sort_keys=True))
 
 
 def differences(base, head):
@@ -103,6 +110,28 @@ def differences(base, head):
                 removed[previous] -= count
     return {"added": list((+added).elements()), "removed": list((+removed).elements()),
             "unchanged": (base & head).total(), "changed_rules": changed}
+
+
+def error_comparison(base, head):
+    """Compare multisets; pair changed details deterministically by file path."""
+    encode = lambda item: json.dumps(item, sort_keys=True)
+    old, new = Counter(map(encode, base)), Counter(map(encode, head))
+    added, removed = new - old, old - new
+    changed = []
+    for current in sorted(added):
+        item = json.loads(current)
+        for previous in sorted(removed):
+            prior = json.loads(previous)
+            if isinstance(item, dict) and isinstance(prior, dict) and item.get("path") == prior.get("path"):
+                count = min(added[current], removed[previous])
+                if count:
+                    changed.append({"before": prior, "after": item, "count": count})
+                    added[current] -= count
+                    removed[previous] -= count
+    return {"base": len(base), "head": len(head), "unchanged": (old & new).total(),
+            "added": [json.loads(k) for k in sorted(added) for _ in range(added[k])],
+            "removed": [json.loads(k) for k in sorted(removed) for _ in range(removed[k])],
+            "changed": changed}
 
 
 def execute(command, cwd, env, timeout=TIMEOUT):
@@ -218,20 +247,49 @@ def median(values):
     return statistics.median(values) if len(values) == ITERATIONS and None not in values else None
 
 
+def error_examples(base, head):
+    unique = {json.dumps(item, sort_keys=True): item for item in base + head if isinstance(item, dict)}
+    return [{key: value[:160] if isinstance(value, str) else value
+             for key, value in unique[identity].items() if key in ("path", "kind", "message", "line", "column")}
+            for identity in sorted(unique)[:3]]
+
+
 def publication(project):
     base, head = (project["runs"][role] for role in ("base", "head"))
     diag = project["diagnostics"]
     same_workload = (diag is not None
                      and all(count == 0 for count in project["file_count_delta"].values())
-                     and base["processing_errors"] == head["processing_errors"])
+                     and Counter(json.dumps(e, sort_keys=True) for e in base["processing_errors"])
+                     == Counter(json.dumps(e, sort_keys=True) for e in head["processing_errors"]))
     delta = {key: percent(base["samples"][key], head["samples"][key]) if same_workload else None
              for key in MEASURES}
     statuses = {sample["status"] for run in (base, head) for phase in ("cold", "warm")
                 for sample in run[phase]} - {"ok"}
+    statuses.discard("processing_error")
+    errors = None
+    if diag is not None:
+        errors = error_comparison(base["processing_errors"], head["processing_errors"])
+        if errors["changed"] or (errors["added"] and errors["removed"]):
+            statuses.add("changed_errors")
+        elif errors["added"]:
+            statuses.add("new_errors")
+        elif errors["removed"]:
+            statuses.add("errors_resolved")
+        elif errors["base"]:
+            statuses.add("unchanged_errors")
+        if any(project["file_count_delta"].values()):
+            statuses.add("workload_changed")
+        project["processing_error_comparison"] = errors
     if base["issues"] or head["issues"]:
         statuses.add("unstable_output")
     return {"name": project["name"], "revision": project["revision"],
             "delta_percent": delta, "statuses": sorted(statuses),
+            "processing_error_examples": error_examples(base.get("processing_errors", []), head.get("processing_errors", [])),
+            "failed_files": [run.get("counts", {}).get("failed_files") for run in (base, head)],
+            "processing_error_counts": None if errors is None else {
+                "base": errors["base"], "head": errors["head"], "unchanged": errors["unchanged"],
+                "added": len(errors["added"]), "removed": len(errors["removed"]),
+                "changed": sum(item["count"] for item in errors["changed"])},
             "diagnostics": [len(diag["added"]), len(diag["removed"]),
                             sum(change["count"] for change in diag["changed_rules"]),
                             diag["unchanged"]] if diag is not None else None,
@@ -245,22 +303,46 @@ def percent(base, head):
 
 def markdown(projects, summaries, metadata):
     rows = ["# pysculpt comparison", "",
-            f"BASE `{metadata['base_sha']}` · HEAD `{metadata['head_sha']}`", "",
-            "| Project | Diagnostics added / removed / changed | Cold time | Warm time | Cold RSS | Warm RSS | Warm instructions | Status |",
-            "|---|---:|---:|---:|---:|---:|---:|---|"]
+            f"BASE `{safe_text(metadata['base_sha'])}` · HEAD `{safe_text(metadata['head_sha'])}`", "",
+            "| Project | Diagnostics added / removed / changed | Failed files BASE / HEAD | Cold time | Warm time | Cold RSS | Warm RSS | Warm instructions | Status |",
+            "|---|---:|---:|---:|---:|---:|---:|---:|---|"]
     for project, summary in zip(projects, summaries, strict=True):
         diag = summary["diagnostics"]
         counts = " / ".join(map(str, diag[:3])) if diag is not None else "Unavailable"
-        values = [f"{value:+.2f}%" if value is not None else "Unavailable"
-                  for value in summary["delta_percent"].values()]
+        values = [f"{value:+.2f}%" if value is not None else ("N/A" if key == "warm_instructions" else "Unavailable")
+                  for key, value in summary["delta_percent"].items()]
         rows.append("| " + " | ".join([
-            f"{project['name']} (`{project['revision'][:12]}`)", counts, *values,
-            ", ".join(summary["statuses"]) or "OK",
+            f"{safe_text(project['name'])} (`{safe_text(project['revision'][:12])}`)", counts,
+            " / ".join(str(v) if v is not None else "Unavailable" for v in summary.get("failed_files", [None, None])), *values,
+            status_label(summary),
         ]) + " |")
+    for project, summary in zip(projects, summaries, strict=True):
+        transitions = None
+        if project.get("processing_error_comparison") is not None:
+            diff = project["processing_error_comparison"]
+            transitions = []
+            for change in diff["changed"][:3]:
+                transitions.extend([("Changed (BASE)", change["before"]),
+                                    ("Changed (HEAD)", change["after"])])
+            transitions.extend((label, e) for key, label in (("added", "New"), ("removed", "Removed"))
+                               for e in diff[key][:3])
+            old = Counter(json.dumps(e, sort_keys=True) for e in project["runs"]["base"]["processing_errors"])
+            new = Counter(json.dumps(e, sort_keys=True) for e in project["runs"]["head"]["processing_errors"])
+            transitions.extend(("Existing", json.loads(e)) for e in sorted(old & new)[:3])
+            transitions = [(label, {k: v[:160] if isinstance(v, str) else v for k, v in e.items()})
+                           for label, e in transitions[:3] if isinstance(e, dict)]
+        rows.extend(error_details(summary, transitions))
     rows += ["", f"Median of {ITERATIONS} pairs. Timeout {TIMEOUT}s per invocation.",
              "Times are wall-clock seconds, RSS is peak KiB, and hardware instructions are optional.",
+             INSTRUCTION_NOTE, "Performance measurements are informational; no regression thresholds are evaluated.",
              "Cold starts with an empty pysculpt cache. Warm reuses that cache. OS page caches are shared."]
-    return "\n".join(rows) + "\n"
+    if "run_id" in metadata:
+        rows += ["", "[Full comparison artifacts](https://github.com/mrKazzila/pysculpt/"
+                 f"actions/runs/{int(metadata['run_id'])})"]
+    body = "\n".join(rows) + "\n"
+    if len(body) > 60000:
+        raise ValueError("comparison report exceeds the rendering limit")
+    return body
 
 
 def main():
@@ -274,6 +356,7 @@ def main():
     parser.add_argument("--attempt", type=int, required=True)
     parser.add_argument("--rust-version", help="Rust toolchain used to build both binaries")
     parser.add_argument("--corpus", type=Path, default=Path(__file__).with_name("corpus.json"))
+    parser.add_argument("--corpus-cache", type=Path)
     args = parser.parse_args()
     projects = json.loads(args.corpus.read_text())
     metadata = {key: getattr(args, key) for key in ("base_sha", "head_sha", "pr", "run_id", "attempt")}
@@ -298,19 +381,13 @@ def main():
                 parser.error("invalid corpus definition")
             print(f"Measuring {name} at {revision}", flush=True)
             root = scratch / "corpus"
-            root.mkdir()
-            for command in (
-                ["git", "init", "-q"],
-                ["git", "fetch", "--quiet", "--depth=1", f"https://github.com/{repository}.git", revision],
-                ["git", "checkout", "--quiet", "--detach", revision],
-            ):
-                subprocess.run(command, cwd=root, env=env, check=True, timeout=180)
+            checkout(repository, revision, root, args.corpus_cache or scratch / "bundles")
             reports.append(measure(project, root, binaries, config, scratch, env, perf))
             shutil.rmtree(root)
     summaries = [publication(report) for report in reports]
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "comparison.json").write_text(json.dumps({
-        "schema_version": 1, **metadata, "iterations": ITERATIONS, "timeout_seconds": TIMEOUT,
+        "schema_version": 2, **metadata, "iterations": ITERATIONS, "timeout_seconds": TIMEOUT,
         "units": {"wall_time": "seconds", "rss": "KiB", "instructions": "count"},
         "runner": {"system": platform.system(), "kernel": platform.release(),
                    "architecture": platform.machine(), "rust_version": args.rust_version},
@@ -319,9 +396,9 @@ def main():
         "perf_available": bool(perf), "projects": reports, "summaries": summaries,
     }, indent=2) + "\n")
     (args.output / "publication.json").write_text(json.dumps({
-        "schema_version": 1, **metadata, "projects": summaries,
+        "schema_version": 2, "outcome": "completed", **metadata, "projects": summaries,
     }) + "\n")
-    (args.output / "comparison.md").write_text(markdown(projects, summaries, metadata))
+    (args.output / "comparison.md").write_text(markdown(reports, summaries, metadata))
 
 
 if __name__ == "__main__":

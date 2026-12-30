@@ -4,9 +4,15 @@ The Rust 2024 package contains the analysis library and the read-only CLI binary
 
 ## Parser and dependencies
 
-The parser adapter uses Astral's published `ruff_python_parser`, `ruff_python_ast` and `ruff_text_size`, all pinned to `=0.0.23`. Cargo.lock records the dependency graph. The adapter and CLI also use the existing locked ruff_source_file crate at the same pin for physical line boundaries. The parser crates require Rust 1.98. The locked library was built with Rust 1.98.0 and the quality gates were run on stable Rust 1.100.1. Upgrade the pinned Ruff crates together and exercise the fixture suite. [Published parser crate](https://crates.io/crates/ruff_python_parser/0.0.23)
+The parser adapter uses Astral's published `ruff_python_parser`, `ruff_python_ast` and `ruff_text_size`, all pinned to `=0.0.23`. Cargo.lock records the dependency graph. The adapter and CLI also use the existing locked ruff_source_file crate at the same pin for physical line boundaries. The parser crates require Rust 1.98. The locked library was built with Rust 1.98.0 and the quality gates were run on stable Rust 1.100.1. Upgrade the pinned Ruff crates together and exercise the fixture suite. [Published parser crate](https://docs.rs/ruff_python_parser/0.0.23/ruff_python_parser/)
 
 The adapter parses a complete module with the pin's latest stable target (Python 3.15). Grammar and target-version errors stop classification. This is a syntactic check, without Python bytecode compilation, import execution or type checking. Integration tests exercise PEP 695 aliases and generic functions, async declarations and structural pattern matching.
+
+Before classification, a Ruff statement-only AST walk rejects explicit lazy
+absolute imports from exactly `__future__`, including in nested bodies. The
+pinned raw parser accepts this combination, while CPython 3.15 rejects it during
+AST construction. The syntax error covers the full import statement in original
+UTF-8 bytes. Other compiler-only semantic restrictions remain outside this check.
 
 Serde and TOML handle binary configuration. TOML uses parsing and deserialization features. The Cargo lockfile keeps the existing Ruff and traversal dependencies pinned.
 

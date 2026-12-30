@@ -91,8 +91,8 @@ class QualityTests(unittest.TestCase):
         self.assertIn("needs: [lint, test, msrv, tooling, workflow_security, dependencies]", gate)
         self.assertNotIn("macos", ci.lower())
         self.assertNotIn("compare", gate)
-        self.assertIn("{os: ubuntu-24.04, platform: Linux}", ci)
-        self.assertIn("{os: windows-2025, platform: Windows}", ci)
+        self.assertRegex(ci, r"\{os: ubuntu-24\.04, platform: Linux[,}]")
+        self.assertRegex(ci, r"\{os: windows-2025, platform: Windows[,}]")
         self.assertNotIn("continue-on-error", ci)
 
     def test_macos_is_reusable_and_release_requires_both_gates(self):
@@ -218,7 +218,7 @@ class ComparisonTests(unittest.TestCase):
                                      {"base": Path("base"), "head": Path("head")},
                                      root / "config", root, {}, None)
         summary = compare.publication(report)
-        self.assertEqual(summary["statuses"], ["processing_error"])
+        self.assertEqual(summary["statuses"], ["unchanged_errors"])
         self.assertEqual(summary["delta_percent"]["warm_seconds"], 0)
         report["runs"]["head"]["processing_errors"] = ["different error"]
         self.assertIsNone(compare.publication(report)["delta_percent"]["warm_seconds"])
@@ -232,7 +232,7 @@ class ComparisonTests(unittest.TestCase):
             summary = dict(project, diagnostics=None, checked_files_delta=None,
                            delta_percent=metrics, statuses=[])
             encoded = json.dumps(dict(metadata, projects=[summary]))
-            report = json.loads(encoded)
+            report = dict(json.loads(encoded), schema_version=1, pr=43, run_id=13, attempt=2)
             artifact = compare.markdown([project], [summary], metadata)
             comment = publisher.render(report, 13, "owner/repo")
             for rendered in (artifact, comment):

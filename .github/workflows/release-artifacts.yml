@@ -37,6 +37,7 @@ jobs:
           - os: windows-2025
             target: x86_64-pc-windows-msvc
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     env:
       TARGET: ${{ matrix.target }}
     steps:
@@ -72,6 +73,7 @@ jobs:
     name: Verify artifacts
     needs: target
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: read
       attestations: write

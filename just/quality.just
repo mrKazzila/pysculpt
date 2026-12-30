@@ -91,3 +91,23 @@ audit-dependencies:
 [doc('Detect unused Rust dependencies')]
 check-dependencies:
     cargo shear --deny-warnings
+
+[group('quality')]
+[doc('Generate local Rust coverage reports with cargo-llvm-cov and the portable CLI suites')]
+coverage:
+    bash scripts/ci/coverage.sh
+
+[group('quality')]
+[doc('Check tracked public Markdown links and headings offline with Lychee')]
+check-links:
+    python3 -B scripts/ci/check_links.py
+
+[group('quality')]
+[doc('Check public HTTP(S) links in tracked Markdown')]
+check-links-external:
+    python3 -B scripts/ci/check_links.py --external
+
+[group('quality')]
+[doc('Verify a built native release wheel on the minimum and maximum supported Python versions')]
+validate-package dist='dist':
+    python3 -B -m scripts.ci.verify_package --dist {{quote(dist)}}

@@ -52,6 +52,14 @@ class A:
         ClassMethods,
         StaticMethods,
     ];
+    assert_eq!(
+        elements
+            .iter()
+            .map(|element| element.category)
+            .collect::<Vec<_>>(),
+        expected.map(Some),
+        "recognized class categories must match the complete fixture"
+    );
     let groups = [0, 0, 0, 0, 1, 2, 2, 3, 4, 5, 6, 6, 7, 7];
     let strict = CanonicalOrder {
         module: Order::<M>::from_groups(&[M::ALL]).unwrap(),
@@ -63,19 +71,29 @@ class A:
         )
         .unwrap(),
     };
+    let builtin = CanonicalOrder::default();
     module.classes.push(ordinary);
     for (i, a) in elements.iter().enumerate() {
-        assert_eq!(a.category, Some(expected[i]));
         for (j, b) in elements.iter().enumerate() {
             module.classes[0].elements = vec![a.clone(), b.clone()];
-            for (order, violates) in [
-                (&strict, i > j),
-                (&CanonicalOrder::default(), groups[i] > groups[j]),
+            for (name, order, violates) in [
+                ("strict", &strict, i > j),
+                ("built-in", &builtin, groups[i] > groups[j]),
             ] {
                 let hits = validate(&module, order);
-                assert_eq!(hits.len(), usize::from(violates));
-                if let [Violation::PSC001(c)] = hits.as_slice() {
-                    assert_eq!((c.preceding, c.offending), (a, b));
+                let pair = (expected[i], expected[j]);
+                match (violates, hits.as_slice()) {
+                    (false, []) => {}
+                    (true, [Violation::PSC001(conflict)]) => {
+                        assert_eq!(
+                            (conflict.preceding, conflict.offending),
+                            (a, b),
+                            "{name} order, pair {pair:?}"
+                        );
+                    }
+                    _ => panic!(
+                        "{name} order, pair {pair:?}, expected violation: {violates}, got {hits:?}"
+                    ),
                 }
             }
         }

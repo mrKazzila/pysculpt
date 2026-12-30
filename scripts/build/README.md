@@ -17,6 +17,11 @@ For a local Rust release binary, use `just build-release`. The release scripts r
 
 From the repository root, use `bash scripts/build/build_release_target.sh <Rust-target-triple>` on its native runner. For Linux release artifacts, use `bash scripts/build/build_manylinux.sh <Rust-target-triple> <x86_64|aarch64>` on a Docker host. Supported triples are defined in [package_release.py](../release/package_release.py); the scripts are intended for the release CI runners.
 
+For package validation, append `--wheel-only` to either build command. This
+uses the same pinned compiler, maturin flags, and manylinux image and writes
+the wheel to `dist/python`. Run `just validate-package` on the native target
+to verify its metadata and isolated installation.
+
 ## Rust compiler policy
 
 MSRV quality checks resolve the compatibility floor from `Cargo.toml` through
