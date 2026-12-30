@@ -1,3 +1,8 @@
+---
+title: JSON output contract
+description: Version 1 pysculpt JSON report fields, diagnostic coordinates, schema compatibility, deterministic ordering, errors, and exit status.
+---
+
 # JSON output contract, schema version 1
 
 Use `pysculpt check . --output-format json`. Text remains the default.

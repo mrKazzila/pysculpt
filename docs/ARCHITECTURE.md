@@ -1,3 +1,8 @@
+---
+title: pysculpt architecture
+description: Contributor reference for the Rust analysis library, parser, classification, order validation, diagnostics, CLI isolation, and resource safeguards.
+---
+
 # Architecture
 
 The Rust 2024 package contains the analysis library and the read-only CLI binary. They share the parser, classifiers and order validator through the public library API.

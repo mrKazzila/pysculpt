@@ -1,51 +1,37 @@
+---
+title: pysculpt configuration reference
+description: Complete pysculpt TOML settings, defaults, configuration discovery and precedence, exclusions, initialization, file discovery, and local cache behavior.
+---
+
 # Configuration and file discovery
 
-## CLI usage
+## Configuration files and options
 
-```bash
-pysculpt check .
-pysculpt check src/ tests/
-pysculpt check src/service.py --color never
-pysculpt check . --quiet --color never
-pysculpt check . --output-format json
-pysculpt check . --config pysculpt.toml
-pysculpt check . --select PSC001
-pysculpt check . --ignore PSC002
-pysculpt rules
-pysculpt explain PSC001
-pysculpt explain PSC002
-pysculpt --help
-pysculpt --version
-```
+For a tutorial, start with [configure a project](getting-started/configuration.md).
+The [CLI reference](reference/cli.md) covers commands, output, and exit codes.
 
-`check` defaults to the current directory and text output. Multiple inputs are
-sorted and deduplicated. `rules`, `explain`, standalone `init` and both stdout
-initialization modes work beside malformed project configuration. See
-[initialization](#initialization) for file creation and update guarantees, and
-[Installation](INSTALLATION.md#shell-completion) for shell completion setup.
+Use standalone `pysculpt.toml` or the `tool.pysculpt` namespace in `pyproject.toml`.
+Every section and option is optional; unknown fields are rejected within the
+pysculpt configuration. There are no configuration inheritance or environment
+variable overrides for the order and rule lists.
 
-### Output and exit codes
+| Standalone key | pyproject.toml key | Type | Default |
+| --- | --- | --- | --- |
+| `exclude` | `tool.pysculpt.exclude` | Array of strings | `[]`; adds recursive discovery exclusions. |
+| `lint.select` | `tool.pysculpt.lint.select` | Array of rule ID strings | `["PSC001", "PSC002"]` |
+| `lint.ignore` | `tool.pysculpt.lint.ignore` | Array of rule ID strings | `[]` |
+| `module.order` | `tool.pysculpt.module.order` | Array of nonempty arrays of category strings | [Built-in module groups](references/STYLEGUIDE.md#5-complete-built-in-canonical-order-configuration). |
+| `class.order` | `tool.pysculpt.class.order` | Array of nonempty arrays of category strings | [Built-in class groups](references/STYLEGUIDE.md#5-complete-built-in-canonical-order-configuration). |
 
-Text mode writes violations and counts to stdout and processing errors to stderr.
-`--color auto|always|never` controls text colors.
+`module`, `class`, and `lint` must be tables. Category identifiers are
+case-sensitive. The [category reference](references/STYLEGUIDE.md) defines all 11
+module and 14 class categories. [Module structure](guide/module-structure.md#supported-module-categories)
+and [class structure](guide/class-structure.md#supported-class-categories) list
+identifiers by default group. Each explicit order must include every category for
+its scope exactly once. An omitted order uses that scope's built-in default.
 
-Use `-q` or `--quiet` for compact text output. Each file path appears once, and
-diagnostic lines appear under their qualified scope and rule. Module-level
-diagnostics use `<module>`. Quiet mode omits source excerpts and summaries, so a
-successful check is silent, including when there are no Python files. Processing
-errors still go to stderr. Quiet mode accepts `--output-format text` and conflicts
-with `--output-format json`.
-
-JSON mode emits one document on stdout, including configuration and processing
-failures, without a text summary or terminal colors. It contains `schema_version: 1`, `summary`, `violations` and
-`errors`. See the [JSON contract and schema](JSON_OUTPUT.md) for field meanings,
-positions and argument-error exceptions.
-
-| Exit | Meaning |
-|---|---|
-| 0 | No enabled violations or processing errors, including empty discovery. |
-| 1 | Enabled structural violations. |
-| 2 | Argument, configuration or processing errors; takes priority over violations. |
+Configuration does not set output format, color, quiet mode, or cache options;
+use [CLI flags](reference/cli.md#check) for those settings.
 
 ## Persistent cache
 

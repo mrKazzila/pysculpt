@@ -211,7 +211,7 @@ execution. GitHub still manages runner allocation and environment approvals.
 
 | Workflow and jobs | Before (minutes) | Current (minutes) |
 | --- | ---: | ---: |
-| CI / Checks — Lint, Test Linux, Test Windows, MSRV, Tooling, Check All | Default | 10, 15, 20, 15, 5, 5 |
+| CI / Checks — Lint, Test Linux, Test Windows, MSRV, Tooling, Check All | Default | 10, 15, 20, 15, 20, 5 |
 | CI / Checks — Audit workflows, Audit dependencies | 10, 25 | 10, 25 |
 | CI / macOS — Test macOS | Default | 20 |
 | Release / Build artifacts — target matrix, assembly | Default | 60, 20 |

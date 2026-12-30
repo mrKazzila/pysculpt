@@ -6,6 +6,7 @@ rust-version = "1.98"
 license = "MIT"
 description = "A Python structural linter"
 repository = "https://github.com/mrKazzila/pysculpt"
+documentation = "https://mrkazzila.github.io/pysculpt/"
 readme = "README.md"
 keywords = ["python", "linter", "cli", "static-analysis"]
 categories = ["command-line-utilities", "development-tools"]

@@ -66,7 +66,7 @@ only prepares downloadable CI artifacts.
 
 `CI / Checks` runs on pull requests to `main`, pushes to `main`, and manual
 dispatches. Required jobs are formatting and Clippy, Linux and Windows tests,
-MSRV, Python tooling, workflow security, and dependency audit. `Check All` fails
+MSRV, Python tooling and documentation, workflow security, and dependency audit. `Check All` fails
 if any mandatory job fails, is cancelled, or is unexpectedly skipped.
 
 `CI / macOS` runs separately on the same events using `macos-15`. Its failures
@@ -153,3 +153,11 @@ overlapping dependency-update bots first. Enable GitHub vulnerability alerts to
 use Renovate's separate security update path. Review grouped weekly PRs normally.
 Validate configuration changes with
 `npx --yes --package renovate@45.54.3 -- renovate-config-validator --strict .github/renovate.json5`.
+
+## Documentation
+
+The public [documentation site](https://mrkazzila.github.io/pysculpt/) uses Zensical.
+See [documentation authoring](scripts/docs/README.md) for the isolated dependency
+environment, preview, build, and validation commands. Keep examples aligned with
+the implementation and update existing reference pages instead of duplicating them.
+Documentation dependencies are not application or Python package dependencies.

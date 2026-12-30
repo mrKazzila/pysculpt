@@ -73,6 +73,14 @@ test-acceptance-posix:
     python3 -B tests/acceptance/discovery_and_ordering.py target/release/pysculpt
 
 [group('quality')]
+[doc('Run focused benchmark infrastructure regression checks')]
+test-benchmark-tooling:
+    python3 -B -m unittest discover -s tests/tooling -p 'test_benchmark_cache.py'
+    python3 -B -m unittest discover -s tests/tooling -p 'test_ci.py'
+
+
+
+[group('quality')]
 [doc('Validate GitHub Actions workflows with actionlint')]
 check-workflows:
     actionlint

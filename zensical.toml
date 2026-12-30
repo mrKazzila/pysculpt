@@ -1,0 +1,113 @@
+[project]
+site_name = "pysculpt"
+site_description = "Enforce consistent Python declaration order in modules and classes with a read-only structural linter."
+site_url = "https://mrkazzila.github.io/pysculpt/"
+repo_url = "https://github.com/mrKazzila/pysculpt"
+repo_name = "mrKazzila/pysculpt"
+docs_dir = "docs"
+site_dir = "site"
+use_directory_urls = true
+# These files are embedded in the binary's offline help. The website has rule
+# reference pages tailored to web navigation, without changing offline output.
+exclude_docs = "explanations/**"
+nav = [
+  { "Home" = "index.md" },
+  { "Getting started" = [
+    { "Installation" = "INSTALLATION.md" },
+    { "Quick start" = "getting-started/quick-start.md" },
+    { "Configure a project" = "getting-started/configuration.md" },
+  ] },
+  { "Guide" = [
+    { "Structural linting" = "guide/structural-linting.md" },
+    { "Module structure" = "guide/module-structure.md" },
+    { "Class structure" = "guide/class-structure.md" },
+    { "Custom ordering" = "guide/custom-ordering.md" },
+  ] },
+  { "Rules" = [
+    { "Overview" = "rule-reference/index.md" },
+    { "PSC001: Class member order" = "rule-reference/psc001.md" },
+    { "PSC002: Module member order" = "rule-reference/psc002.md" },
+  ] },
+  { "Integrations" = [
+    { "Ruff" = "integrations/ruff.md" },
+    { "Pre-commit" = "integrations/pre-commit.md" },
+    { "GitHub Actions" = "integrations/github-actions.md" },
+  ] },
+  { "Reference" = [
+    { "CLI" = "reference/cli.md" },
+    { "Configuration" = "CONFIGURATION.md" },
+    { "Categories and default order" = "references/STYLEGUIDE.md" },
+    { "Ordering examples" = "references/STYLEGUIDE_EXAMPLES.md" },
+    { "Recognition and limits" = "RULES.md" },
+    { "JSON output" = "JSON_OUTPUT.md" },
+    { "Rust library" = "reference/library.md" },
+    { "Architecture" = "ARCHITECTURE.md" },
+  ] },
+  { "FAQ" = "faq.md" },
+]
+
+[project.theme]
+language = "en"
+variant = "modern"
+font = false
+custom_dir = "scripts/docs/templates"
+features = [
+  "navigation.tabs",
+  "navigation.sections",
+  "navigation.top",
+  "navigation.footer",
+  "content.code.copy",
+  "content.action.copy",
+  "search.highlight",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "indigo"
+accent = "indigo"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "indigo"
+accent = "indigo"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"
+
+[project.markdown_extensions.attr_list]
+[project.markdown_extensions.pymdownx.highlight]
+anchor_linenums = true
+[project.markdown_extensions.pymdownx.superfences]
+[project.markdown_extensions.toc]
+permalink = true
+
+[project.validation]
+invalid_links = true
+invalid_link_anchors = true
+
+[project.plugins.search]
+[project.plugins.social]
+
+[project.extra]
+# Optional: add the maintainer's Google Search Console HTML-tag token here.
+# google_site_verification = "..."
+
+[project.plugins.llmstxt]
+full_output = "llms-full.txt"
+markdown_description = """
+pysculpt checks Python declaration order without importing, executing, or rewriting
+source. It complements Ruff and formatters. See the
+[source repository](https://github.com/mrKazzila/pysculpt),
+[contribution guide](https://github.com/mrKazzila/pysculpt/blob/main/CONTRIBUTING.md),
+and [releases](https://github.com/mrKazzila/pysculpt/releases).
+"""
+
+[project.plugins.llmstxt.sections]
+"Getting started" = ["index.md", "INSTALLATION.md", "getting-started/*.md"]
+"Core concepts" = ["guide/*.md", "faq.md"]
+"Rules" = ["rule-reference/*.md", "RULES.md"]
+"Reference" = ["reference/*.md", "CONFIGURATION.md", "JSON_OUTPUT.md", "references/STYLEGUIDE.md"]
+"Integrations" = ["integrations/*.md"]

@@ -1,0 +1,2 @@
+# Documentation only; deliberately separate from pyproject.toml and Cargo.toml.
+zensical==0.1.8

@@ -92,7 +92,7 @@ jobs:
   tooling:
     name: Tooling
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - name: Checkout source
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -111,6 +111,10 @@ jobs:
           -r scripts/verification/requirements-registry.txt
       - name: Run Python tooling tests
         run: python3 -B -m unittest discover -s tests/tooling -p 'test_*.py'
+      - name: Install Rust for documentation examples
+        run: rustup toolchain install stable --profile minimal
+      - name: Validate documentation and executable examples
+        run: bash scripts/docs/build.sh
 
   workflow_security:
     name: Audit workflows
