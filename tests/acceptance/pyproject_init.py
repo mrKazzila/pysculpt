@@ -244,7 +244,11 @@ class PyprojectInit(unittest.TestCase):
         def limit_writes():
             signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
             resource.setrlimit(resource.RLIMIT_FSIZE, (1, 1))
-        result = call(self.root, 'init', '--pyproject', preexec_fn=limit_writes)
+        env = os.environ.copy()
+        # This process cannot write a complete LLVM profile under RLIMIT_FSIZE.
+        if profile := env.get('PYSCULPT_COVERAGE_FSIZE_PROFILE'):
+            env['LLVM_PROFILE_FILE'] = profile
+        result = call(self.root, 'init', '--pyproject', preexec_fn=limit_writes, env=env)
         self.assertEqual(result.returncode, 2, result)
         self.assertIn(b'File too large', result.stderr)
         self.assertEqual(snapshot(self.root), before)

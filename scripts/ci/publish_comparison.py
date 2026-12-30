@@ -1,7 +1,6 @@
 """Publish bounded comparison data from a completed pull-request workflow."""
 
 import hashlib
-import html
 import io
 import json
 import math
@@ -21,9 +20,78 @@ ZIP_LIMIT = 128 * 1024
 REPORT_LIMIT = 64 * 1024
 
 
-STATUS_LABELS = {"unchanged_errors": "Unchanged errors", "new_errors": "New errors",
-                 "errors_resolved": "Errors resolved", "changed_errors": "Changed errors",
-                 "malformed_output": "Invalid output", "timeout": "Timeout", "crash": "Crash"}
+STATUS_LABELS = {
+    "new_errors": "New processing errors", "errors_resolved": "Processing errors resolved",
+    "changed_errors": "Processing errors changed", "processing_error": "Processing errors",
+    "malformed_output": "Invalid output", "timeout": "Timeout", "crash": "Crash",
+    "workload_changed": "Workload changed", "unstable_output": "Unstable output",
+    "unexpected_exit": "Unexpected exit", "warmup_failed": "Warmup failed",
+}
+INSTRUCTION_NOTE = "N/A: hardware instruction counters may be unavailable on GitHub-hosted runners."
+
+
+def safe_text(value):
+    """Encode every Markdown punctuation character as well as HTML metacharacters.
+
+    Numeric entities prevent links, mentions, tables and HTML from PR data.
+    Newlines and control characters cannot introduce new report structure.
+    """
+    return "".join(c if c.isalnum() or c == " " else f"&#{ord(c)};"
+                   for c in str(value) if ord(c) >= 32 and ord(c) != 127)
+
+
+def status_label(item):
+    diagnostics = item["diagnostics"]
+    labels = []
+    if diagnostics is not None:
+        label = "Diagnostics changed" if any(diagnostics[:3]) else "No diagnostic changes"
+        errors = item.get("processing_error_counts")
+        if errors and errors["base"] and errors["base"] == errors["unchanged"] == errors["head"]:
+            label += f" · {errors['base']} existing errors"
+        labels.append(label)
+    if item.get("processing_error_counts") is None and item.get("processing_error_examples"):
+        labels.append("Observed processing errors")
+    labels.extend(STATUS_LABELS[s] for s in sorted(set(item["statuses"]))
+                  if s != "unchanged_errors")
+    return "; ".join(labels) or "Comparison unavailable"
+
+
+def error_details(item, transitions=None):
+    """Render bounded examples; use exact transitions only with full comparison data."""
+    errors = item.get("processing_error_counts")
+    if not errors and not item.get("processing_error_examples"):
+        return []
+    if errors is not None and not (errors["base"] or errors["head"]):
+        return []
+    base, head = (errors[key] if errors is not None else "unavailable" for key in ("base", "head"))
+    counts = ("; ".join(f"{label}: {errors[key]}" for key, label in (
+        ("unchanged", "Existing"), ("added", "New"), ("removed", "Removed"), ("changed", "Changed")))
+        if errors is not None else "Processing-error comparison unavailable; sampled errors were observed.")
+    lines = ["", "<details>", f"<summary>{safe_text(item['name'])} processing errors "
+             f"(BASE {base} / HEAD {head})</summary>", "", counts, "",
+             ("Up to 3 sampled identities. The publication schema does not associate individual "
+              "samples with BASE or HEAD; use detailed JSON for exact transitions."
+              if transitions is None else "Up to 3 sampled identities; see detailed JSON for all transitions."), ""]
+    categories = [(key, label) for key, label in (("unchanged", "Existing"), ("added", "New"),
+                  ("removed", "Removed"), ("changed", "Changed")) if errors is not None and errors[key]]
+    sample_label = categories[0][1] if len(categories) == 1 else "Transition unavailable in publication sample"
+    examples = ([(sample_label, e) for e in item.get("processing_error_examples", [])]
+                if transitions is None else transitions[:3])
+    for transition, example in examples:
+        path = "Path unavailable" if example["path"] is None else safe_text(example["path"])
+        location = "Structured location unavailable"
+        if example["line"] is not None:
+            location = f"line {example['line']}"
+            if example["column"] is not None:
+                location += f", column {example['column']}"
+            else:
+                location += ", column unavailable"
+        elif example["column"] is not None:
+            location = f"line unavailable, column {example['column']}"
+        lines.append(f"- {safe_text(transition)}: {path} — {location}: {safe_text(example['message'])} "
+                     f"({safe_text(example['kind'])})")
+    lines += ["", "See detailed JSON in the full comparison artifacts.", "", "</details>"]
+    return lines
 
 
 def gh(endpoint, *options, data=None):
@@ -197,7 +265,8 @@ def render(report, run_id, repository):
             if value is not None and (type(value) not in (int, float)
                                       or not -100 <= value <= 10**9 or not math.isfinite(value)):
                 raise ValueError("invalid measurement delta")
-            metrics.append("Unavailable" if value is None else f"{value:+.2f}%")
+            metrics.append(("N/A" if key == "warm_instructions" else "Unavailable")
+                           if value is None else f"{value:+.2f}%")
         diagnostics = item["diagnostics"]
         if diagnostics is not None and (not isinstance(diagnostics, list) or len(diagnostics) != 4):
             raise ValueError("invalid diagnostics summary")
@@ -223,13 +292,9 @@ def render(report, run_id, repository):
         lines.append("| " + " | ".join([
             f"{name} (`{revision}`)",
             "Unavailable" if diagnostics is None else " / ".join(str(count(value)) for value in diagnostics),
-            checked, *metrics, ", ".join(STATUS_LABELS.get(s, s.replace("_", " ")) for s in sorted(set(statuses))) or "OK",
+            checked, *metrics, status_label(item),
         ]) + " |")
     for item in projects:
-        errors = item.get("processing_error_counts")
-        if errors and (errors["base"] or errors["head"]):
-            lines += ["", item["name"] + " processing errors: " + ", ".join(
-                f"{key} {count(value)}" for key, value in errors.items()) + ". See detailed JSON."]
         examples = item.get("processing_error_examples", [])
         if not isinstance(examples, list) or len(examples) > 3:
             raise ValueError("invalid processing-error examples")
@@ -244,8 +309,8 @@ def render(report, run_id, repository):
             for key in ("line", "column"):
                 if example[key] is not None:
                     count(example[key], 1)
-            text = html.escape(json.dumps(example, ensure_ascii=True)).replace("|", "&#124;").replace("`", "&#96;")
-            lines.append("- <code>" + text + "</code>")
+        lines.extend(error_details(item))
+    lines += ["", INSTRUCTION_NOTE, "Performance measurements are informational; no regression thresholds are evaluated."]
     lines += ["", f"[Full comparison artifacts](https://github.com/{repository}/actions/runs/{run_id})"]
     body = "\n".join(lines)
     if len(body) > 60000:

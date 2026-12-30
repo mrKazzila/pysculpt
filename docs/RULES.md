@@ -1,3 +1,8 @@
+---
+title: Recognition policy and resource limits
+description: Detailed syntax recognition policy for Python declarations, binding uncertainty, supported syntax, and pysculpt parser and CLI resource limits.
+---
+
 # Structural lint rules
 
 [STYLEGUIDE.md](references/STYLEGUIDE.md) defines category identifiers, group membership and built-in order. [Examples](references/STYLEGUIDE_EXAMPLES.md) illustrate expected results. The following recognition policy describes the classifier.
@@ -88,8 +93,12 @@ compilation, type checking or semantic validation. Only UTF-8 input is accepted,
 with an optional BOM and LF, CRLF or CR line endings; unsupported encoding cookies
 and invalid UTF-8 are errors. `.pyi` files are outside discovery.
 
+Explicit lazy absolute imports from exactly `__future__` are rejected as syntax
+errors, including inside nested bodies, matching CPython 3.15 AST construction.
+Other compiler-only semantic restrictions remain outside this check.
+
 Source syntax coverage is independent of the Python version used to install the
-wheel. See the [compatibility verification guide](../scripts/verification/README.md)
+wheel. See the [compatibility verification guide](https://github.com/mrKazzila/pysculpt/blob/main/scripts/verification/README.md)
 for the Python 3.9–3.15 installation matrix and focused Ruff syntax fixtures.
 
 Both the CLI and the library's `analyze` apply fixed limits before building the AST.

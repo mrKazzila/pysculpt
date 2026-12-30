@@ -1,7 +1,6 @@
 """Run an observation-only comparison on Linux with GNU time."""
 
 import argparse
-import html
 from collections import Counter
 import json
 import os
@@ -16,8 +15,10 @@ import tempfile
 import time
 
 try:
+    from .publish_comparison import error_details, status_label, safe_text, INSTRUCTION_NOTE
     from .corpus_cache import checkout
 except ImportError:
+    from publish_comparison import error_details, status_label, safe_text, INSTRUCTION_NOTE
     from corpus_cache import checkout
 
 ITERATIONS = 3
@@ -25,11 +26,6 @@ TIMEOUT = 90
 COUNTERS = ("discovered_files", "checked_files", "failed_files", "violation_count", "error_count")
 COMPLETED = {"ok", "processing_error"}
 MEASURES = ("cold_seconds", "warm_seconds", "cold_rss_kib", "warm_rss_kib", "warm_instructions")
-
-
-STATUS_LABELS = {"unchanged_errors": "Unchanged errors", "new_errors": "New errors",
-                 "errors_resolved": "Errors resolved", "changed_errors": "Changed errors",
-                 "malformed_output": "Invalid output", "timeout": "Timeout", "crash": "Crash"}
 
 
 def normalized_path(value, root):
@@ -307,31 +303,46 @@ def percent(base, head):
 
 def markdown(projects, summaries, metadata):
     rows = ["# pysculpt comparison", "",
-            f"BASE `{metadata['base_sha']}` · HEAD `{metadata['head_sha']}`", "",
+            f"BASE `{safe_text(metadata['base_sha'])}` · HEAD `{safe_text(metadata['head_sha'])}`", "",
             "| Project | Diagnostics added / removed / changed | Failed files BASE / HEAD | Cold time | Warm time | Cold RSS | Warm RSS | Warm instructions | Status |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---|"]
     for project, summary in zip(projects, summaries, strict=True):
         diag = summary["diagnostics"]
         counts = " / ".join(map(str, diag[:3])) if diag is not None else "Unavailable"
-        values = [f"{value:+.2f}%" if value is not None else "Unavailable"
-                  for value in summary["delta_percent"].values()]
+        values = [f"{value:+.2f}%" if value is not None else ("N/A" if key == "warm_instructions" else "Unavailable")
+                  for key, value in summary["delta_percent"].items()]
         rows.append("| " + " | ".join([
-            f"{project['name']} (`{project['revision'][:12]}`)", counts,
+            f"{safe_text(project['name'])} (`{safe_text(project['revision'][:12])}`)", counts,
             " / ".join(str(v) if v is not None else "Unavailable" for v in summary.get("failed_files", [None, None])), *values,
-            ", ".join(STATUS_LABELS.get(s, s.replace("_", " ")) for s in summary["statuses"]) or "OK",
+            status_label(summary),
         ]) + " |")
-    for summary in summaries:
-        errors = summary.get("processing_error_counts")
-        if errors and (errors["base"] or errors["head"]):
-            rows += ["", f"{summary['name']} processing errors: " + ", ".join(
-                f"{key} {value}" for key, value in errors.items()) + ". See detailed JSON for identities."]
-        for example in summary.get("processing_error_examples", []):
-            text = html.escape(json.dumps(example, ensure_ascii=True)).replace("|", "&#124;").replace("`", "&#96;")
-            rows.append("- <code>" + text + "</code>")
+    for project, summary in zip(projects, summaries, strict=True):
+        transitions = None
+        if project.get("processing_error_comparison") is not None:
+            diff = project["processing_error_comparison"]
+            transitions = []
+            for change in diff["changed"][:3]:
+                transitions.extend([("Changed (BASE)", change["before"]),
+                                    ("Changed (HEAD)", change["after"])])
+            transitions.extend((label, e) for key, label in (("added", "New"), ("removed", "Removed"))
+                               for e in diff[key][:3])
+            old = Counter(json.dumps(e, sort_keys=True) for e in project["runs"]["base"]["processing_errors"])
+            new = Counter(json.dumps(e, sort_keys=True) for e in project["runs"]["head"]["processing_errors"])
+            transitions.extend(("Existing", json.loads(e)) for e in sorted(old & new)[:3])
+            transitions = [(label, {k: v[:160] if isinstance(v, str) else v for k, v in e.items()})
+                           for label, e in transitions[:3] if isinstance(e, dict)]
+        rows.extend(error_details(summary, transitions))
     rows += ["", f"Median of {ITERATIONS} pairs. Timeout {TIMEOUT}s per invocation.",
              "Times are wall-clock seconds, RSS is peak KiB, and hardware instructions are optional.",
+             INSTRUCTION_NOTE, "Performance measurements are informational; no regression thresholds are evaluated.",
              "Cold starts with an empty pysculpt cache. Warm reuses that cache. OS page caches are shared."]
-    return "\n".join(rows) + "\n"
+    if "run_id" in metadata:
+        rows += ["", "[Full comparison artifacts](https://github.com/mrKazzila/pysculpt/"
+                 f"actions/runs/{int(metadata['run_id'])})"]
+    body = "\n".join(rows) + "\n"
+    if len(body) > 60000:
+        raise ValueError("comparison report exceeds the rendering limit")
+    return body
 
 
 def main():
@@ -387,7 +398,7 @@ def main():
     (args.output / "publication.json").write_text(json.dumps({
         "schema_version": 2, "outcome": "completed", **metadata, "projects": summaries,
     }) + "\n")
-    (args.output / "comparison.md").write_text(markdown(projects, summaries, metadata))
+    (args.output / "comparison.md").write_text(markdown(reports, summaries, metadata))
 
 
 if __name__ == "__main__":

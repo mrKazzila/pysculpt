@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 — 2026-12-28
+
+### Bug Fixes
+- Reject invalid lazy future imports ([097d55c](https://github.com/mrKazzila/pysculpt/commit/097d55c0e0ba0dda0728b196dbaf6ea8a4802ba9))
+- Use links in rule explanations ([4fce629](https://github.com/mrKazzila/pysculpt/commit/4fce6296462b13dbfed044fbd3b9a7597451b783))
+
+### Documentation
+- Document CI and GitHub setup ([0d78c10](https://github.com/mrKazzila/pysculpt/commit/0d78c101a7d521aedcf6dc72da4a13b0dac22600))
+- Explain PR and release quality gates ([a82e82f](https://github.com/mrKazzila/pysculpt/commit/a82e82fac59f3af535bcac504670028f61d667a9))
+
+**Full changelog:** https://github.com/mrKazzila/pysculpt/compare/v0.2.0...v0.3.0
+
 ## 0.2.0 — 2026-12-21
 
 ### Features
