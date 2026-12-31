@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 — 2026-12-31
+
+### Documentation
+- Describe CI quality and package checks ([0a488ca](https://github.com/mrKazzila/pysculpt/commit/0a488ca5344a4db8e142c8ac5bdd39ef591abc38))
+- Document CI quality acceptance policies ([9d61919](https://github.com/mrKazzila/pysculpt/commit/9d61919c855816552e590bb90a51d34e2a358fab))
+- Add GitHub Pages documentation site (#12) ([21d41fd](https://github.com/mrKazzila/pysculpt/commit/21d41fd18533643630b78819f4a0863adea07188))
+
+### Features
+- Add diagnostic suppression and per-file ignores (#13) ([77eb241](https://github.com/mrKazzila/pysculpt/commit/77eb241e16a9c3d64aa97125a328ed93f73abeb3))
+
+**Full changelog:** https://github.com/mrKazzila/pysculpt/compare/v0.3.0...v0.4.0
+
 ## 0.3.0 — 2026-12-28
 
 ### Bug Fixes
